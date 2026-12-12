@@ -1,0 +1,155 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/permissions';
+import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
+
+export async function GET() {
+  const user = await getCurrentUser();
+  if (!user || !user.centerId) {
+    return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+  }
+
+  if (!hasPermission(user.role, 'groups:view')) {
+    return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+  }
+
+  const whereClause =
+    user.role === 'TEACHER'
+      ? { centerId: user.centerId, teacherId: user.id }
+      : { centerId: user.centerId };
+
+  const [groups, courses, teachers, rooms, branches, students] = await Promise.all([
+    prisma.group.findMany({
+      where: whereClause,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        course: { select: { id: true, name: true, monthlyFee: true } },
+        teacher: { select: { id: true, fullName: true } },
+        room: { select: { id: true, name: true } },
+        branch: { select: { id: true, name: true } },
+        students: {
+          include: {
+            student: { select: { id: true, fullName: true, phone: true } },
+          },
+        },
+      },
+    }),
+    prisma.course.findMany({
+      where: { centerId: user.centerId },
+      select: { id: true, name: true },
+    }),
+    prisma.user.findMany({
+      where: { centerId: user.centerId, role: 'TEACHER', isActive: true },
+      select: { id: true, fullName: true },
+    }),
+    prisma.room.findMany({
+      where: { centerId: user.centerId },
+      select: { id: true, name: true, branchId: true },
+    }),
+    prisma.branch.findMany({
+      where: { centerId: user.centerId },
+      select: { id: true, name: true },
+    }),
+    prisma.user.findMany({
+      where: { centerId: user.centerId, role: 'STUDENT', isActive: true },
+      select: { id: true, fullName: true, phone: true },
+    }),
+  ]);
+
+  return NextResponse.json({
+    groups,
+    courses,
+    teachers,
+    rooms,
+    branches,
+    students,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+
+    if (!hasPermission(user.role, 'groups:manage')) {
+      return NextResponse.json(
+        { error: "Sizda guruh yaratish huquqi yo'q" },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const name = String(body.name || '').trim();
+    const courseId = String(body.courseId || '');
+    const teacherId = String(body.teacherId || '');
+    const branchId = body.branchId ? String(body.branchId) : user.branchId;
+    const roomId = body.roomId ? String(body.roomId) : null;
+    const daysOfWeek = String(body.daysOfWeek || 'Du-Chor-Ju');
+    const startTime = String(body.startTime || '14:00');
+    const endTime = String(body.endTime || '16:00');
+
+    if (!name || !courseId || !teacherId || !branchId) {
+      return NextResponse.json(
+        { error: "Guruh nomi, kurs, o'qituvchi va filialni tanlang" },
+        { status: 400 }
+      );
+    }
+
+    const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!timeRe.test(startTime) || !timeRe.test(endTime) || startTime >= endTime) {
+      return NextResponse.json(
+        { error: "Dars vaqtini to'g'ri kiriting (boshlanish < tugash)" },
+        { status: 400 }
+      );
+    }
+
+    const [okBranch, okCourse, okTeacher, okRoom] = await Promise.all([
+      branchInCenter(branchId, user.centerId),
+      courseInCenter(courseId, user.centerId),
+      userInCenter(teacherId, user.centerId, 'TEACHER'),
+      roomId ? roomInCenter(roomId, user.centerId) : Promise.resolve(true),
+    ]);
+    if (!okBranch || !okCourse || !okTeacher || !okRoom) {
+      return NextResponse.json(
+        { error: "Tanlangan kurs, o'qituvchi, xona yoki filial topilmadi" },
+        { status: 400 }
+      );
+    }
+
+    const group = await prisma.group.create({
+      data: {
+        centerId: user.centerId,
+        branchId,
+        courseId,
+        teacherId,
+        roomId: roomId || null,
+        name,
+        daysOfWeek,
+        startTime,
+        endTime,
+      },
+      include: {
+        course: { select: { id: true, name: true, monthlyFee: true } },
+        teacher: { select: { id: true, fullName: true } },
+        room: { select: { id: true, name: true } },
+        branch: { select: { id: true, name: true } },
+        students: {
+          include: {
+            student: { select: { id: true, fullName: true, phone: true } },
+          },
+        },
+      },
+    });
+
+    return NextResponse.json({ group }, { status: 201 });
+  } catch (error) {
+    console.error('Create group error:', error);
+    return NextResponse.json(
+      { error: 'Guruh yaratishda xatolik yuz berdi' },
+      { status: 500 }
+    );
+  }
+}

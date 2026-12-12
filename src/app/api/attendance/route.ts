@@ -1,0 +1,198 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { AttendanceStatus, HomeworkGrade } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/permissions';
+import { isDateString, localDateString, tashkentNow } from '@/lib/dates';
+
+export async function GET(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user || !user.centerId) {
+    return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+  }
+
+  if (!hasPermission(user.role, 'attendance:mark')) {
+    return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+  }
+
+  const { searchParams } = new URL(req.url);
+  const groupId = searchParams.get('groupId');
+  const rawDate = searchParams.get('date');
+  const lessonDate = isDateString(rawDate)
+    ? rawDate
+    : localDateString(tashkentNow());
+
+  const groups = await prisma.group.findMany({
+    where:
+      user.role === 'TEACHER'
+        ? { centerId: user.centerId, teacherId: user.id }
+        : { centerId: user.centerId },
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      daysOfWeek: true,
+      startTime: true,
+      endTime: true,
+      course: { select: { name: true } },
+    },
+  });
+
+  if (!groupId) {
+    return NextResponse.json({ groups, lesson: null, students: [] });
+  }
+
+  const group = await prisma.group.findFirst({
+    where: {
+      id: groupId,
+      centerId: user.centerId,
+      ...(user.role === 'TEACHER' ? { teacherId: user.id } : {}),
+    },
+    include: {
+      students: {
+        include: {
+          student: { select: { id: true, fullName: true, phone: true } },
+        },
+        orderBy: { student: { fullName: 'asc' } },
+      },
+    },
+  });
+
+  if (!group) {
+    return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
+  }
+
+  const lesson = await prisma.lessonSession.findUnique({
+    where: {
+      groupId_lessonDate: { groupId, lessonDate },
+    },
+    include: {
+      attendances: true,
+    },
+  });
+
+  return NextResponse.json({
+    groups,
+    lesson,
+    students: group.students.map((s) => s.student),
+  });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+
+    if (!hasPermission(user.role, 'attendance:mark')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const groupId = String(body.groupId || '');
+    const lessonDate = String(body.lessonDate || '');
+    const topic = body.topic ? String(body.topic).trim() : null;
+    const homeworkText = body.homeworkText ? String(body.homeworkText).trim() : null;
+    const records = Array.isArray(body.records) ? body.records : [];
+
+    if (!groupId || !isDateString(lessonDate)) {
+      return NextResponse.json(
+        { error: "Guruh va dars sanasini (YYYY-MM-DD) to'g'ri kiriting" },
+        { status: 400 }
+      );
+    }
+
+    const group = await prisma.group.findFirst({
+      where: {
+        id: groupId,
+        centerId: user.centerId,
+        ...(user.role === 'TEACHER' ? { teacherId: user.id } : {}),
+      },
+      include: {
+        students: { select: { studentId: true } },
+      },
+    });
+
+    if (!group) {
+      return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
+    }
+
+    const enrolledIds = new Set(group.students.map((s) => s.studentId));
+    const centerId = user.centerId;
+
+    const savedLesson = await prisma.$transaction(async (tx) => {
+      const lesson = await tx.lessonSession.upsert({
+        where: {
+          groupId_lessonDate: { groupId, lessonDate },
+        },
+        update: { topic, homeworkText },
+        create: {
+          centerId,
+          groupId,
+          lessonDate,
+          topic,
+          homeworkText,
+        },
+      });
+
+      for (const rec of records) {
+        const studentId = String(rec.studentId || '');
+        if (!studentId || !enrolledIds.has(studentId)) continue;
+
+        const status: AttendanceStatus = ['PRESENT', 'ABSENT', 'LATE'].includes(
+          rec.status
+        )
+          ? rec.status
+          : 'PRESENT';
+
+        let score: number | null = null;
+        if (rec.score !== null && rec.score !== undefined && rec.score !== '') {
+          const parsed = Number(rec.score);
+          if (!Number.isNaN(parsed) && parsed >= 1 && parsed <= 10) {
+            score = Math.round(parsed);
+          }
+        }
+
+        const homeworkGrade: HomeworkGrade | null = [
+          'EXCELLENT',
+          'GOOD',
+          'UNSATISFACTORY',
+        ].includes(rec.homeworkGrade)
+          ? rec.homeworkGrade
+          : null;
+
+        await tx.attendance.upsert({
+          where: {
+            lessonId_studentId: { lessonId: lesson.id, studentId },
+          },
+          update: {
+            status,
+            score,
+            homeworkGrade,
+            comment: rec.comment ? String(rec.comment).trim() : null,
+          },
+          create: {
+            centerId,
+            lessonId: lesson.id,
+            studentId,
+            status,
+            score,
+            homeworkGrade,
+            comment: rec.comment ? String(rec.comment).trim() : null,
+          },
+        });
+      }
+
+      return lesson;
+    });
+
+    return NextResponse.json({ lesson: savedLesson, ok: true });
+  } catch (error) {
+    console.error('Save attendance error:', error);
+    return NextResponse.json(
+      { error: 'Davomatni saqlashda xatolik yuz berdi' },
+      { status: 500 }
+    );
+  }
+}

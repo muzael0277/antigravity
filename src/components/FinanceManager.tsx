@@ -1,0 +1,576 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import type { PaymentMethod } from '@prisma/client';
+import {
+  AlertCircle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Loader2,
+  Plus,
+  Wallet,
+} from 'lucide-react';
+import { fetchJson } from '@/lib/fetch-json';
+import { localMonthString } from '@/lib/dates';
+import ExcelTools from '@/components/ExcelTools';
+
+interface PaymentRow {
+  id: string;
+  amount: number;
+  discount: number;
+  method: PaymentMethod;
+  forMonth: string;
+  paidAt: string;
+  student: { id: string; fullName: string };
+}
+
+interface ExpenseRow {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  spentAt: string;
+  teacher: { id: string; fullName: string } | null;
+}
+
+interface DebtorRow {
+  id: string;
+  fullName: string;
+  phone: string | null;
+  expectedFee: number;
+  paid: number;
+  debt: number;
+}
+
+interface SimplePerson {
+  id: string;
+  fullName: string;
+}
+
+const METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Naqd',
+  CARD: 'Karta',
+  PAYME: 'Payme',
+  CLICK: 'Click',
+  TRANSFER: "O'tkazma",
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  SALARY: 'Ish haqi',
+  RENT: 'Ijara',
+  MARKETING: 'Marketing',
+  OTHER: 'Boshqa',
+};
+
+export default function FinanceManager({ canManage }: { canManage: boolean }) {
+  const [month, setMonth] = useState(() => localMonthString());
+  const [summary, setSummary] = useState({
+    totalIncome: 0,
+    totalExpense: 0,
+    netProfit: 0,
+    debtorsCount: 0,
+  });
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
+  const [debtors, setDebtors] = useState<DebtorRow[]>([]);
+  const [students, setStudents] = useState<SimplePerson[]>([]);
+  const [teachers, setTeachers] = useState<SimplePerson[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const [tab, setTab] = useState<'payments' | 'debtors' | 'expenses'>('payments');
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [showExpenseForm, setShowExpenseForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Payment form state
+  const [studentId, setStudentId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [discount, setDiscount] = useState('0');
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+
+  // Expense form state
+  const [expTitle, setExpTitle] = useState('');
+  const [expCategory, setExpCategory] = useState('SALARY');
+  const [expAmount, setExpAmount] = useState('');
+  const [expTeacherId, setExpTeacherId] = useState('');
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function applyFinance({ ok, data }: { ok: boolean; data: any }) {
+    if (ok) {
+      setSummary(data.summary);
+      setPayments(data.payments || []);
+      setExpenses(data.expenses || []);
+      setDebtors(data.debtors || []);
+      setStudents(data.students || []);
+      setTeachers(data.teachers || []);
+      if (data.students?.[0]?.id) setStudentId((prev) => prev || data.students[0].id);
+      if (data.teachers?.[0]?.id)
+        setExpTeacherId((prev) => prev || data.teachers[0].id);
+    }
+    setLoading(false);
+  }
+
+  async function loadFinance(selectedMonth = month) {
+    setLoading(true);
+    applyFinance(await fetchJson(`/api/finance?month=${selectedMonth}`));
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson(`/api/finance?month=${month}`).then((r) => {
+      if (!ignore) applyFinance(r);
+    });
+    return () => {
+      ignore = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleAddPayment(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/finance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'payment',
+          studentId,
+          amount: Number(amount),
+          discount: Number(discount || 0),
+          method,
+          forMonth: month,
+        }),
+      });
+      if (res.ok) {
+        setAmount('');
+        setDiscount('0');
+        setShowPaymentForm(false);
+        await loadFinance(month);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleAddExpense(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/finance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'expense',
+          title: expTitle,
+          category: expCategory,
+          amount: Number(expAmount),
+          teacherId: expCategory === 'SALARY' ? expTeacherId : null,
+        }),
+      });
+      if (res.ok) {
+        setExpTitle('');
+        setExpAmount('');
+        setShowExpenseForm(false);
+        await loadFinance(month);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6 animate-fade-in-up">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
+            <Wallet className="w-6 h-6 text-blue-600" />
+            Moliya va Kassa
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            To&apos;lovlar, qarzdorlar, xarajatlar va o&apos;qituvchilar oyligi.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => {
+              setMonth(e.target.value);
+              loadFinance(e.target.value);
+            }}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none"
+          />
+          <ExcelTools
+            exports={[
+              {
+                label: 'Moliya (.xlsx)',
+                href: `/api/excel/export?type=finance&month=${month}`,
+              },
+            ]}
+          />
+          {canManage && (
+            <>
+              <button
+                onClick={() => {
+                  setShowPaymentForm((v) => !v);
+                  setShowExpenseForm(false);
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                To&apos;lov qabul qilish
+              </button>
+              <button
+                onClick={() => {
+                  setShowExpenseForm((v) => !v);
+                  setShowPaymentForm(false);
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Xarajat / Oylik
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Kassa kartochkalari */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
+            <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+            Jami kirim
+          </p>
+          <p className="text-2xl font-bold text-emerald-600 mt-2">
+            {summary.totalIncome.toLocaleString('uz-UZ')} so&apos;m
+          </p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
+            <ArrowUpRight className="w-4 h-4 text-rose-600" />
+            Jami chiqim
+          </p>
+          <p className="text-2xl font-bold text-rose-600 mt-2">
+            {summary.totalExpense.toLocaleString('uz-UZ')} so&apos;m
+          </p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p className="text-xs font-medium text-slate-500">Sof foyda</p>
+          <p className="text-2xl font-bold text-blue-600 mt-2">
+            {summary.netProfit.toLocaleString('uz-UZ')} so&apos;m
+          </p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
+            <AlertCircle className="w-4 h-4 text-amber-600" />
+            Qarzdorlar ({month})
+          </p>
+          <p className="text-2xl font-bold text-amber-600 mt-2">
+            {summary.debtorsCount} ta
+          </p>
+        </div>
+      </div>
+
+      {/* To'lov qabul qilish formasi */}
+      {showPaymentForm && canManage && (
+        <form
+          onSubmit={handleAddPayment}
+          className="bg-white p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-4 animate-fade-in-up"
+        >
+          <h2 className="text-base font-bold text-slate-900">
+            O&apos;quvchidan to&apos;lov qabul qilish ({month})
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <select
+              value={studentId}
+              onChange={(e) => setStudentId(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+            >
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.fullName}
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              required
+              min={1000}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="Summa (so'm) *"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+            />
+            <input
+              type="number"
+              min={0}
+              value={discount}
+              onChange={(e) => setDiscount(e.target.value)}
+              placeholder="Chegirma (so'm)"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+            />
+            <select
+              value={method}
+              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+            >
+              {Object.entries(METHOD_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setShowPaymentForm(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 cursor-pointer"
+            >
+              Bekor qilish
+            </button>
+            <button
+              type="submit"
+              disabled={saving || students.length === 0}
+              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+            >
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              To&apos;lovni saqlash
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Xarajat / Oylik formasi */}
+      {showExpenseForm && canManage && (
+        <form
+          onSubmit={handleAddExpense}
+          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-fade-in-up"
+        >
+          <h2 className="text-base font-bold text-slate-900">
+            Yangi xarajat yoki O&apos;qituvchi oyligi
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <select
+              value={expCategory}
+              onChange={(e) => setExpCategory(e.target.value)}
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+            >
+              <option value="SALARY">O&apos;qituvchi oyligi</option>
+              <option value="RENT">Ijara va kommunal</option>
+              <option value="MARKETING">Marketing / Reklama</option>
+              <option value="OTHER">Boshqa xarajat</option>
+            </select>
+
+            {expCategory === 'SALARY' && (
+              <select
+                value={expTeacherId}
+                onChange={(e) => setExpTeacherId(e.target.value)}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+              >
+                <option value="">O&apos;qituvchini tanlang</option>
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.fullName}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <input
+              type="text"
+              required
+              value={expTitle}
+              onChange={(e) => setExpTitle(e.target.value)}
+              placeholder="Izoh (masalan: Dekabr oyligi)"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+            />
+            <input
+              type="number"
+              required
+              min={1000}
+              value={expAmount}
+              onChange={(e) => setExpAmount(e.target.value)}
+              placeholder="Summa (so'm) *"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+            />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setShowExpenseForm(false)}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 cursor-pointer"
+            >
+              Bekor qilish
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+            >
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              Saqlash
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Tablar */}
+      <div className="flex gap-2 border-b border-slate-200 pb-2">
+        <button
+          onClick={() => setTab('payments')}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            tab === 'payments'
+              ? 'bg-blue-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          To&apos;lovlar ({payments.length})
+        </button>
+        <button
+          onClick={() => setTab('debtors')}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            tab === 'debtors'
+              ? 'bg-amber-600 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Qarzdorlar ({debtors.length})
+        </button>
+        <button
+          onClick={() => setTab('expenses')}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
+            tab === 'expenses'
+              ? 'bg-slate-900 text-white'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Xarajat va Oyliklar ({expenses.length})
+        </button>
+      </div>
+
+      {/* Jadval kontenti */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="p-6 space-y-3">
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+            <div className="h-10 rounded-xl skeleton-shimmer" />
+          </div>
+        ) : tab === 'payments' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">O&apos;quvchi</th>
+                  <th className="px-5 py-3 font-semibold">Summa</th>
+                  <th className="px-5 py-3 font-semibold">Usul</th>
+                  <th className="px-5 py-3 font-semibold">Oy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {payments.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-5 py-8 text-center text-slate-400">
+                      To&apos;lovlar mavjud emas.
+                    </td>
+                  </tr>
+                ) : (
+                  payments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="px-5 py-3 font-medium text-slate-900">
+                        {p.student.fullName}
+                      </td>
+                      <td className="px-5 py-3 font-bold text-emerald-600">
+                        +{p.amount.toLocaleString('uz-UZ')} so&apos;m
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">
+                        {METHOD_LABELS[p.method]}
+                      </td>
+                      <td className="px-5 py-3 text-slate-500">{p.forMonth}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : tab === 'debtors' ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">O&apos;quvchi</th>
+                  <th className="px-5 py-3 font-semibold">Kurs narxi</th>
+                  <th className="px-5 py-3 font-semibold">To&apos;langan</th>
+                  <th className="px-5 py-3 font-semibold">Qarz</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {debtors.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-5 py-8 text-center text-slate-400">
+                      Bu oy uchun qarzdorlar yo&apos;q!
+                    </td>
+                  </tr>
+                ) : (
+                  debtors.map((d) => (
+                    <tr key={d.id}>
+                      <td className="px-5 py-3 font-medium text-slate-900">
+                        {d.fullName}
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">
+                        {d.expectedFee.toLocaleString('uz-UZ')} so&apos;m
+                      </td>
+                      <td className="px-5 py-3 text-emerald-600">
+                        {d.paid.toLocaleString('uz-UZ')} so&apos;m
+                      </td>
+                      <td className="px-5 py-3 font-bold text-rose-600">
+                        {d.debt.toLocaleString('uz-UZ')} so&apos;m
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Sarlavha</th>
+                  <th className="px-5 py-3 font-semibold">Kategoriya</th>
+                  <th className="px-5 py-3 font-semibold">Summa</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {expenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="px-5 py-8 text-center text-slate-400">
+                      Xarajatlar mavjud emas.
+                    </td>
+                  </tr>
+                ) : (
+                  expenses.map((ex) => (
+                    <tr key={ex.id}>
+                      <td className="px-5 py-3 font-medium text-slate-900">
+                        {ex.title}
+                        {ex.teacher ? ` (${ex.teacher.fullName})` : ''}
+                      </td>
+                      <td className="px-5 py-3 text-slate-600">{CATEGORY_LABELS[ex.category] ?? ex.category}</td>
+                      <td className="px-5 py-3 font-bold text-rose-600">
+                        -{ex.amount.toLocaleString('uz-UZ')} so&apos;m
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

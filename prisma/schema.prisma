@@ -1,0 +1,537 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Platformadagi 8 ta asosiy rol
+enum Role {
+  ADMIN       // Markaz egasi / Bosh admin
+  MANAGER     // Filial menejeri
+  RECEPTION   // Qabulxona / Operator
+  MARKETER    // Marketolog
+  ACCOUNTANT  // Buxgalter / Kassir
+  TEACHER     // O'qituvchi
+  STUDENT     // O'quvchi
+  PARENT      // Ota-ona
+}
+
+enum AttendanceStatus {
+  PRESENT // Keldi
+  ABSENT  // Kelmadi
+  LATE    // Kechikdi
+}
+
+enum HomeworkGrade {
+  EXCELLENT      // A'lo
+  GOOD           // Yaxshi
+  UNSATISFACTORY // Qoniqarsiz
+}
+
+enum LeadStatus {
+  NEW       // Yangi so'rov
+  CONTACTED // Bog'lanildi
+  TRIAL     // Sinov darsiga yozildi
+  ENROLLED  // O'quvchi bo'ldi
+  LOST      // Rad etildi
+}
+
+enum LeadSource {
+  INSTAGRAM
+  TELEGRAM
+  PHONE
+  REFERRAL
+  OTHER
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  PAYME
+  CLICK
+  TRANSFER
+}
+
+enum AssignmentType {
+  HOMEWORK
+  QUIZ
+}
+
+// O'quv markazi (Asosiy tenant)
+model Center {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  phone     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branches              Branch[]
+  users                 User[]
+  parentStudents        ParentStudent[]
+  courses               Course[]
+  rooms                 Room[]
+  groups                Group[]
+  groupStudents         GroupStudent[]
+  lessonSessions        LessonSession[]
+  attendances           Attendance[]
+  leads                 Lead[]
+  payments              Payment[]
+  expenses              Expense[]
+  kpiRecords            KpiRecord[]
+  directorOrders        DirectorOrder[]
+  orderAcks             OrderAck[]
+  chatMessages          ChatMessage[]
+  assignments           Assignment[]
+  quizQuestions         QuizQuestion[]
+  assignmentSubmissions AssignmentSubmission[]
+
+  @@map("centers")
+}
+
+// Markaz filiallari (har birida center_id bor)
+model Branch {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  name      String
+  address   String?
+  phone     String?
+  isMain    Boolean  @default(false) @map("is_main")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  center   Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  users    User[]
+  courses  Course[]
+  rooms    Room[]
+  groups   Group[]
+  leads    Lead[]
+  payments Payment[]
+  expenses Expense[]
+
+  @@index([centerId])
+  @@map("branches")
+}
+
+// Foydalanuvchilar (Email, Telefon, Google, Telegram va center_id)
+model User {
+  id           String   @id @default(cuid())
+  centerId     String?  @map("center_id")
+  branchId     String?  @map("branch_id")
+  fullName     String   @map("full_name")
+  age          Int?
+  email        String?  @unique
+  phone        String?  @unique
+  passwordHash String?  @map("password_hash")
+  googleId     String?  @unique @map("google_id")
+  telegramId   String?  @unique @map("telegram_id")
+  role         Role     @default(ADMIN)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  center Center? @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  parentLinks     ParentStudent[] @relation("ParentRelation")
+  studentLinks    ParentStudent[] @relation("StudentRelation")
+  teachingGroups  Group[]         @relation("TeacherGroups")
+  enrollments     GroupStudent[]
+  attendances     Attendance[]
+  studentPayments Payment[]       @relation("StudentPayments")
+  teacherSalaries Expense[]       @relation("TeacherSalaries")
+  kpiRecords      KpiRecord[]     @relation("KpiUser")
+  kpiCreated      KpiRecord[]     @relation("KpiCreator")
+  ordersCreated   DirectorOrder[] @relation("OrderCreator")
+  ordersTargeted  DirectorOrder[] @relation("OrderTargetUser")
+  orderAcks       OrderAck[]
+  sentChats             ChatMessage[]          @relation("ChatSender")
+  receivedChats         ChatMessage[]          @relation("ChatRecipient")
+  createdAssignments    Assignment[]           @relation("TeacherAssignments")
+  assignmentSubmissions AssignmentSubmission[] @relation("StudentSubmissions")
+
+  @@index([centerId])
+  @@index([branchId])
+  @@map("users")
+}
+
+// Ota-ona va O'quvchi bog'lanishi (har birida center_id bor)
+model ParentStudent {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  parentId  String   @map("parent_id")
+  studentId String   @map("student_id")
+  createdAt DateTime @default(now())
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  parent  User   @relation("ParentRelation", fields: [parentId], references: [id], onDelete: Cascade)
+  student User   @relation("StudentRelation", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@index([centerId])
+  @@map("parent_students")
+}
+
+// Kurslar (center_id majburiy)
+model Course {
+  id             String   @id @default(cuid())
+  centerId       String   @map("center_id")
+  branchId       String?  @map("branch_id")
+  name           String
+  description    String?
+  monthlyFee     Int      @map("monthly_fee")
+  durationMonths Int      @default(3) @map("duration_months")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  groups Group[]
+
+  @@index([centerId])
+  @@map("courses")
+}
+
+// Xonalar (center_id majburiy)
+model Room {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  branchId  String   @map("branch_id")
+  name      String
+  capacity  Int      @default(15)
+  createdAt DateTime @default(now())
+
+  center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  groups Group[]
+
+  @@index([centerId])
+  @@index([branchId])
+  @@map("rooms")
+}
+
+// Guruhlar va dars jadvali (center_id majburiy)
+model Group {
+  id           String   @id @default(cuid())
+  centerId     String   @map("center_id")
+  branchId     String   @map("branch_id")
+  courseId     String   @map("course_id")
+  teacherId    String   @map("teacher_id")
+  roomId       String?  @map("room_id")
+  name         String
+  daysOfWeek   String   @map("days_of_week")
+  startTime    String   @map("start_time")
+  endTime      String   @map("end_time")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  center         Center          @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  course         Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher        User            @relation("TeacherGroups", fields: [teacherId], references: [id], onDelete: Restrict)
+  room           Room?           @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  students       GroupStudent[]
+  lessonSessions LessonSession[]
+  assignments    Assignment[]
+
+  @@index([centerId])
+  @@index([branchId])
+  @@index([teacherId])
+  @@map("groups")
+}
+
+// Guruhga biriktirilgan o'quvchilar (center_id majburiy)
+model GroupStudent {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  groupId   String   @map("group_id")
+  studentId String   @map("student_id")
+  joinedAt  DateTime @default(now()) @map("joined_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, studentId])
+  @@index([centerId])
+  @@map("group_students")
+}
+
+// Dars mashg'uloti va uy vazifasi topshirig'i (center_id majburiy)
+model LessonSession {
+  id           String   @id @default(cuid())
+  centerId     String   @map("center_id")
+  groupId      String   @map("group_id")
+  lessonDate   String   @map("lesson_date") // YYYY-MM-DD
+  topic        String?
+  homeworkText String?  @map("homework_text")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  center      Center       @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
+
+  @@unique([groupId, lessonDate])
+  @@index([centerId])
+  @@map("lesson_sessions")
+}
+
+// Davomat, 10 ballik baho va uy vazifasi bahosi (A'lo, Yaxshi, Qoniqarsiz)
+model Attendance {
+  id            String           @id @default(cuid())
+  centerId      String           @map("center_id")
+  lessonId      String           @map("lesson_id")
+  studentId     String           @map("student_id")
+  status        AttendanceStatus @default(PRESENT)
+  score         Int?             // 1 dan 10 ballgacha
+  homeworkGrade HomeworkGrade?   @map("homework_grade") // EXCELLENT (A'lo), GOOD (Yaxshi), UNSATISFACTORY (Qoniqarsiz)
+  comment       String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  center  Center        @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  lesson  LessonSession @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student User          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([lessonId, studentId])
+  @@index([centerId])
+  @@map("attendances")
+}
+
+// Lidlar va savdo voronkasi (center_id majburiy)
+model Lead {
+  id         String     @id @default(cuid())
+  centerId   String     @map("center_id")
+  branchId   String?    @map("branch_id")
+  fullName   String     @map("full_name")
+  phone      String
+  courseName String?    @map("course_name")
+  source     LeadSource @default(INSTAGRAM)
+  status     LeadStatus @default(NEW)
+  notes      String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@index([centerId])
+  @@index([status])
+  @@map("leads")
+}
+
+// O'quvchi to'lovlari (Kirim — center_id majburiy)
+model Payment {
+  id          String        @id @default(cuid())
+  centerId    String        @map("center_id")
+  branchId    String?       @map("branch_id")
+  studentId   String        @map("student_id")
+  amount      Int
+  discount    Int           @default(0)
+  method      PaymentMethod @default(CASH)
+  forMonth    String        @map("for_month") // YYYY-MM
+  notes       String?
+  paidAt      DateTime      @default(now()) @map("paid_at")
+
+  center  Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  student User    @relation("StudentPayments", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId])
+  @@index([studentId])
+  @@map("payments")
+}
+
+// Markaz xarajatlari va o'qituvchi oyliklari (Chiqim — center_id majburiy)
+model Expense {
+  id         String   @id @default(cuid())
+  centerId   String   @map("center_id")
+  branchId   String?  @map("branch_id")
+  teacherId  String?  @map("teacher_id")
+  title      String
+  category   String   @default("SALARY") // SALARY, RENT, MARKETING, OTHER
+  amount     Int
+  spentAt    DateTime @default(now()) @map("spent_at")
+
+  center  Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  teacher User?   @relation("TeacherSalaries", fields: [teacherId], references: [id], onDelete: SetNull)
+
+  @@index([centerId])
+  @@map("expenses")
+}
+
+// Xodimlar KPI ko'rsatkichlari (center_id majburiy)
+model KpiRecord {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  userId      String   @map("user_id")
+  createdById String   @map("created_by_id")
+  month       String   // YYYY-MM
+  score       Int      @default(0) // 0 - 100
+  bonusAmount Int      @default(0) @map("bonus_amount")
+  targetNote  String?  @map("target_note")
+  comment     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  center    Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  user      User   @relation("KpiUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User   @relation("KpiCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month])
+  @@index([centerId, month])
+  @@map("kpi_records")
+}
+
+// Direktor buyruqlari (center_id majburiy)
+model DirectorOrder {
+  id             String   @id @default(cuid())
+  centerId       String   @map("center_id")
+  createdById    String   @map("created_by_id")
+  title          String
+  body           String
+  targetRole     Role?    @map("target_role")
+  targetUserId   String?  @map("target_user_id")
+  attachmentName String?  @map("attachment_name")
+  attachmentPath String?  @map("attachment_path")
+  attachmentSize Int?     @map("attachment_size")
+  createdAt      DateTime @default(now())
+
+  center     Center     @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  createdBy  User       @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  targetUser User?      @relation("OrderTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+  acks       OrderAck[]
+
+  @@index([centerId, createdAt])
+  @@map("director_orders")
+}
+
+// Xodimning buyruq bilan tanishganligi (center_id majburiy)
+model OrderAck {
+  id             String   @id @default(cuid())
+  centerId       String   @map("center_id")
+  orderId        String   @map("order_id")
+  userId         String   @map("user_id")
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at")
+
+  center Center        @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  order  DirectorOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, userId])
+  @@index([centerId])
+  @@map("order_acks")
+}
+
+// Ichki xodimlar chati (center_id majburiy, 5 MB gacha fayl)
+model ChatMessage {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  senderId    String   @map("sender_id")
+  recipientId String?  @map("recipient_id") // null = umumiy xodimlar chati
+  body        String?
+  fileName    String?  @map("file_name")
+  filePath    String?  @map("file_path")
+  fileSize    Int?     @map("file_size")
+  mimeType    String?  @map("mime_type")
+  createdAt   DateTime @default(now())
+
+  center    Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  sender    User   @relation("ChatSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User?  @relation("ChatRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, createdAt])
+  @@index([centerId, senderId, recipientId])
+  @@map("chat_messages")
+}
+
+// Uy vazifalari va onlayn testlar (barcha fanlar uchun, center_id majburiy)
+model Assignment {
+  id             String         @id @default(cuid())
+  centerId       String         @map("center_id")
+  groupId        String         @map("group_id")
+  teacherId      String         @map("teacher_id")
+  type           AssignmentType @default(HOMEWORK)
+  title          String
+  description    String?
+  dueDate        String?        @map("due_date") // YYYY-MM-DD
+  timeLimitMin   Int?           @map("time_limit_min")
+  externalUrl    String?        @map("external_url")
+  attachmentName String?        @map("attachment_name")
+  attachmentPath String?        @map("attachment_path")
+  attachmentSize Int?           @map("attachment_size")
+  attachmentMime String?        @map("attachment_mime")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  center      Center                 @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group       Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacher     User                   @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
+  questions   QuizQuestion[]
+  submissions AssignmentSubmission[]
+
+  @@index([centerId, groupId])
+  @@index([teacherId])
+  @@map("assignments")
+}
+
+// Onlayn test savollari (center_id majburiy)
+model QuizQuestion {
+  id            String @id @default(cuid())
+  centerId      String @map("center_id")
+  assignmentId  String @map("assignment_id")
+  orderIndex    Int    @default(0) @map("order_index")
+  questionText  String @map("question_text")
+  optionA       String @map("option_a")
+  optionB       String @map("option_b")
+  optionC       String @map("option_c")
+  optionD       String @map("option_d")
+  correctOption String @map("correct_option") // A, B, C, D
+
+  center     Center     @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, assignmentId])
+  @@map("quiz_questions")
+}
+
+// O'quvchi topshirgan javoblar va ustoz bahosi (center_id majburiy)
+model AssignmentSubmission {
+  id               String         @id @default(cuid())
+  centerId         String         @map("center_id")
+  assignmentId     String         @map("assignment_id")
+  studentId        String         @map("student_id")
+  answerText       String?        @map("answer_text")
+  externalUrl      String?        @map("external_url")
+  fileName         String?        @map("file_name")
+  filePath         String?        @map("file_path")
+  fileSize         Int?           @map("file_size")
+  mimeType         String?        @map("mime_type")
+  quizAnswersJson  String?        @map("quiz_answers_json")
+  quizCorrectCount Int?           @map("quiz_correct_count")
+  quizTotalCount   Int?           @map("quiz_total_count")
+  score            Int?           // 1 - 10 ball
+  homeworkGrade    HomeworkGrade? @map("homework_grade") // A'lo / Yaxshi / Qoniqarsiz
+  teacherComment   String?        @map("teacher_comment")
+  submittedAt      DateTime       @default(now()) @map("submitted_at")
+  gradedAt         DateTime?      @map("graded_at")
+
+  center     Center     @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation("StudentSubmissions", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([centerId, studentId])
+  @@map("assignment_submissions")
+}
+
+
+
+
