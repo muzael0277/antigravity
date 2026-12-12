@@ -1,0 +1,137 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
+import { hasPermission } from '@/lib/permissions';
+import { courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const groupInclude = {
+  course: { select: { id: true, name: true, monthlyFee: true } },
+  teacher: { select: { id: true, fullName: true } },
+  room: { select: { id: true, name: true } },
+  branch: { select: { id: true, name: true } },
+  students: {
+    include: {
+      student: { select: { id: true, fullName: true, phone: true } },
+    },
+  },
+} as const;
+
+/** Guruhni tahrirlash yoki arxivlash (isActive) */
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'groups:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const { id } = await context.params;
+    const group = await prisma.group.findFirst({
+      where: { id, centerId: user.centerId },
+      select: { id: true, startTime: true, endTime: true },
+    });
+    if (!group) {
+      return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
+    }
+
+    const body = await req.json();
+    const data: {
+      name?: string;
+      courseId?: string;
+      teacherId?: string;
+      roomId?: string | null;
+      daysOfWeek?: string;
+      startTime?: string;
+      endTime?: string;
+      isActive?: boolean;
+    } = {};
+
+    if (body.name !== undefined) {
+      const name = String(body.name).trim();
+      if (!name) return NextResponse.json({ error: 'Guruh nomini kiriting' }, { status: 400 });
+      data.name = name.slice(0, 120);
+    }
+    if (body.courseId !== undefined) {
+      const courseId = String(body.courseId);
+      if (!(await courseInCenter(courseId, user.centerId))) {
+        return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 400 });
+      }
+      data.courseId = courseId;
+    }
+    if (body.teacherId !== undefined) {
+      const teacherId = String(body.teacherId);
+      if (!(await userInCenter(teacherId, user.centerId, 'TEACHER'))) {
+        return NextResponse.json({ error: "O'qituvchi topilmadi" }, { status: 400 });
+      }
+      data.teacherId = teacherId;
+    }
+    if (body.roomId !== undefined) {
+      const roomId = body.roomId ? String(body.roomId) : null;
+      if (roomId && !(await roomInCenter(roomId, user.centerId))) {
+        return NextResponse.json({ error: 'Xona topilmadi' }, { status: 400 });
+      }
+      data.roomId = roomId;
+    }
+    if (body.daysOfWeek !== undefined) {
+      const days = String(body.daysOfWeek).trim();
+      if (!days) return NextResponse.json({ error: 'Dars kunlarini tanlang' }, { status: 400 });
+      data.daysOfWeek = days.slice(0, 60);
+    }
+    if (body.startTime !== undefined || body.endTime !== undefined) {
+      const startTime = String(body.startTime ?? group.startTime);
+      const endTime = String(body.endTime ?? group.endTime);
+      if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime) || startTime >= endTime) {
+        return NextResponse.json(
+          { error: "Dars vaqtini to'g'ri kiriting (boshlanish < tugash)" },
+          { status: 400 }
+        );
+      }
+      data.startTime = startTime;
+      data.endTime = endTime;
+    }
+    if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+
+    const updated = await prisma.group.update({
+      where: { id: group.id },
+      data,
+      include: groupInclude,
+    });
+    return NextResponse.json({ group: updated });
+  } catch (error) {
+    console.error('Update group error:', error);
+    return NextResponse.json({ error: 'Guruhni yangilashda xatolik' }, { status: 500 });
+  }
+}
+
+/** Guruhni butunlay o'chirish (davomat va vazifalari ham o'chadi) */
+export async function DELETE(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'groups:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const { id } = await context.params;
+    const { count } = await prisma.group.deleteMany({ where: { id, centerId: user.centerId } });
+    if (count === 0) {
+      return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Delete group error:', error);
+    return NextResponse.json({ error: "Guruhni o'chirishda xatolik" }, { status: 500 });
+  }
+}

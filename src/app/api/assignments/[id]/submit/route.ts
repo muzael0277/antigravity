@@ -3,6 +3,7 @@ import type { HomeworkGrade } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { saveCenterUpload } from '@/lib/uploads';
+import { safeUrl } from '@/lib/validate';
 
 export async function POST(
   req: NextRequest,
@@ -41,6 +42,17 @@ export async function POST(
 
     // 1. Onlayn testni avtomatik tekshirish
     if (assignment.type === 'QUIZ') {
+      // Test faqat bir marta topshiriladi (natijani ko'rib qayta urinib bo'lmaydi)
+      const already = await prisma.assignmentSubmission.findUnique({
+        where: { assignmentId_studentId: { assignmentId, studentId: user.id } },
+        select: { id: true },
+      });
+      if (already) {
+        return NextResponse.json(
+          { error: 'Bu test allaqachon topshirilgan' },
+          { status: 409 }
+        );
+      }
       const body = await req.json();
       const answers = (body.answers || {}) as Record<string, string>;
 
@@ -93,7 +105,14 @@ export async function POST(
     // 2. Uy vazifasi javobini topshirish (matn, havola, 5 MB gacha fayl)
     const formData = await req.formData();
     const answerText = String(formData.get('answerText') || '').trim() || null;
-    const externalUrl = String(formData.get('externalUrl') || '').trim() || null;
+    const externalUrlRaw = String(formData.get('externalUrl') || '').trim();
+    const externalUrl = safeUrl(externalUrlRaw);
+    if (externalUrlRaw && !externalUrl) {
+      return NextResponse.json(
+        { error: "Havola noto'g'ri (http:// yoki https:// bilan boshlanishi kerak)" },
+        { status: 400 }
+      );
+    }
     const file = formData.get('file');
 
     let fileData: {
@@ -133,6 +152,10 @@ export async function POST(
         externalUrl,
         ...fileData,
         submittedAt: new Date(),
+        // Qayta topshirilgan javob ustoz tomonidan qayta baholanadi
+        score: null,
+        homeworkGrade: null,
+        gradedAt: null,
       },
       create: {
         centerId,

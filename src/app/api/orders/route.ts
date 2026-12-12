@@ -3,7 +3,7 @@ import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
-import { saveCenterUpload } from '@/lib/uploads';
+import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
 import { userInCenter } from '@/lib/tenant';
 
 const STAFF_ROLES: Role[] = [
@@ -202,5 +202,31 @@ export async function PATCH(req: NextRequest) {
       { error: 'Tasdiqlashda xatolik yuz berdi' },
       { status: 500 }
     );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'orders:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+    const id = new URL(req.url).searchParams.get('id') || '';
+    const order = await prisma.directorOrder.findFirst({
+      where: { id, centerId: user.centerId },
+      select: { id: true, attachmentPath: true },
+    });
+    if (!order) {
+      return NextResponse.json({ error: 'Buyruq topilmadi' }, { status: 404 });
+    }
+    await prisma.directorOrder.delete({ where: { id: order.id } });
+    await deleteCenterUpload(user.centerId, order.attachmentPath);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Orders DELETE error:', error);
+    return NextResponse.json({ error: "Buyruqni o'chirishda xatolik" }, { status: 500 });
   }
 }

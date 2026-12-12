@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { AUTH_COOKIE_NAME, getCurrentUser, signToken } from '@/lib/auth';
+import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, getCurrentUser, signToken } from '@/lib/auth';
 
 function slugify(text: string) {
   const base = text
@@ -80,12 +80,7 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
 
-    response.cookies.set(AUTH_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    response.cookies.set(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
 
     return response;
   } catch (error) {

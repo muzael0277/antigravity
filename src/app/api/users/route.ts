@@ -163,3 +163,158 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+/**
+ * Foydalanuvchini tahrirlash, faolsizlantirish yoki parolini tiklash.
+ * Faqat o'zi yarata oladigan rollardagi foydalanuvchilarni o'zgartira oladi.
+ */
+export async function PATCH(req: NextRequest) {
+  try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser || !currentUser.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(currentUser.role, 'users:create')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const id = String(body.id || '');
+    const target = await prisma.user.findFirst({
+      where: { id, centerId: currentUser.centerId },
+      select: { id: true, role: true },
+    });
+    if (!target) {
+      return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 });
+    }
+
+    const allowedRoles = getCreatableRoles(currentUser.role);
+    const isSelf = target.id === currentUser.id;
+    if (!isSelf && !allowedRoles.includes(target.role)) {
+      return NextResponse.json(
+        { error: "Bu foydalanuvchini o'zgartirish huquqingiz yo'q" },
+        { status: 403 }
+      );
+    }
+
+    const data: {
+      fullName?: string;
+      phone?: string | null;
+      email?: string | null;
+      role?: Role;
+      branchId?: string | null;
+      isActive?: boolean;
+      passwordHash?: string;
+    } = {};
+
+    if (body.fullName !== undefined) {
+      const fullName = String(body.fullName).trim();
+      if (fullName.length < 2) {
+        return NextResponse.json({ error: 'Ism va familiyani kiriting' }, { status: 400 });
+      }
+      data.fullName = fullName.slice(0, 120);
+    }
+
+    if (body.phone !== undefined || body.email !== undefined) {
+      const phone = body.phone ? normalizePhone(String(body.phone)) : null;
+      const email = body.email ? String(body.email).trim().toLowerCase() : null;
+      if (!phone && !email) {
+        return NextResponse.json(
+          { error: 'Telefon raqam yoki email kiritish majburiy' },
+          { status: 400 }
+        );
+      }
+      const clash = await prisma.user.findFirst({
+        where: {
+          id: { not: target.id },
+          OR: [...(phone ? [{ phone }] : []), ...(email ? [{ email }] : [])],
+        },
+        select: { id: true },
+      });
+      if (clash) {
+        return NextResponse.json(
+          { error: 'Bu telefon yoki email boshqa foydalanuvchida mavjud' },
+          { status: 409 }
+        );
+      }
+      data.phone = phone;
+      data.email = email;
+    }
+
+    if (body.role !== undefined && body.role !== target.role) {
+      if (isSelf) {
+        return NextResponse.json(
+          { error: "O'z rolingizni o'zgartira olmaysiz" },
+          { status: 400 }
+        );
+      }
+      if (!allowedRoles.includes(body.role as Role)) {
+        return NextResponse.json({ error: "Bu rolni berish huquqingiz yo'q" }, { status: 403 });
+      }
+      data.role = body.role as Role;
+    }
+
+    if (body.branchId !== undefined) {
+      const branchId = body.branchId ? String(body.branchId) : null;
+      if (branchId && !(await branchInCenter(branchId, currentUser.centerId))) {
+        return NextResponse.json({ error: 'Tanlangan filial topilmadi' }, { status: 400 });
+      }
+      data.branchId = branchId;
+    }
+
+    if (body.isActive !== undefined) {
+      if (isSelf && !body.isActive) {
+        return NextResponse.json(
+          { error: "O'zingizni faolsizlantira olmaysiz" },
+          { status: 400 }
+        );
+      }
+      data.isActive = Boolean(body.isActive);
+    }
+
+    if (body.password) {
+      const password = String(body.password);
+      if (password.length < 6) {
+        return NextResponse.json(
+          { error: "Parol kamida 6 ta belgidan iborat bo'lishi kerak" },
+          { status: 400 }
+        );
+      }
+      data.passwordHash = await hashPassword(password);
+    }
+
+    // Guruhi bor o'qituvchini boshqa rolga o'tkazib bo'lmaydi
+    if (data.role && target.role === 'TEACHER') {
+      const groups = await prisma.group.count({ where: { teacherId: target.id } });
+      if (groups > 0) {
+        return NextResponse.json(
+          { error: "Bu o'qituvchining guruhlari bor. Avval guruhlarni boshqa o'qituvchiga o'tkazing." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: target.id },
+      data,
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        branch: { select: { id: true, name: true } },
+      },
+    });
+
+    return NextResponse.json({ user: updated });
+  } catch (error) {
+    console.error('Update user error:', error);
+    return NextResponse.json(
+      { error: "Foydalanuvchini yangilashda xatolik yuz berdi" },
+      { status: 500 }
+    );
+  }
+}

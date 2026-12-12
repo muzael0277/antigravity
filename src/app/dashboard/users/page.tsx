@@ -19,7 +19,7 @@ export default async function UsersPage() {
 
   return (
     <div className="space-y-8">
-      <UsersManager creatableRoles={creatableRoles} />
+      <UsersManager creatableRoles={creatableRoles} currentUserId={user.id} />
       {canCreate && <ParentLinksCard />}
     </div>
   );

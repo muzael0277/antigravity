@@ -4,7 +4,6 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { saveCenterUpload } from '@/lib/uploads';
-import { userInCenter } from '@/lib/tenant';
 
 const STAFF_ROLES: Role[] = [
   'ADMIN',
@@ -77,10 +76,16 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const recipientIdRaw = String(formData.get('recipientId') || '').trim();
     const recipientId = recipientIdRaw || null;
-    const bodyText = String(formData.get('body') || '').trim() || null;
+    const bodyText = String(formData.get('body') || '').trim().slice(0, 5000) || null;
     const file = formData.get('file');
 
-    if (recipientId && !(await userInCenter(recipientId, user.centerId))) {
+    if (
+      recipientId &&
+      !(await prisma.user.findFirst({
+        where: { id: recipientId, centerId: user.centerId, role: { in: STAFF_ROLES }, isActive: true },
+        select: { id: true },
+      }))
+    ) {
       return NextResponse.json({ error: 'Qabul qiluvchi topilmadi' }, { status: 400 });
     }
 

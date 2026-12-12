@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 export function splitFullName(fullName: string): {
   firstName: string;
@@ -37,43 +37,82 @@ export interface SheetInput {
   rows: Record<string, string | number | null | undefined>[];
 }
 
-export function buildWorkbookBuffer(sheets: SheetInput[]): Buffer {
-  const wb = XLSX.utils.book_new();
+/** Excel (.xlsx) faylini xotirada yaratish */
+export async function buildWorkbookBuffer(sheets: SheetInput[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
   for (const sheet of sheets) {
-    const ws = XLSX.utils.json_to_sheet(
-      sheet.rows.length > 0 ? sheet.rows : [{ "Ma'lumot": "Bo'sh" }]
-    );
-    // Ustun kengligini avtomatik moslash
-    const keys = Object.keys(sheet.rows[0] || {});
-    if (keys.length > 0) {
-      ws['!cols'] = keys.map((k) => {
-        const maxLen = Math.max(
-          k.length,
-          ...sheet.rows.map((r) => String(r[k] ?? '').length)
-        );
-        return { wch: Math.min(40, Math.max(12, maxLen + 3)) };
-      });
+    const rows = sheet.rows.length > 0 ? sheet.rows : [{ "Ma'lumot": "Bo'sh" }];
+    const keys = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+    const ws = wb.addWorksheet(sheet.name.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Sheet');
+    ws.columns = keys.map((k) => {
+      const maxLen = Math.max(k.length, ...rows.map((r) => String(r[k] ?? '').length));
+      return { header: k, key: k, width: Math.min(40, Math.max(12, maxLen + 3)) };
+    });
+    ws.getRow(1).font = { bold: true };
+    for (const r of rows) {
+      const clean: Record<string, string | number | null> = {};
+      for (const k of keys) {
+        const v = r[k];
+        // Formula in'ektsiyasidan himoya (=, +, -, @ bilan boshlangan matnlar)
+        clean[k] =
+          typeof v === 'string' && /^[=+\-@\t\r]/.test(v) && !/^[-+]?\d/.test(v) ? `'${v}` : (v ?? null);
+      }
+      ws.addRow(clean);
     }
-    XLSX.utils.book_append_sheet(wb, ws, sheet.name.slice(0, 31));
   }
-  return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  const arr = await wb.xlsx.writeBuffer();
+  return Buffer.from(arr as ArrayBuffer);
 }
 
-export function parseExcelRows(buffer: Buffer): Record<string, string>[] {
-  const wb = XLSX.read(buffer, { type: 'buffer' });
-  const firstSheet = wb.SheetNames[0];
-  if (!firstSheet) return [];
-  const ws = wb.Sheets[firstSheet];
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, {
-    defval: '',
+function cellToString(value: ExcelJS.CellValue): string {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) {
+    const d = value;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  }
+  if (typeof value === 'object') {
+    if ('richText' in value) return value.richText.map((t) => t.text).join('');
+    if ('text' in value) return String(value.text ?? '');
+    if ('result' in value) return cellToString(value.result as ExcelJS.CellValue);
+    if ('error' in value) return '';
+    return '';
+  }
+  return String(value);
+}
+
+/** Maksimal qator soni (juda katta fayllar serverni band qilmasligi uchun) */
+export const MAX_IMPORT_ROWS = 2000;
+
+/** Birinchi varaqdagi qatorlarni { ustun_nomi_kichik_harfda: qiymat } ko'rinishida o'qish */
+export async function parseExcelRows(buffer: Buffer): Promise<Record<string, string>[]> {
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buffer as unknown as ArrayBuffer);
+  } catch {
+    return [];
+  }
+  const ws = wb.worksheets[0];
+  if (!ws) return [];
+  const headers: string[] = [];
+  ws.getRow(1).eachCell({ includeEmpty: true }, (cell, col) => {
+    headers[col] = cellToString(cell.value).trim().toLowerCase();
   });
-  return rawRows.map((row) => {
-    const normalized: Record<string, string> = {};
-    for (const [key, val] of Object.entries(row)) {
-      normalized[key.trim().toLowerCase()] = String(val ?? '').trim();
-    }
-    return normalized;
-  });
+  const result: Record<string, string>[] = [];
+  for (let r = 2; r <= ws.rowCount && result.length < MAX_IMPORT_ROWS; r++) {
+    const row = ws.getRow(r);
+    const obj: Record<string, string> = Object.create(null);
+    let hasValue = false;
+    row.eachCell({ includeEmpty: false }, (cell, col) => {
+      const key = headers[col];
+      if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+      const v = cellToString(cell.value).trim();
+      if (v) hasValue = true;
+      obj[key] = v;
+    });
+    if (hasValue) result.push(obj);
+  }
+  return result;
 }
 
 /** Turli yozilgan ustun nomlaridan qiymat olish */

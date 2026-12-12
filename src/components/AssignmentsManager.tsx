@@ -86,6 +86,11 @@ const HW_MAP: Record<HomeworkGrade, string> = {
   UNSATISFACTORY: 'Qoniqarsiz',
 };
 
+/** Faqat http(s) havolalarni ko'rsatish (eski xavfli havolalardan himoya) */
+function isHttpUrl(url: string | null | undefined): boolean {
+  return !!url && /^https?:\/\//i.test(url);
+}
+
 export default function AssignmentsManager({
   canManage,
   isParent,
@@ -715,11 +720,11 @@ export default function AssignmentsManager({
                       <Download className="w-3.5 h-3.5" />
                     </a>
                   )}
-                  {a.externalUrl && (
+                  {isHttpUrl(a.externalUrl) && (
                     <a
-                      href={a.externalUrl}
+                      href={a.externalUrl!}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg hover:bg-indigo-100"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -764,7 +769,7 @@ export default function AssignmentsManager({
                       </div>
                     )}
 
-                    {!isParent && (
+                    {!isParent && !(a.type === 'QUIZ' && sub) && (
                       <div>
                         <button
                           type="button"
@@ -776,9 +781,7 @@ export default function AssignmentsManager({
                         >
                           <Send className="w-3.5 h-3.5" />
                           {a.type === 'QUIZ'
-                            ? sub
-                              ? 'Testni qayta ishlash'
-                              : 'Testni boshlash'
+                            ? 'Testni boshlash'
                             : sub
                             ? 'Javobni yangilash'
                             : 'Javob topshirish'}
@@ -922,11 +925,11 @@ export default function AssignmentsManager({
                                   <Download className="w-3.5 h-3.5" />
                                 </a>
                               )}
-                              {s.externalUrl && (
+                              {isHttpUrl(s.externalUrl) && (
                                 <a
-                                  href={s.externalUrl}
+                                  href={s.externalUrl!}
                                   target="_blank"
-                                  rel="noreferrer"
+                                  rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />

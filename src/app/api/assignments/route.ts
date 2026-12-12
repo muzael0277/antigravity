@@ -3,7 +3,9 @@ import type { AssignmentType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
-import { saveCenterUpload } from '@/lib/uploads';
+import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
+import { safeUrl } from '@/lib/validate';
+import { isDateString } from '@/lib/dates';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -23,8 +25,8 @@ export async function GET(req: NextRequest) {
     const groups = await prisma.group.findMany({
       where:
         user.role === 'TEACHER'
-          ? { centerId, teacherId: user.id }
-          : { centerId },
+          ? { centerId, teacherId: user.id, isActive: true }
+          : { centerId, isActive: true },
       orderBy: { name: 'asc' },
       select: {
         id: true,
@@ -134,15 +136,24 @@ export async function POST(req: NextRequest) {
     const type: AssignmentType = typeRaw === 'QUIZ' ? 'QUIZ' : 'HOMEWORK';
     const title = String(formData.get('title') || '').trim();
     const description = String(formData.get('description') || '').trim() || null;
-    const dueDate = String(formData.get('dueDate') || '').trim() || null;
+    const dueDateRaw = String(formData.get('dueDate') || '').trim();
+    const dueDate = isDateString(dueDateRaw) ? dueDateRaw : null;
     const timeLimitRaw = Number(formData.get('timeLimitMin') || 0);
     const timeLimitMin =
       type === 'QUIZ' && Number.isFinite(timeLimitRaw) && timeLimitRaw > 0
         ? Math.round(timeLimitRaw)
         : null;
-    const externalUrl = String(formData.get('externalUrl') || '').trim() || null;
+    const externalUrlRaw = String(formData.get('externalUrl') || '').trim();
+    const externalUrl = safeUrl(externalUrlRaw);
     const questionsRaw = String(formData.get('questionsJson') || '[]');
     const file = formData.get('file');
+
+    if (externalUrlRaw && !externalUrl) {
+      return NextResponse.json(
+        { error: "Havola noto'g'ri (http:// yoki https:// bilan boshlanishi kerak)" },
+        { status: 400 }
+      );
+    }
 
     if (!groupId || !title) {
       return NextResponse.json(
@@ -299,13 +310,26 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'ID kerak' }, { status: 400 });
   }
 
-  await prisma.assignment.deleteMany({
+  const assignment = await prisma.assignment.findFirst({
     where: {
       id,
       centerId: user.centerId,
-      ...(user.role === 'TEACHER' ? { teacherId: user.id } : {}),
+      ...(user.role === 'TEACHER' ? { group: { teacherId: user.id } } : {}),
+    },
+    select: {
+      id: true,
+      attachmentPath: true,
+      submissions: { select: { filePath: true } },
     },
   });
-
+  if (!assignment) {
+    return NextResponse.json({ error: 'Vazifa topilmadi' }, { status: 404 });
+  }
+  await prisma.assignment.delete({ where: { id: assignment.id } });
+  const centerId = user.centerId;
+  await Promise.all([
+    deleteCenterUpload(centerId, assignment.attachmentPath),
+    ...assignment.submissions.map((s) => deleteCenterUpload(centerId, s.filePath)),
+  ]);
   return NextResponse.json({ ok: true });
 }

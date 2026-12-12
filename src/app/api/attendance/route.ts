@@ -25,8 +25,8 @@ export async function GET(req: NextRequest) {
   const groups = await prisma.group.findMany({
     where:
       user.role === 'TEACHER'
-        ? { centerId: user.centerId, teacherId: user.id }
-        : { centerId: user.centerId },
+        ? { centerId: user.centerId, teacherId: user.id, isActive: true }
+        : { centerId: user.centerId, isActive: true },
     orderBy: { name: 'asc' },
     select: {
       id: true,

@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
   if (type === 'template') {
     const target = searchParams.get('target') || 'students';
     if (target === 'students') {
-      const buf = buildWorkbookBuffer([
+      const buf = await buildWorkbookBuffer([
         {
           name: "O'quvchilar shabloni",
           rows: [
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
       return xlsxResponse(buf, 'shablon_oquvchilar.xlsx');
     }
     if (target === 'teachers') {
-      const buf = buildWorkbookBuffer([
+      const buf = await buildWorkbookBuffer([
         {
           name: "O'qituvchilar shabloni",
           rows: [
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
       return xlsxResponse(buf, 'shablon_oqituvchilar.xlsx');
     }
     if (target === 'parents') {
-      const buf = buildWorkbookBuffer([
+      const buf = await buildWorkbookBuffer([
         {
           name: 'Ota-onalar shabloni',
           rows: [
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
       return xlsxResponse(buf, 'shablon_ota_onalar.xlsx');
     }
     if (target === 'leads') {
-      const buf = buildWorkbookBuffer([
+      const buf = await buildWorkbookBuffer([
         {
           name: 'Lidlar shabloni',
           rows: [
@@ -128,7 +128,7 @@ export async function GET(req: NextRequest) {
       return xlsxResponse(buf, 'shablon_lidlar.xlsx');
     }
     if (target === 'quiz') {
-      const buf = buildWorkbookBuffer([
+      const buf = await buildWorkbookBuffer([
         {
           name: 'Test savollari shabloni',
           rows: [
@@ -209,7 +209,7 @@ export async function GET(req: NextRequest) {
       };
     });
     return xlsxResponse(
-      buildWorkbookBuffer([{ name: "O'quvchilar", rows }]),
+      await buildWorkbookBuffer([{ name: "O'quvchilar", rows }]),
       `oquvchilar_${localDateString(tashkentNow())}.xlsx`
     );
   }
@@ -250,7 +250,7 @@ export async function GET(req: NextRequest) {
       };
     });
     return xlsxResponse(
-      buildWorkbookBuffer([{ name: "O'qituvchilar", rows }]),
+      await buildWorkbookBuffer([{ name: "O'qituvchilar", rows }]),
       `oqituvchilar_${localDateString(tashkentNow())}.xlsx`
     );
   }
@@ -286,7 +286,7 @@ export async function GET(req: NextRequest) {
       };
     });
     return xlsxResponse(
-      buildWorkbookBuffer([{ name: 'Ota-onalar', rows }]),
+      await buildWorkbookBuffer([{ name: 'Ota-onalar', rows }]),
       `ota_onalar_${localDateString(tashkentNow())}.xlsx`
     );
   }
@@ -313,7 +313,7 @@ export async function GET(req: NextRequest) {
       };
     });
     return xlsxResponse(
-      buildWorkbookBuffer([{ name: 'Lidlar', rows }]),
+      await buildWorkbookBuffer([{ name: 'Lidlar', rows }]),
       `lidlar_${localDateString(tashkentNow())}.xlsx`
     );
   }
@@ -346,6 +346,7 @@ export async function GET(req: NextRequest) {
           fullName: true,
           phone: true,
           enrollments: {
+            where: { group: { isActive: true } },
             select: { group: { select: { course: { select: { monthlyFee: true } } } } },
           },
           studentPayments: {
@@ -402,7 +403,7 @@ export async function GET(req: NextRequest) {
       .filter((d) => d.Qarz > 0);
 
     return xlsxResponse(
-      buildWorkbookBuffer([
+      await buildWorkbookBuffer([
         { name: "To'lovlar", rows: paymentRows },
         { name: 'Xarajatlar', rows: expenseRows },
         { name: 'Qarzdorlar', rows: debtorRows },
@@ -459,7 +460,7 @@ export async function GET(req: NextRequest) {
       }
     }
     return xlsxResponse(
-      buildWorkbookBuffer([{ name: 'Davomat', rows }]),
+      await buildWorkbookBuffer([{ name: 'Davomat', rows }]),
       `davomat_${group.name.replace(/\s+/g, '_')}.xlsx`
     );
   }

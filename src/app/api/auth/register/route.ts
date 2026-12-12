@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { AUTH_COOKIE_NAME, hashPassword, signToken } from '@/lib/auth';
+import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, hashPassword, signToken } from '@/lib/auth';
 
 function normalizePhone(phone: string) {
   return phone.replace(/[\s()-]/g, '').trim();
@@ -84,12 +84,7 @@ export async function POST(req: NextRequest) {
     });
 
     const response = NextResponse.json({ user }, { status: 201 });
-    response.cookies.set(AUTH_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    response.cookies.set(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
 
     return response;
   } catch (error) {

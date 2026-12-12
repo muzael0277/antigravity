@@ -13,7 +13,9 @@ import {
   Users,
 } from 'lucide-react';
 import { uz } from '@/i18n/uz';
-import { fetchJson } from '@/lib/fetch-json';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import RowActions from '@/components/ui/RowActions';
 
 interface OrderRow {
   id: string;
@@ -37,6 +39,14 @@ interface StaffOption {
 
 export default function OrdersManager({ canManage }: { canManage: boolean }) {
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [removing, setRemoving] = useState<OrderRow | null>(null);
+
+  async function confirmRemove() {
+    if (!removing) return;
+    const { ok, error } = await sendJson(`/api/orders?id=${removing.id}`, 'DELETE');
+    if (!ok) return error;
+    setOrders((prev) => prev.filter((o) => o.id !== removing.id));
+  }
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -317,9 +327,15 @@ export default function OrdersManager({ canManage }: { canManage: boolean }) {
                   </div>
                   <p className="text-xs text-slate-400 mt-1">
                     {o.createdBy.fullName} &bull;{' '}
-                    {new Date(o.createdAt).toLocaleString('uz-UZ')}
+                    {new Date(o.createdAt).toLocaleString('ru-RU', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
                   </p>
                 </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                {canManage && <RowActions onDelete={() => setRemoving(o)} />}
 
                 {o.isAcknowledged ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl shrink-0">
@@ -336,6 +352,7 @@ export default function OrdersManager({ canManage }: { canManage: boolean }) {
                     Tanishdim
                   </button>
                 )}
+                </div>
               </div>
 
               <p className="text-sm text-slate-700 whitespace-pre-line">{o.body}</p>
@@ -370,6 +387,19 @@ export default function OrdersManager({ canManage }: { canManage: boolean }) {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={!!removing}
+        title="Buyruqni o'chirish"
+        onClose={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        message={
+          <>
+            <b className="text-slate-900">{removing?.title}</b> buyrug&apos;i va uning biriktirma
+            fayli o&apos;chiriladi. Xodimlar uni boshqa ko&apos;rmaydi.
+          </>
+        }
+      />
     </div>
   );
 }

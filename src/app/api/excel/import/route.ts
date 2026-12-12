@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const rows = parseExcelRows(buffer);
+    const rows = await parseExcelRows(buffer);
     if (rows.length === 0) {
       return NextResponse.json(
         { error: "Excel fayl bo'sh yoki o'qib bo'lmadi" },

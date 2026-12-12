@@ -5,6 +5,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { isMonthString, localMonthString, tashkentNow } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
+import { MAX_MONEY, parseMoney } from '@/lib/validate';
+
+const EXPENSE_CATEGORIES = ['SALARY', 'RENT', 'MARKETING', 'OTHER'];
 
 function monthRangeUtc(month: string) {
   const [y, m] = month.split('-').map(Number);
@@ -70,6 +73,7 @@ export async function GET(req: NextRequest) {
           fullName: true,
           phone: true,
           enrollments: {
+            where: { group: { isActive: true } },
             include: {
               group: {
                 select: {
@@ -148,8 +152,8 @@ export async function POST(req: NextRequest) {
 
     if (body.type === 'payment') {
       const studentId = String(body.studentId || '');
-      const amount = Number(body.amount || 0);
-      const discount = Number(body.discount || 0);
+      const amount = parseMoney(body.amount);
+      const discount = body.discount ? parseMoney(body.discount, { allowZero: true }) : 0;
       const forMonth = isMonthString(body.forMonth)
         ? body.forMonth
         : localMonthString(tashkentNow());
@@ -164,9 +168,9 @@ export async function POST(req: NextRequest) {
         : 'CASH';
       const notes = body.notes ? String(body.notes).trim() : null;
 
-      if (!studentId || !Number.isFinite(amount) || amount <= 0 || discount < 0) {
+      if (!studentId || amount === null || discount === null) {
         return NextResponse.json(
-          { error: "O'quvchi va to'lov summasini to'g'ri kiriting" },
+          { error: `O'quvchi va to'lov summasini to'g'ri kiriting (0 dan katta, ${MAX_MONEY.toLocaleString('ru-RU')} dan oshmasin)` },
           { status: 400 }
         );
       }
@@ -183,8 +187,8 @@ export async function POST(req: NextRequest) {
           centerId: user.centerId,
           branchId: user.branchId,
           studentId,
-          amount: Math.round(amount),
-          discount: discount > 0 ? Math.round(discount) : 0,
+          amount,
+          discount,
           method,
           forMonth,
           notes,
@@ -199,11 +203,13 @@ export async function POST(req: NextRequest) {
 
     if (body.type === 'expense') {
       const title = String(body.title || '').trim();
-      const category = String(body.category || 'SALARY');
-      const amount = Number(body.amount || 0);
+      const category = EXPENSE_CATEGORIES.includes(String(body.category))
+        ? String(body.category)
+        : 'OTHER';
+      const amount = parseMoney(body.amount);
       const teacherId = body.teacherId ? String(body.teacherId) : null;
 
-      if (!title || !Number.isFinite(amount) || amount <= 0) {
+      if (!title || amount === null) {
         return NextResponse.json(
           { error: 'Xarajat nomi va summasini kiriting' },
           { status: 400 }
@@ -226,9 +232,9 @@ export async function POST(req: NextRequest) {
           centerId: user.centerId,
           branchId: user.branchId,
           teacherId: category === 'SALARY' ? teacherId : null,
-          title,
+          title: title.slice(0, 200),
           category,
-          amount: Math.round(amount),
+          amount,
         },
         include: {
           teacher: { select: { id: true, fullName: true } },
@@ -245,5 +251,40 @@ export async function POST(req: NextRequest) {
       { error: 'Moliyaviy amalni saqlashda xatolik' },
       { status: 500 }
     );
+  }
+}
+
+/** Xato kiritilgan to'lov yoki xarajatni o'chirish */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'finance:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+    const { searchParams } = new URL(req.url);
+    const type = searchParams.get('type');
+    const id = searchParams.get('id') || '';
+
+    const where = { id, centerId: user.centerId };
+    const { count } =
+      type === 'payment'
+        ? await prisma.payment.deleteMany({ where })
+        : type === 'expense'
+          ? await prisma.expense.deleteMany({ where })
+          : { count: -1 };
+
+    if (count === -1) {
+      return NextResponse.json({ error: "Noto'g'ri tur" }, { status: 400 });
+    }
+    if (count === 0) {
+      return NextResponse.json({ error: 'Yozuv topilmadi' }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Finance DELETE error:', error);
+    return NextResponse.json({ error: "O'chirishda xatolik" }, { status: 500 });
   }
 }

@@ -144,8 +144,8 @@ export async function POST(req: NextRequest) {
     const month = isMonthString(body.month)
       ? body.month
       : localMonthString(tashkentNow());
-    const score = Math.min(100, Math.max(0, Math.round(Number(body.score || 0))));
-    const bonusAmount = Math.max(0, Math.round(Number(body.bonusAmount || 0)));
+    const score = Math.min(100, Math.max(0, Math.round(Number(body.score || 0)) || 0));
+    const bonusAmount = Math.min(2_000_000_000, Math.max(0, Math.round(Number(body.bonusAmount || 0)) || 0));
     const targetNote = body.targetNote ? String(body.targetNote).trim() : null;
     const comment = body.comment ? String(body.comment).trim() : null;
 

@@ -62,6 +62,7 @@ export async function buildCenterAiContext(user: {
           fullName: true,
           phone: true,
           enrollments: {
+            where: { group: { isActive: true } },
             select: { group: { select: { course: { select: { monthlyFee: true } } } } },
           },
           studentPayments: {

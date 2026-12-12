@@ -89,6 +89,7 @@ model Center {
   assignments           Assignment[]
   quizQuestions         QuizQuestion[]
   assignmentSubmissions AssignmentSubmission[]
+  storedFiles           StoredFile[]
 
   @@map("centers")
 }
@@ -532,6 +533,16 @@ model AssignmentSubmission {
   @@map("assignment_submissions")
 }
 
+// Yuklangan fayllar mazmuni (Vercel'da disk vaqtinchalik bo'lgani uchun bazada saqlanadi)
+model StoredFile {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  data      Bytes
+  size      Int
+  createdAt DateTime @default(now())
 
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
-
+  @@index([centerId])
+  @@map("stored_files")
+}

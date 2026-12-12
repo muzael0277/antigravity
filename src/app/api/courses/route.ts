@@ -43,16 +43,16 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const name = String(body.name || '').trim();
     const description = body.description ? String(body.description).trim() : null;
-    const monthlyFee = Number(body.monthlyFee || 0);
-    const durationMonths = Number(body.durationMonths || 3);
+    const monthlyFee = Math.round(Number(body.monthlyFee || 0));
+    const durationMonths = Math.min(60, Math.round(Number(body.durationMonths || 3)) || 3);
     const branchId = body.branchId ? String(body.branchId) : user.branchId;
 
     if (!name || name.length < 2) {
       return NextResponse.json({ error: 'Kurs nomini kiriting' }, { status: 400 });
     }
 
-    if (monthlyFee < 0) {
-      return NextResponse.json({ error: "Narx manfiy bo'lishi mumkin emas" }, { status: 400 });
+    if (!Number.isFinite(monthlyFee) || monthlyFee < 0 || monthlyFee > 2_000_000_000) {
+      return NextResponse.json({ error: "Oylik narxni to'g'ri kiriting" }, { status: 400 });
     }
 
     if (branchId && !(await branchInCenter(branchId, user.centerId))) {
@@ -81,5 +81,88 @@ export async function POST(req: NextRequest) {
       { error: 'Kurs yaratishda xatolik yuz berdi' },
       { status: 500 }
     );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'groups:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const id = String(body.id || '');
+    const name = String(body.name || '').trim();
+    const monthlyFee = Math.round(Number(body.monthlyFee || 0));
+    const durationMonths = Math.min(60, Math.round(Number(body.durationMonths || 3)) || 3);
+
+    if (!name || name.length < 2) {
+      return NextResponse.json({ error: 'Kurs nomini kiriting' }, { status: 400 });
+    }
+    if (!Number.isFinite(monthlyFee) || monthlyFee < 0 || monthlyFee > 2_000_000_000) {
+      return NextResponse.json({ error: "Oylik narxni to'g'ri kiriting" }, { status: 400 });
+    }
+
+    const { count } = await prisma.course.updateMany({
+      where: { id, centerId: user.centerId },
+      data: {
+        name: name.slice(0, 120),
+        description: body.description ? String(body.description).trim().slice(0, 1000) : null,
+        monthlyFee,
+        durationMonths: durationMonths > 0 ? durationMonths : 3,
+      },
+    });
+    if (count === 0) {
+      return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 });
+    }
+
+    const course = await prisma.course.findUnique({
+      where: { id },
+      include: {
+        branch: { select: { id: true, name: true } },
+        _count: { select: { groups: true } },
+      },
+    });
+    return NextResponse.json({ course });
+  } catch (error) {
+    console.error('Update course error:', error);
+    return NextResponse.json({ error: 'Kursni yangilashda xatolik' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'groups:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const id = new URL(req.url).searchParams.get('id') || '';
+    const course = await prisma.course.findFirst({
+      where: { id, centerId: user.centerId },
+      include: { _count: { select: { groups: true } } },
+    });
+    if (!course) {
+      return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 });
+    }
+    if (course._count.groups > 0) {
+      return NextResponse.json(
+        { error: "Bu kursda guruhlar bor. Avval guruhlarni o'chiring." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.course.delete({ where: { id: course.id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Delete course error:', error);
+    return NextResponse.json({ error: "Kursni o'chirishda xatolik" }, { status: 500 });
   }
 }

@@ -3,12 +3,13 @@ import { cookies } from 'next/headers';
 import { prisma } from './prisma';
 import {
   AUTH_COOKIE_NAME,
+  AUTH_COOKIE_OPTIONS,
   type SessionPayload,
   signToken,
   verifyToken,
 } from './session';
 
-export { AUTH_COOKIE_NAME, signToken, verifyToken };
+export { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyToken };
 export type { SessionPayload };
 
 // Parolni xavfsiz shifrlash
