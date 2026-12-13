@@ -21,15 +21,13 @@ import {
   LogOut,
   Send,
   UserCog,
+  Settings,
   Menu,
   X,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
 import { uz } from '@/i18n/uz';
 import AiAssistant from '@/components/AiAssistant';
-import FormModal, { type FormValues } from '@/components/ui/FormModal';
-import { sendJson } from '@/lib/fetch-json';
-import { TelegramFlow } from '@/components/SocialButtons';
 
 interface DashboardShellProps {
   user: {
@@ -49,24 +47,6 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [tgOpen, setTgOpen] = useState(false);
-
-  async function saveProfile(v: FormValues) {
-    if (v.newPassword && v.newPassword !== v.confirmPassword) {
-      return 'Yangi parol va tasdiqlash bir xil emas';
-    }
-    const { ok, error } = await sendJson('/api/auth/me', 'PATCH', {
-      fullName: v.fullName,
-      phone: v.phone,
-      email: v.email,
-      ...(v.newPassword ? { newPassword: v.newPassword, currentPassword: v.currentPassword } : {}),
-    });
-    if (!ok) return error;
-    setProfileOpen(false);
-    router.refresh();
-  }
-
   async function handleLogout() {
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/login');
@@ -172,6 +152,13 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       show: hasPermission(user.role, 'parent:portal'),
       soon: false,
     },
+    {
+      href: '/dashboard/settings',
+      label: 'Sozlamalar',
+      icon: Settings,
+      show: true,
+      soon: false,
+    },
   ].filter((item) => item.show);
 
   const sidebarContent = (
@@ -239,14 +226,11 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       </nav>
 
       <div className="p-3 border-t border-slate-100">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileOpen(false);
-            setProfileOpen(true);
-          }}
-          title="Profilni tahrirlash"
-          className="w-full text-left px-3 py-2 mb-2 rounded-xl bg-slate-50 hover:bg-slate-100 transition flex items-center gap-2 cursor-pointer"
+        <Link
+          href="/dashboard/settings"
+          onClick={() => setMobileOpen(false)}
+          title="Sozlamalar"
+          className="w-full text-left px-3 py-2 mb-2 rounded-xl bg-slate-50 hover:bg-slate-100 transition flex items-center gap-2"
         >
           <span className="flex-1 min-w-0">
             <span className="block text-xs font-semibold text-slate-900 truncate">
@@ -257,23 +241,16 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
             </span>
           </span>
           <UserCog className="w-4 h-4 text-slate-400 shrink-0" />
-        </button>
-        {user.telegramId ? (
-          <p className="px-3 pb-2 text-[11px] text-sky-600 flex items-center gap-1.5">
-            <Send className="w-3 h-3" /> Telegram ulangan
-          </p>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              setTgOpen(true);
-            }}
-            className="w-full flex items-center gap-2 px-3 py-2 mb-1 rounded-xl text-xs font-medium text-sky-700 hover:bg-sky-50 transition cursor-pointer"
+        </Link>
+        {!user.telegramId && (
+          <Link
+            href="/dashboard/settings"
+            onClick={() => setMobileOpen(false)}
+            className="w-full flex items-center gap-2 px-3 py-2 mb-1 rounded-xl text-xs font-medium text-sky-700 hover:bg-sky-50 transition"
           >
             <Send className="w-3.5 h-3.5" />
             Telegramni ulash
-          </button>
+          </Link>
         )}
         <button
           onClick={handleLogout}
@@ -321,45 +298,6 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       </div>
 
       {hasPermission(user.role, 'ai:use') && <AiAssistant role={user.role} />}
-
-      <TelegramFlow
-        open={tgOpen}
-        purpose="link"
-        onClose={() => setTgOpen(false)}
-        onDone={() => {
-          setTgOpen(false);
-          router.refresh();
-        }}
-      />
-
-      <FormModal
-        open={profileOpen}
-        title="Mening profilim"
-        onClose={() => setProfileOpen(false)}
-        onSubmit={saveProfile}
-        initial={{
-          fullName: user.fullName,
-          phone: user.phone || '',
-          email: user.email || '',
-          currentPassword: '',
-          newPassword: '',
-          confirmPassword: '',
-        }}
-        fields={[
-          { name: 'fullName', label: 'Ism familiya', required: true, full: true },
-          { name: 'phone', label: 'Telefon', type: 'tel', placeholder: '+998901234567' },
-          { name: 'email', label: 'Email', type: 'email' },
-          {
-            name: 'currentPassword',
-            label: 'Joriy parol',
-            type: 'password',
-            full: true,
-            hint: "Parolni o'zgartirmasangiz, parol maydonlarini bo'sh qoldiring",
-          },
-          { name: 'newPassword', label: 'Yangi parol', type: 'password' },
-          { name: 'confirmPassword', label: 'Yangi parolni tasdiqlang', type: 'password' },
-        ]}
-      />
     </div>
   );
 }

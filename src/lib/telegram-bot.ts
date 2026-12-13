@@ -1,6 +1,6 @@
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { escapeHtml as e, sendMessage } from '@/lib/telegram';
+import { escapeHtml as e, sendMessage, type Bot } from '@/lib/telegram';
 import { localDateString, localMonthString, tashkentNow } from '@/lib/dates';
 import { parseDays } from '@/lib/schedule';
 import { uz } from '@/i18n/uz';
@@ -24,6 +24,15 @@ export interface TgUpdate {
   update_id: number;
   message?: TgMessage;
 }
+
+/** Qaysi bot orqali qaysi chatga javob berilayotgani */
+interface Chat {
+  id: number;
+  bot: Bot;
+}
+
+const say = (chat: Chat, text: string, extra: Record<string, unknown> = {}) =>
+  sendMessage(chat.bot, chat.id, text, extra);
 
 const BTN = {
   attendance: '📊 Davomat',
@@ -74,9 +83,10 @@ function tashkentDate(d: Date) {
   return localDateString(new Date(d.getTime() + (5 * 60 + d.getTimezoneOffset()) * 60_000));
 }
 
-async function findLinked(telegramId: string): Promise<LinkedUser | null> {
+async function findLinked(telegramId: string, bot: Bot): Promise<LinkedUser | null> {
   return prisma.user.findFirst({
-    where: { telegramId, isActive: true },
+    // Markaz boti faqat o'z markazi foydalanuvchilarini taniydi
+    where: { telegramId, isActive: true, ...(bot.centerId ? { centerId: bot.centerId } : {}) },
     select: {
       id: true,
       fullName: true,
@@ -103,9 +113,9 @@ async function studentsOf(user: LinkedUser) {
 
 // ---------- Javoblar ----------
 
-async function replyAttendance(chatId: number, user: LinkedUser) {
+async function replyAttendance(chat: Chat, user: LinkedUser) {
   const students = await studentsOf(user);
-  if (students.length === 0) return sendMessage(chatId, "Bog'langan o'quvchi topilmadi.");
+  if (students.length === 0) return say(chat, "Bog'langan o'quvchi topilmadi.");
   const labels = { PRESENT: '✅ Keldi', ABSENT: '❌ Kelmadi', LATE: '⏰ Kechikdi' } as const;
   const parts: string[] = [];
   for (const s of students) {
@@ -131,12 +141,12 @@ async function replyAttendance(chatId: number, user: LinkedUser) {
           : "Hali davomat yo'q")
     );
   }
-  return sendMessage(chatId, parts.join('\n\n'));
+  return say(chat, parts.join('\n\n'));
 }
 
-async function replyPayments(chatId: number, user: LinkedUser) {
+async function replyPayments(chat: Chat, user: LinkedUser) {
   const students = await studentsOf(user);
-  if (students.length === 0) return sendMessage(chatId, "Bog'langan o'quvchi topilmadi.");
+  if (students.length === 0) return say(chat, "Bog'langan o'quvchi topilmadi.");
   const month = localMonthString(tashkentNow());
   const parts: string[] = [];
   for (const s of students) {
@@ -170,12 +180,12 @@ async function replyPayments(chatId: number, user: LinkedUser) {
           : '')
     );
   }
-  return sendMessage(chatId, parts.join('\n\n'));
+  return say(chat, parts.join('\n\n'));
 }
 
-async function replyAssignments(chatId: number, user: LinkedUser) {
+async function replyAssignments(chat: Chat, user: LinkedUser) {
   const students = await studentsOf(user);
-  if (students.length === 0) return sendMessage(chatId, "Bog'langan o'quvchi topilmadi.");
+  if (students.length === 0) return say(chat, "Bog'langan o'quvchi topilmadi.");
   const parts: string[] = [];
   for (const s of students) {
     const list = await prisma.assignment.findMany({
@@ -204,11 +214,11 @@ async function replyAssignments(chatId: number, user: LinkedUser) {
     );
   }
   parts.push('Vazifani bajarish uchun saytdagi kabinetga kiring.');
-  return sendMessage(chatId, parts.join('\n\n'));
+  return say(chat, parts.join('\n\n'));
 }
 
-async function replyLessons(chatId: number, user: LinkedUser) {
-  if (!user.centerId) return sendMessage(chatId, 'Markaz topilmadi.');
+async function replyLessons(chat: Chat, user: LinkedUser) {
+  if (!user.centerId) return say(chat, 'Markaz topilmadi.');
   const now = tashkentNow();
   const weekday = now.getDay() === 0 ? 7 : now.getDay();
   const groups = await prisma.group.findMany({
@@ -229,9 +239,9 @@ async function replyLessons(chatId: number, user: LinkedUser) {
     },
   });
   const today = groups.filter((g) => parseDays(g.daysOfWeek).has(weekday));
-  if (today.length === 0) return sendMessage(chatId, "Bugun dars yo'q 🎉");
-  return sendMessage(
-    chatId,
+  if (today.length === 0) return say(chat, "Bugun dars yo'q 🎉");
+  return say(
+    chat,
     `<b>Bugungi darslar (${localDateString(now)})</b>\n` +
       today
         .map(
@@ -243,8 +253,8 @@ async function replyLessons(chatId: number, user: LinkedUser) {
   );
 }
 
-async function replyOrders(chatId: number, user: LinkedUser) {
-  if (!user.centerId) return sendMessage(chatId, 'Markaz topilmadi.');
+async function replyOrders(chat: Chat, user: LinkedUser) {
+  if (!user.centerId) return say(chat, 'Markaz topilmadi.');
   const orders = await prisma.directorOrder.findMany({
     where: {
       centerId: user.centerId,
@@ -262,9 +272,9 @@ async function replyOrders(chatId: number, user: LinkedUser) {
       acks: { where: { userId: user.id }, select: { id: true } },
     },
   });
-  if (orders.length === 0) return sendMessage(chatId, "Buyruqlar yo'q.");
-  return sendMessage(
-    chatId,
+  if (orders.length === 0) return say(chat, "Buyruqlar yo'q.");
+  return say(
+    chat,
     orders
       .map(
         (o) =>
@@ -274,9 +284,9 @@ async function replyOrders(chatId: number, user: LinkedUser) {
   );
 }
 
-function replyProfile(chatId: number, user: LinkedUser) {
-  return sendMessage(
-    chatId,
+function replyProfile(chat: Chat, user: LinkedUser) {
+  return say(
+    chat,
     `👤 <b>${e(user.fullName)}</b>\nRol: ${uz.roles[user.role]}\n` +
       `Markaz: ${e(user.center?.name || '—')}\nTelefon: ${e(user.phone || '—')}\n\n` +
       'Telegramni akkauntdan uzish: /chiqish',
@@ -284,12 +294,12 @@ function replyProfile(chatId: number, user: LinkedUser) {
   );
 }
 
-function replyHelp(chatId: number, user: LinkedUser) {
+function replyHelp(chat: Chat, user: LinkedUser) {
   const forRole = isLearnerRole(user.role)
     ? "• Davomat, to'lovlar va vazifalarni shu yerdan ko'rasiz.\n• Darsga kelinmasa yoki to'lov qabul qilinsa, xabar keladi.\n"
     : "• Bugungi darslar va buyruqlarni ko'rasiz.\n• Yangi buyruq chiqsa, xabar keladi.\n";
-  return sendMessage(
-    chatId,
+  return say(
+    chat,
     '<b>LXCRM boti</b>\n' +
       "• Saytdagi «Telegram» tugmasi botni ochadi — «Start» ni bossangiz, tizimga kirasiz.\n" +
       forRole +
@@ -300,11 +310,13 @@ function replyHelp(chatId: number, user: LinkedUser) {
 
 // ---------- Kirish va ulash ----------
 
-async function confirmLoginRequest(chatId: number, from: TgUser, token: string) {
+async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
   const req = await prisma.telegramLoginRequest.findUnique({ where: { token } });
-  if (!req || req.usedAt || req.confirmedAt || req.expiresAt < new Date()) {
-    return sendMessage(
-      chatId,
+  // So'rov aynan shu bot uchun yaratilgan bo'lishi kerak (markaz boti / platforma boti)
+  const wrongBot = (req?.botCenterId ?? null) !== chat.bot.centerId;
+  if (!req || wrongBot || req.usedAt || req.confirmedAt || req.expiresAt < new Date()) {
+    return say(
+      chat,
       '⏱ Bu havola eskirgan. Saytda «Telegram» tugmasini qayta bosing.'
     );
   }
@@ -316,8 +328,8 @@ async function confirmLoginRequest(chatId: number, from: TgUser, token: string) 
       select: { fullName: true },
     });
     if (other) {
-      return sendMessage(
-        chatId,
+      return say(
+        chat,
         `Bu Telegram akkaunt allaqachon «${e(other.fullName)}» ga ulangan. Avval /chiqish buyrug'ini yuboring.`
       );
     }
@@ -334,9 +346,9 @@ async function confirmLoginRequest(chatId: number, from: TgUser, token: string) 
     },
   });
 
-  const linked = await findLinked(telegramId);
-  return sendMessage(
-    chatId,
+  const linked = await findLinked(telegramId, chat.bot);
+  return say(
+    chat,
     req.purpose === 'link'
       ? "✅ Telegram akkauntingiz ulandi! Saytga qayting — sahifa o'zi yangilanadi."
       : '✅ Tasdiqlandi! Saytga qayting — tizimga avtomatik kirasiz.',
@@ -351,38 +363,42 @@ function phoneVariants(raw: string): string[] {
 }
 
 async function linkByContact(
-  chatId: number,
+  chat: Chat,
   from: TgUser,
   contact: NonNullable<TgMessage['contact']>
 ) {
   if (contact.user_id !== from.id) {
-    return sendMessage(chatId, "Iltimos, pastdagi tugma orqali o'z raqamingizni yuboring.", askPhone);
+    return say(chat, "Iltimos, pastdagi tugma orqali o'z raqamingizni yuboring.", askPhone);
   }
   const telegramId = String(from.id);
   const user = await prisma.user.findFirst({
-    where: { phone: { in: phoneVariants(contact.phone_number) }, isActive: true },
+    where: {
+      phone: { in: phoneVariants(contact.phone_number) },
+      isActive: true,
+      ...(chat.bot.centerId ? { centerId: chat.bot.centerId } : {}),
+    },
     select: { id: true, fullName: true, telegramId: true, role: true },
   });
   if (!user) {
-    return sendMessage(
-      chatId,
+    return say(
+      chat,
       "Bu raqam bilan foydalanuvchi topilmadi. O'quv markazingiz administratoriga murojaat qiling yoki saytda ro'yxatdan o'ting.",
       { reply_markup: { remove_keyboard: true } }
     );
   }
   if (user.telegramId && user.telegramId !== telegramId) {
-    return sendMessage(chatId, 'Bu akkauntga boshqa Telegram ulangan. Administratorga murojaat qiling.');
+    return say(chat, 'Bu akkauntga boshqa Telegram ulangan. Administratorga murojaat qiling.');
   }
   const other = await prisma.user.findFirst({
     where: { telegramId, id: { not: user.id } },
     select: { id: true },
   });
   if (other) {
-    return sendMessage(chatId, 'Bu Telegram boshqa akkauntga ulangan. Avval /chiqish yuboring.');
+    return say(chat, 'Bu Telegram boshqa akkauntga ulangan. Avval /chiqish yuboring.');
   }
   await prisma.user.update({ where: { id: user.id }, data: { telegramId } });
-  return sendMessage(
-    chatId,
+  return say(
+    chat,
     `✅ Salom, <b>${e(user.fullName)}</b>! Akkauntingiz ulandi.\nRol: ${uz.roles[user.role]}`,
     menuFor(user.role)
   );
@@ -390,36 +406,36 @@ async function linkByContact(
 
 // ---------- Asosiy ishlovchi ----------
 
-export async function handleTelegramUpdate(update: TgUpdate) {
+export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
   const msg = update.message;
   if (!msg?.from || msg.chat.type !== 'private') return;
-  const chatId = msg.chat.id;
+  const chat: Chat = { id: msg.chat.id, bot };
   const telegramId = String(msg.from.id);
 
-  if (msg.contact) return linkByContact(chatId, msg.from, msg.contact);
+  if (msg.contact) return linkByContact(chat, msg.from, msg.contact);
 
   const text = (msg.text || '').trim();
   const [cmdRaw = '', ...args] = text.split(/\s+/);
   const cmd = cmdRaw.toLowerCase().replace(/@.*$/, '');
 
   if (cmd === '/start' && args[0]) {
-    return confirmLoginRequest(chatId, msg.from, args[0].slice(0, 64));
+    return confirmLoginRequest(chat, msg.from, args[0].slice(0, 64));
   }
 
-  const user = await findLinked(telegramId);
+  const user = await findLinked(telegramId, chat.bot);
 
   if (cmd === '/chiqish') {
     if (user) await prisma.user.update({ where: { id: user.id }, data: { telegramId: null } });
-    return sendMessage(
-      chatId,
+    return say(
+      chat,
       'Telegram akkauntdan uzildi. Qayta ulash uchun raqamingizni yuboring.',
       askPhone
     );
   }
 
   if (!user) {
-    return sendMessage(
-      chatId,
+    return say(
+      chat,
       "Assalomu alaykum! Bu <b>LXCRM</b> o'quv markazi boti.\n\n" +
         'Akkauntingizni ulash uchun pastdagi tugma orqali telefon raqamingizni yuboring ' +
         "(o'quv markazida ro'yxatdan o'tgan raqam).",
@@ -428,24 +444,17 @@ export async function handleTelegramUpdate(update: TgUpdate) {
   }
 
   const learner = isLearnerRole(user.role);
-  if (text === BTN.attendance && learner) return replyAttendance(chatId, user);
-  if (text === BTN.payments && learner) return replyPayments(chatId, user);
-  if (text === BTN.assignments && learner) return replyAssignments(chatId, user);
-  if (text === BTN.lessons && !learner) return replyLessons(chatId, user);
-  if (text === BTN.orders && !learner) return replyOrders(chatId, user);
-  if (text === BTN.profile || cmd === '/profil') return replyProfile(chatId, user);
-  if (text === BTN.help || cmd === '/yordam' || cmd === '/help') return replyHelp(chatId, user);
+  if (text === BTN.attendance && learner) return replyAttendance(chat, user);
+  if (text === BTN.payments && learner) return replyPayments(chat, user);
+  if (text === BTN.assignments && learner) return replyAssignments(chat, user);
+  if (text === BTN.lessons && !learner) return replyLessons(chat, user);
+  if (text === BTN.orders && !learner) return replyOrders(chat, user);
+  if (text === BTN.profile || cmd === '/profil') return replyProfile(chat, user);
+  if (text === BTN.help || cmd === '/yordam' || cmd === '/help') return replyHelp(chat, user);
 
-  return sendMessage(
-    chatId,
+  return say(
+    chat,
     `Salom, <b>${e(user.fullName)}</b>! Quyidagi menyudan tanlang 👇`,
     menuFor(user.role)
   );
 }
-
-export const BOT_COMMANDS = [
-  { command: 'menu', description: 'Asosiy menyu' },
-  { command: 'profil', description: "Mening ma'lumotlarim" },
-  { command: 'yordam', description: 'Yordam' },
-  { command: 'chiqish', description: 'Telegramni akkauntdan uzish' },
-];

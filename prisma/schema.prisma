@@ -70,6 +70,11 @@ model Center {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Markazning o'z Telegram boti (Sozlamalar sahifasida admin qo'shadi)
+  telegramBotToken      String? @map("telegram_bot_token") // shifrlangan
+  telegramBotUsername   String? @map("telegram_bot_username")
+  telegramWebhookSecret String? @map("telegram_webhook_secret")
+
   branches              Branch[]
   users                 User[]
   parentStudents        ParentStudent[]
@@ -555,6 +560,8 @@ model TelegramLoginRequest {
   // "login" — kirish/ro'yxatdan o'tish, "link" — mavjud akkauntga Telegramni ulash
   purpose     String    @default("login")
   userId      String?   @map("user_id")
+  // Qaysi bot uchun: null — platforma boti, aks holda markaz boti
+  botCenterId String?   @map("bot_center_id")
   telegramId  String?   @map("telegram_id")
   fullName    String?   @map("full_name")
   username    String?

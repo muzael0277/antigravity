@@ -58,7 +58,8 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `GEMINI_API_KEY` | yo'q | AI yordamchi uchun. Bo'lmasa, AI ichki tahlil rejimida ishlaydi |
 | `APP_URL` | yo'q | Saytning to'liq manzili (masalan `https://lxcrm.vercel.app`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | yo'q | Telegram bot va Telegram orqali kirish |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | yo'q | Platforma boti — login sahifasida Telegram orqali kirish uchun |
+| `ENCRYPTION_KEY` | yo'q | Markaz bot tokenlarini shifrlash kaliti (bo'lmasa `DATABASE_URL` dan hosil qilinadi) |
 
 ## Google orqali kirishni yoqish
 
@@ -68,23 +69,26 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 3. Berilgan Client ID va Client secret ni Vercel'da `GOOGLE_CLIENT_ID` va
    `GOOGLE_CLIENT_SECRET` ga yozing, saytni qayta deploy qiling.
 
-## Telegram botni yoqish
+## Telegram bot
+
+Har bir o'quv markazi **o'z botini o'zi qo'shadi** — server sozlamalari shart emas:
 
 1. Telegram'da [@BotFather](https://t.me/BotFather) → `/newbot` → bot nomi va username.
-2. Berilgan tokenni `TELEGRAM_BOT_TOKEN` ga, username ni (@ siz) `TELEGRAM_BOT_USERNAME`
-   ga yozing, saytni qayta deploy qiling.
-3. Admin sifatida kiring → **Filiallar** sahifasi → **Telegram bot** kartasida
-   **«Botni ulash»** ni bosing (webhook avtomatik o'rnatiladi).
+2. Saytga admin sifatida kiring → **Sozlamalar** → **Markaz Telegram boti** → tokenni
+   joylang → **«Botni ulash»**. Token shifrlangan holda saqlanadi, webhook avtomatik o'rnatiladi.
+3. Har bir foydalanuvchi (admin, xodim, o'quvchi, ota-ona) **Sozlamalar → Mening
+   Telegramim → «Telegramni ulash»** ni bosadi va botda «Start» ni bosadi. Yoki botga
+   telefon raqamini yuborib ulanadi.
 
 Bot imkoniyatlari:
-- Saytdagi **Telegram** tugmasi → botda «Start» → sayt avtomatik kiradi (yangi
-  foydalanuvchi bo'lsa, ro'yxatdan o'tadi va markaz yaratadi).
-- Xodim, o'quvchi yoki ota-ona botga **telefon raqamini yuborib** akkauntini ulaydi
-  (yoki saytda chap menyudagi «Telegramni ulash» orqali).
 - O'quvchi/ota-ona: 📊 davomat, 💰 to'lovlar va qarz, 📝 vazifalar.
 - Xodimlar: 📅 bugungi darslar, 📋 buyruqlar.
 - Avtomatik xabarlar: darsga kelmadi/kechikdi (ota-onaga), to'lov qabul qilindi,
   yangi direktor buyrug'i.
+
+**Saytga Telegram orqali kirish / ro'yxatdan o'tish** (login sahifasidagi tugma) uchun
+platformaning umumiy boti kerak: Vercel'da `TELEGRAM_BOT_TOKEN` va
+`TELEGRAM_BOT_USERNAME` ni kiriting (ixtiyoriy). Webhook birinchi foydalanishda o'zi o'rnatiladi.
 
 ## Fayllar
 
