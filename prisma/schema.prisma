@@ -98,6 +98,8 @@ model Center {
   storedFiles           StoredFile[]
   socialChannels        SocialChannel[]
   socialMessages        SocialMessage[]
+  socialIdentities      SocialIdentity[]
+  socialLinkCodes       SocialLinkCode[]
 
   @@map("centers")
 }
@@ -162,6 +164,8 @@ model User {
   receivedChats         ChatMessage[]          @relation("ChatRecipient")
   createdAssignments    Assignment[]           @relation("TeacherAssignments")
   assignmentSubmissions AssignmentSubmission[] @relation("StudentSubmissions")
+  socialIdentities     SocialIdentity[]
+  socialLinkCodes      SocialLinkCode[]
 
   @@index([centerId])
   @@index([branchId])
@@ -608,4 +612,36 @@ model SocialMessage {
   @@unique([centerId, channel, externalMessageId])
   @@index([centerId, channel, contactId, createdAt])
   @@map("social_messages")
+}
+
+// Ijtimoiy tarmoq chati (Instagram/Facebook) foydalanuvchi akkauntiga ulanishi
+model SocialIdentity {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  channel   String
+  contactId String   @map("contact_id")
+  userId    String   @map("user_id")
+  linkedAt  DateTime @default(now()) @map("linked_at")
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, channel, contactId])
+  @@index([userId])
+  @@map("social_identities")
+}
+
+// Bir martalik ulash kodi (sha256 hash saqlanadi, 10 daqiqa amal qiladi)
+model SocialLinkCode {
+  id        String    @id @default(cuid())
+  centerId  String    @map("center_id")
+  userId    String    @map("user_id")
+  codeHash  String    @unique @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("social_link_codes")
 }

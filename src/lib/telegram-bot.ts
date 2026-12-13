@@ -5,6 +5,7 @@ import { localDateString, localMonthString, tashkentNow } from '@/lib/dates';
 import { parseDays } from '@/lib/schedule';
 import { uz } from '@/i18n/uz';
 import { generateAgentReply, storeInbound, storeOutbound } from '@/lib/social-agent';
+import type { Identity } from '@/lib/social-tools';
 import { clampReply } from '@/lib/social-core';
 
 /** LXCRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
@@ -413,7 +414,7 @@ async function linkByContact(
  * Faqat markaz boti (platforma boti emas) va markaz AI ni yoqqan bo'lsa ishlaydi.
  * Buyruqlar (/start, /yordam ...) va menyu tugmalariga tegmaydi.
  */
-async function replyWithAgent(chat: Chat, msg: TgMessage, text: string): Promise<boolean> {
+async function replyWithAgent(chat: Chat, msg: TgMessage, text: string, user: LinkedUser | null): Promise<boolean> {
   const centerId = chat.bot.centerId;
   if (!centerId || !text || text.startsWith('/')) return false;
   const center = await prisma.center.findUnique({ where: { id: centerId }, select: { aiReplyTelegram: true } });
@@ -422,7 +423,11 @@ async function replyWithAgent(chat: Chat, msg: TgMessage, text: string): Promise
   const contactId = String(chat.id);
   const fresh = await storeInbound(centerId, 'TELEGRAM', contactId, text.slice(0, 2000), `${chat.id}:${msg.message_id}`);
   if (!fresh) return true; // takroriy yuborilgan xabar: javob bermaymiz
-  const reply = clampReply(await generateAgentReply(centerId, 'TELEGRAM', contactId, text));
+  const identity: Identity = {
+    centerId,
+    user: user ? { id: user.id, role: user.role, fullName: user.fullName } : null,
+  };
+  const reply = clampReply(await generateAgentReply(centerId, 'TELEGRAM', contactId, text, identity));
   await say(chat, e(reply));
   await storeOutbound(centerId, 'TELEGRAM', contactId, reply);
   return true;
@@ -457,7 +462,7 @@ export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
 
   if (!user) {
     // Ro'yxatdan o'tmagan odam (mijoz): AI agent javob beradi, agar yoqilgan bo'lsa
-    if (await replyWithAgent(chat, msg, text)) return;
+    if (await replyWithAgent(chat, msg, text, null)) return;
     return say(
       chat,
       "Assalomu alaykum! Bu <b>LXCRM</b> o'quv markazi boti.\n\n" +
@@ -475,6 +480,9 @@ export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
   if (text === BTN.orders && !learner) return replyOrders(chat, user);
   if (text === BTN.profile || cmd === '/profil') return replyProfile(chat, user);
   if (text === BTN.help || cmd === '/yordam' || cmd === '/help') return replyHelp(chat, user);
+
+  // Menyu tugmasi emas, erkin savol: ulangan hisob uchun AI agent (rolga cheklangan)
+  if (await replyWithAgent(chat, msg, text, user)) return;
 
   return say(
     chat,

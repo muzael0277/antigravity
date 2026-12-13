@@ -119,12 +119,29 @@ every deploy.
   Telegram AI: `src/lib/telegram-bot.ts` (`replyWithAgent`),
   `src/lib/social-agent.ts` (kalitlar, Graph API javobi, Gemini agenti),
   `src/app/api/settings/social-channels/route.ts` (ulash, yoqish/o'chirish, uzish).
-- AI: mavjud `GEMINI_API_KEY` ishlatiladi. Ko'rsatmaga faqat ochiq ma'lumot kiradi (markaz,
-  filiallar, kurslar, guruhlar jadvali). O'quvchilar va to'lovlar KIRMAYDI.
+- AI: mavjud `GEMINI_API_KEY` ishlatiladi. Ulanmagan odamga ko'rsatmada faqat ochiq ma'lumot
+  bor (markaz, filiallar, kurslar, guruhlar jadvali). Shaxsiy ma'lumot KIRMAYDI.
+- Rol bo'yicha kirish (ulangan hisob):
+  - Ulanish: CRM'da Sozlamalar → "Mening Instagram / Facebook hisobim" → kod olish
+    (`POST /api/social/link-code`, 8 belgi, 10 daqiqa, bir marta). Kontakt sahifaga
+    `/ulash KOD` deb yozadi. Hash saqlanadi (`SocialLinkCode`), bog'lash `SocialIdentity` da.
+    `/chiqish` bilan uziladi. Telegram'da ulash telefon raqami orqali (eski oqim).
+  - Funksiyalar (`src/lib/social-tools.ts`, ro'yxat `src/lib/social-policy.ts`): model faqat
+    ruxsat etilgan funksiyalarni chaqira oladi. Har bir funksiya shaxsni bazadan oladi va
+    so'rovni shu shaxs doirasiga cheklaydi (o'qituvchi: faqat o'z guruhi; ota-ona: faqat
+    bog'langan farzandi). Model yuborgan ID'ga ishonilmaydi.
+  - Rollar: ADMIN/MANAGER/RECEPTION/MARKETER/ACCOUNTANT (ruxsatga qarab markaz ma'lumoti),
+    TEACHER (o'z guruhlari, davomat, maosh/KPI), STUDENT (o'z jadvali, davomati, vazifalari,
+    to'lovlari), PARENT (bog'langan farzandlar).
+  - Gemini function calling: `askAgent(prompt, history, tools)`, 4 tagacha aylanish.
+- Kod: `src/lib/link-code.ts` (kod, hash; testlari bor), `src/app/api/social/link-code/route.ts`.
 - Takror javob yo'q: bir xil `mid` ikkinchi marta kelsa, saqlanmaydi.
 - Meta 24 soat qoidasi: Messenger/Instagram 24 soatdan keyin javob bermaydi.
 - Test: `GRAPH_API_BASE`, `GEMINI_API_BASE`, `TELEGRAM_API_BASE` bilan soxta serverlar ulanadi.
   Haqiqiy Meta kalitlari bilan hali sinalmagan.
+  Rol ssenariylari (o'qituvchi, ota-ona, ulanmagan, /ulash, /chiqish, kod bir marta) soxta
+  Gemini/Graph serveri bilan webhook orqali sinalgan. Telegram ulangan hisob uchun AI javobi
+  alohida sinalmagan.
 
 ## Environment variables (Vercel)
 

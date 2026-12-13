@@ -616,6 +616,98 @@ function TelegramAiCard({
   );
 }
 
+type AccountLink = { channel: string; linkedAt: string };
+const CHANNEL_NAME: Record<string, string> = { INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' };
+
+/** Har qanday rol: o'z Instagram/Facebook hisobini ulash (kod orqali) */
+function MyChannelsSection() {
+  const [links, setLinks] = useState<AccountLink[] | null>(null);
+  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const res = await fetchJson<{ links: AccountLink[] }>('/api/social/link-code');
+    if (res.ok) setLinks(res.data.links);
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<{ links: AccountLink[] }>('/api/social/link-code').then(({ ok, data }) => {
+      if (!ignore && ok) setLinks(data.links);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  async function createCode() {
+    setBusy(true);
+    const { ok, data, error } = await sendJson<{ code: string; expiresAt: string }>('/api/social/link-code', 'POST');
+    setBusy(false);
+    if (!ok) return setMsg({ kind: 'error', text: error || 'Kod yaratib bo\'lmadi' });
+    setMsg(null);
+    setCode(data);
+  }
+
+  async function unlinkAll() {
+    setBusy(true);
+    const { ok, error } = await sendJson('/api/social/link-code', 'DELETE');
+    setBusy(false);
+    if (!ok) return setMsg({ kind: 'error', text: error || 'Uzib bo\'lmadi' });
+    setMsg({ kind: 'ok', text: 'Instagram/Facebook ulanishlari uzildi.' });
+    setCode(null);
+    load();
+  }
+
+  return (
+    <Section
+      icon={MessageCircle}
+      title="Mening Instagram / Facebook hisobim"
+      description="Ulangan hisobingiz orqali markaz sahifasiga yozsangiz, AI sizning ma'lumotlaringizga oid savollarga javob beradi."
+    >
+      <Notice msg={msg} />
+      {links && links.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span className="text-slate-700">
+            Ulangan: {links.map((l) => CHANNEL_NAME[l.channel] ?? l.channel).join(', ')}
+          </span>
+          <button
+            type="button"
+            onClick={unlinkAll}
+            disabled={busy}
+            className="ml-2 text-xs text-red-600 hover:underline disabled:opacity-50"
+          >
+            Uzish
+          </button>
+        </div>
+      )}
+      {code ? (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+          <p className="text-sm text-slate-700">
+            Instagram yoki Facebook&apos;da markaz sahifasiga quyidagi xabarni yuboring:
+          </p>
+          <p className="font-mono text-2xl font-bold tracking-widest text-blue-700">/ulash {code.code}</p>
+          <p className="text-xs text-slate-500">
+            Kod 10 daqiqa amal qiladi va faqat bir marta ishlaydi. Uni boshqalarga bermang.
+          </p>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={createCode}
+          disabled={busy}
+          className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+        >
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+          Ulash kodini olish
+        </button>
+      )}
+    </Section>
+  );
+}
+
 function SocialChannelsSection() {
   const [data, setData] = useState<SocialPayload | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
@@ -851,6 +943,7 @@ export default function SettingsManager({
       </div>
 
       <MyTelegramSection linked={!!user.telegramId} botUsername={botUsername} isAdmin={isAdmin} />
+      <MyChannelsSection />
       {isAdmin && <CenterBotSection />}
       {isAdmin && <SocialChannelsSection />}
       <ProfileSection user={user} />
