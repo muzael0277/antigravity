@@ -101,7 +101,11 @@ every deploy.
   - `TELEGRAM_API_BASE` can point at a mock server for tests.
 - Removed: the old `/api/telegram/setup` route and `TelegramBotCard`.
 
-### 5. Ijtimoiy tarmoq AI agenti (Instagram, Facebook Messenger, WhatsApp)
+### 5. AI agent: Telegram (markaz boti), Instagram Direct, Facebook Messenger
+- Telegram: markaz botiga ro'yxatdan o'tmagan odam oddiy matn yozsa, AI javob beradi (buyruqlar va
+  menyu o'zgarmaydi). Yoqish: Sozlamalar → Ijtimoiy tarmoqlar → Telegram. Standart holati o'chiq
+  (`Center.aiReplyTelegram`).
+- WhatsApp olib tashlangan (pullik Business API). Faqat Telegram, Instagram va Facebook.
 - Sozlamalar sahifasida (faqat ADMIN) "Ijtimoiy tarmoqlar" bo'limi. Har bir markaz kanal kalitlarini
   o'zi kiritadi: ID, Access token, App Secret. Kalitlar `sealSecret` bilan shifrlanadi, API ularni
   faqat niqoblangan holda qaytaradi.
@@ -112,15 +116,15 @@ every deploy.
   POST xabarlar. Har bir POST `X-Hub-Signature-256` bilan tekshiriladi, imzo bo'lmasa 403.
   Javob `after()` ichida yuboriladi.
 - Kod: `src/lib/social-core.ts` (sof: imzo, xabar ajratish; testlari bor),
+  Telegram AI: `src/lib/telegram-bot.ts` (`replyWithAgent`),
   `src/lib/social-agent.ts` (kalitlar, Graph API javobi, Gemini agenti),
   `src/app/api/settings/social-channels/route.ts` (ulash, yoqish/o'chirish, uzish).
 - AI: mavjud `GEMINI_API_KEY` ishlatiladi. Ko'rsatmaga faqat ochiq ma'lumot kiradi (markaz,
   filiallar, kurslar, guruhlar jadvali). O'quvchilar va to'lovlar KIRMAYDI.
 - Takror javob yo'q: bir xil `mid` ikkinchi marta kelsa, saqlanmaydi.
-- Meta 24 soat qoidasi: Messenger/Instagram 24 soatdan keyin javob bermaydi. WhatsApp ochiq
-  bo'lmagan suhbatga faqat shablon bilan yozadi (hozircha qo'llab-quvvatlanmaydi).
-- Test: `GRAPH_API_BASE` va `GEMINI_API_BASE` bilan soxta server ulanadi. Haqiqiy Meta va
-  WhatsApp kalitlari bilan hali sinalmagan.
+- Meta 24 soat qoidasi: Messenger/Instagram 24 soatdan keyin javob bermaydi.
+- Test: `GRAPH_API_BASE`, `GEMINI_API_BASE`, `TELEGRAM_API_BASE` bilan soxta serverlar ulanadi.
+  Haqiqiy Meta kalitlari bilan hali sinalmagan.
 
 ## Environment variables (Vercel)
 

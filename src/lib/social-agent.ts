@@ -5,6 +5,7 @@ import {
   CHANNEL_LABELS,
   clampReply,
   type InboundMessage,
+  type MessageChannel,
   type SocialChannelKey,
 } from '@/lib/social-core';
 
@@ -68,27 +69,17 @@ export async function loadChannel(centerId: string, channel: SocialChannelKey): 
   };
 }
 
-/** Mijozga javob yuborish (Meta Graph API yoki WhatsApp Cloud API) */
+/** Meta (Instagram / Messenger) orqali mijozga javob yuborish */
 export async function sendChannelText(
-  cfg: Pick<ChannelConfig, 'channel' | 'externalId' | 'accessToken'>,
+  cfg: Pick<ChannelConfig, 'externalId' | 'accessToken'>,
   to: string,
   text: string
 ): Promise<{ ok: boolean; error?: string }> {
-  const body =
-    cfg.channel === 'WHATSAPP'
-      ? {
-          url: `${GRAPH_BASE()}/${cfg.externalId}/messages`,
-          json: { messaging_product: 'whatsapp', to, type: 'text', text: { body: clampReply(text, 4000) } },
-        }
-      : {
-          url: `${GRAPH_BASE()}/me/messages`,
-          json: { recipient: { id: to }, message: { text: clampReply(text) }, messaging_type: 'RESPONSE' },
-        };
   try {
-    const res = await fetch(body.url, {
+    const res = await fetch(`${GRAPH_BASE()}/me/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body.json),
+      body: JSON.stringify({ recipient: { id: to }, message: { text: clampReply(text) }, messaging_type: 'RESPONSE' }),
     });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
@@ -132,7 +123,7 @@ export async function askAgent(
  * Agent uchun ko'rsatma. Faqat ochiq ma'lumotlar: markaz, filiallar, kurslar, guruhlar jadvali.
  * O'quvchilar, to'lovlar, qarzdorlar va boshqa mijozlar haqida hech narsa kiritilmaydi.
  */
-export async function buildAgentPrompt(centerId: string, channel: SocialChannelKey): Promise<string> {
+export async function buildAgentPrompt(centerId: string, channel: MessageChannel): Promise<string> {
   const [center, branches, courses, groups] = await Promise.all([
     prisma.center.findUnique({ where: { id: centerId }, select: { name: true, phone: true, address: true } }),
     prisma.branch.findMany({ where: { centerId }, select: { name: true, address: true, phone: true } }),
@@ -179,35 +170,49 @@ export async function buildAgentPrompt(centerId: string, channel: SocialChannelK
 }
 
 /**
- * Kirish xabarini qayta ishlaydi: saqlaydi, agent javobini yuboradi, javobni saqlaydi.
- * Bir xil xabar (Meta qayta yuborsa) ikkinchi marta javob bermaydi.
+ * Kirish xabarini saqlaydi. Bir xil xabar (Meta qayta yuborsa) bo'lsa false qaytaradi.
  */
-export async function handleInbound(centerId: string, cfg: ChannelConfig, msg: InboundMessage): Promise<void> {
+export async function storeInbound(
+  centerId: string,
+  channel: MessageChannel,
+  contactId: string,
+  body: string,
+  externalMessageId: string | null
+): Promise<boolean> {
   try {
     await prisma.socialMessage.create({
-      data: {
-        centerId,
-        channel: msg.channel,
-        contactId: msg.contactId,
-        direction: 'IN',
-        body: msg.text ?? '[matnsiz xabar]',
-        externalMessageId: msg.messageId,
-      },
+      data: { centerId, channel, contactId, direction: 'IN', body, externalMessageId },
     });
+    return true;
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return false;
     throw error;
   }
+}
 
-  if (!cfg.enabled) return;
+export async function storeOutbound(
+  centerId: string,
+  channel: MessageChannel,
+  contactId: string,
+  body: string
+): Promise<void> {
+  await prisma.socialMessage.create({
+    data: { centerId, channel, contactId, direction: 'OUT', body: clampReply(body) },
+  });
+}
 
-  if (msg.text === null) {
-    await replyAndStore(centerId, cfg, msg.contactId, "Xabaringiz uchun rahmat! Iltimos, savolingizni matn ko'rinishida yozing.");
-    return;
-  }
-
+/**
+ * Mijoz suhbati tarixi asosida agent javobini tayyorlaydi.
+ * Oxirgi kirish xabari allaqachon saqlangan bo'lishi kerak.
+ */
+export async function generateAgentReply(
+  centerId: string,
+  channel: MessageChannel,
+  contactId: string,
+  incomingText: string
+): Promise<string> {
   const recent = await prisma.socialMessage.findMany({
-    where: { centerId, channel: msg.channel, contactId: msg.contactId },
+    where: { centerId, channel, contactId },
     orderBy: { createdAt: 'desc' },
     take: 12,
     select: { direction: true, body: true },
@@ -215,23 +220,30 @@ export async function handleInbound(centerId: string, cfg: ChannelConfig, msg: I
   const history = recent
     .reverse()
     .map((m) => ({ role: (m.direction === 'IN' ? 'user' : 'model') as 'user' | 'model', text: m.body }));
+  if (history.length === 0) history.push({ role: 'user', text: incomingText });
 
-  const system = await buildAgentPrompt(centerId, msg.channel);
-  const answer =
+  const system = await buildAgentPrompt(centerId, channel);
+  return (
     (await askAgent(system, history)) ??
-    "Xabaringiz qabul qilindi. Administratorimiz tez orada javob beradi.";
-
-  await replyAndStore(centerId, cfg, msg.contactId, answer);
+    'Xabaringiz qabul qilindi. Administratorimiz tez orada javob beradi.'
+  );
 }
 
-async function replyAndStore(centerId: string, cfg: ChannelConfig, to: string, text: string) {
-  const sent = await sendChannelText(cfg, to, text);
+/** Meta kanali (Instagram / Facebook) xabari: saqlash, javob, yuborish */
+export async function handleInbound(centerId: string, cfg: ChannelConfig, msg: InboundMessage): Promise<void> {
+  const fresh = await storeInbound(centerId, msg.channel, msg.contactId, msg.text ?? '[matnsiz xabar]', msg.messageId);
+  if (!fresh || !cfg.enabled) return;
+
+  const reply =
+    msg.text === null
+      ? "Xabaringiz uchun rahmat! Iltimos, savolingizni matn ko'rinishida yozing."
+      : await generateAgentReply(centerId, msg.channel, msg.contactId, msg.text);
+
+  const sent = await sendChannelText(cfg, msg.contactId, reply);
   if (!sent.ok) {
-    // Token xatosi va h.k. loglanadi, lekin tokenning o'zi hech qayerga chiqmaydi
-    console.error(`Social reply failed (${cfg.channel}):`, sent.error);
+    // Token xatosi loglanadi, lekin tokenning o'zi hech qayerga chiqmaydi
+    console.error(`Social reply failed (${msg.channel}):`, sent.error);
     return;
   }
-  await prisma.socialMessage.create({
-    data: { centerId, channel: cfg.channel, contactId: to, direction: 'OUT', body: clampReply(text) },
-  });
+  await storeOutbound(centerId, msg.channel, msg.contactId, reply);
 }

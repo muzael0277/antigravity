@@ -28,7 +28,7 @@ async function verifyWithGraph(
   externalId: string,
   accessToken: string
 ): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
-  const fields = channel === 'WHATSAPP' ? 'display_phone_number,verified_name' : channel === 'INSTAGRAM' ? 'id,username' : 'id,name';
+  const fields = channel === 'INSTAGRAM' ? 'id,username' : 'id,name';
   try {
     const res = await fetch(`${GRAPH_BASE()}/${externalId}?fields=${fields}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -37,13 +37,11 @@ async function verifyWithGraph(
       error?: { message?: string };
       name?: string;
       username?: string;
-      verified_name?: string;
-      display_phone_number?: string;
     };
     if (!res.ok) {
       return { ok: false, error: data.error?.message || 'Token yoki ID noto\'g\'ri' };
     }
-    return { ok: true, name: data.name || data.username || data.verified_name || data.display_phone_number || externalId };
+    return { ok: true, name: data.name || data.username || externalId };
   } catch {
     return { ok: false, error: 'Meta serveriga ulanib bo\'lmadi' };
   }
@@ -86,7 +84,18 @@ export async function GET(req: NextRequest) {
       updatedAt: row?.updatedAt ?? null,
     };
   });
-  return NextResponse.json({ channels });
+  const center = await prisma.center.findUnique({
+    where: { id: user.centerId! },
+    select: { telegramBotToken: true, telegramBotUsername: true, aiReplyTelegram: true },
+  });
+  return NextResponse.json({
+    channels,
+    telegram: {
+      connected: !!center?.telegramBotToken,
+      username: center?.telegramBotUsername ?? null,
+      aiEnabled: center?.aiReplyTelegram ?? false,
+    },
+  });
 }
 
 /** Kanalni ulash yoki kalitlarni yangilash */
@@ -105,7 +114,7 @@ export async function POST(req: NextRequest) {
 
   if (!/^\d{5,30}$/.test(externalId)) {
     return NextResponse.json(
-      { error: channel === 'WHATSAPP' ? 'Phone number ID raqamlardan iborat bo\'lishi kerak' : 'ID raqamlardan iborat bo\'lishi kerak' },
+      { error: 'ID raqamlardan iborat bo\'lishi kerak' },
       { status: 400 }
     );
   }
@@ -136,19 +145,15 @@ export async function POST(req: NextRequest) {
     update: { externalId, secretsSealed: sealed, enabled: true },
   });
 
-  const subscribed =
-    channel === 'WHATSAPP' ? null : await subscribeMessages(externalId, accessToken);
+  const subscribed = await subscribeMessages(externalId, accessToken);
 
   return NextResponse.json({
     ok: true,
     name: checked.name,
     subscribed,
-    message:
-      channel === 'WHATSAPP'
-        ? "WhatsApp ulandi. Meta'da webhook URL va verify token ni kiriting."
-        : subscribed
-          ? `${CHANNEL_LABELS[channel]} ulandi va xabarlar shu serverga yo'naltirildi.`
-          : `${CHANNEL_LABELS[channel]} ulandi. Meta'da webhook obunasini qo'lda yoqing (pastdagi yo'riqnoma).`,
+    message: subscribed
+      ? `${CHANNEL_LABELS[channel]} ulandi va xabarlar shu serverga yo'naltirildi.`
+      : `${CHANNEL_LABELS[channel]} ulandi. Meta'da webhook obunasini qo'lda yoqing (pastdagi yo'riqnoma).`,
   });
 }
 
@@ -158,7 +163,21 @@ export async function PATCH(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const channel = String(body.channel || '').toUpperCase();
-  if (!isSocialChannel(channel) || typeof body.enabled !== 'boolean') {
+  if (typeof body.enabled !== 'boolean') {
+    return NextResponse.json({ error: "Noto'g'ri so'rov" }, { status: 400 });
+  }
+  if (channel === 'TELEGRAM') {
+    const center = await prisma.center.findUnique({
+      where: { id: user.centerId! },
+      select: { telegramBotToken: true },
+    });
+    if (body.enabled && !center?.telegramBotToken) {
+      return NextResponse.json({ error: 'Avval markaz Telegram botini ulang' }, { status: 400 });
+    }
+    await prisma.center.update({ where: { id: user.centerId! }, data: { aiReplyTelegram: body.enabled } });
+    return NextResponse.json({ ok: true });
+  }
+  if (!isSocialChannel(channel)) {
     return NextResponse.json({ error: "Noto'g'ri so'rov" }, { status: 400 });
   }
   const res = await prisma.socialChannel.updateMany({
@@ -174,6 +193,10 @@ export async function DELETE(req: NextRequest) {
   const user = await requireAdmin();
   if (!user) return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   const channel = (req.nextUrl.searchParams.get('channel') || '').toUpperCase();
+  if (channel === 'TELEGRAM') {
+    await prisma.center.update({ where: { id: user.centerId! }, data: { aiReplyTelegram: false } });
+    return NextResponse.json({ ok: true });
+  }
   if (!isSocialChannel(channel)) {
     return NextResponse.json({ error: "Noto'g'ri kanal" }, { status: 400 });
   }

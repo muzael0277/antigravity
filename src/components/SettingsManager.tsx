@@ -341,7 +341,7 @@ function CenterBotSection() {
 // ---------------- Ijtimoiy tarmoqlar (AI agent) ----------------
 
 type SocialStatus = {
-  channel: 'INSTAGRAM' | 'FACEBOOK' | 'WHATSAPP';
+  channel: 'INSTAGRAM' | 'FACEBOOK';
   label: string;
   connected: boolean;
   needsReconnect: boolean;
@@ -350,6 +350,11 @@ type SocialStatus = {
   tokenMasked: string | null;
   verifyToken: string | null;
   webhookUrl: string;
+};
+
+type SocialPayload = {
+  channels: SocialStatus[];
+  telegram: { connected: boolean; username: string | null; aiEnabled: boolean };
 };
 
 const SOCIAL_STEPS: Record<SocialStatus['channel'], string[]> = {
@@ -362,11 +367,6 @@ const SOCIAL_STEPS: Record<SocialStatus['channel'], string[]> = {
     "developers.facebook.com saytida app yarating va Instagram mahsulotini qo'shing (Instagram professional hisob kerak).",
     "Webhooks bo'limida Callback URL va Verify token ni kiriting, «messages» maydonini yoqing.",
     "Instagram hisob ID si, shu hisobga bog'langan Page access token va App Secret ni formaga kiriting.",
-  ],
-  WHATSAPP: [
-    "developers.facebook.com saytida app yarating va WhatsApp mahsulotini qo'shing.",
-    "WhatsApp → Configuration bo'limida Callback URL va Verify token ni kiriting, «messages» maydonini yoqing.",
-    "Phone number ID, doimiy (permanent) access token va App Secret ni formaga kiriting.",
   ],
 };
 
@@ -405,8 +405,7 @@ function SocialChannelCard({
   const [form, setForm] = useState({ externalId: '', accessToken: '', appSecret: '' });
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const idLabel =
-    item.channel === 'WHATSAPP' ? 'Phone number ID' : item.channel === 'INSTAGRAM' ? 'Instagram hisob ID' : 'Facebook Page ID';
+  const idLabel = item.channel === 'INSTAGRAM' ? 'Instagram hisob ID' : 'Facebook Page ID';
 
   async function connect(e: React.FormEvent) {
     e.preventDefault();
@@ -560,19 +559,76 @@ function SocialChannelCard({
   );
 }
 
+function TelegramAiCard({
+  telegram,
+  onChanged,
+  onMsg,
+}: {
+  telegram: SocialPayload['telegram'];
+  onChanged: () => void;
+  onMsg: (m: Msg) => void;
+}) {
+  async function toggle() {
+    const { ok, error } = await sendJson('/api/settings/social-channels', 'PATCH', {
+      channel: 'TELEGRAM',
+      enabled: !telegram.aiEnabled,
+    });
+    if (!ok) {
+      onMsg({ kind: 'error', text: error });
+      return;
+    }
+    onMsg(null);
+    onChanged();
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold text-slate-900">Telegram (markaz boti)</p>
+          <p className="text-xs mt-0.5">
+            {!telegram.connected ? (
+              <span className="text-slate-400">Avval yuqoridagi «Markaz Telegram boti» bo&apos;limida botni ulang</span>
+            ) : telegram.aiEnabled ? (
+              <span className="text-emerald-600 inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" /> @{telegram.username} AI javob beryapti
+              </span>
+            ) : (
+              <span className="text-slate-500">@{telegram.username} ulangan, AI javobi o&apos;chirilgan</span>
+            )}
+          </p>
+        </div>
+        {telegram.connected && (
+          <button
+            type="button"
+            onClick={toggle}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            {telegram.aiEnabled ? "AI javobini o'chirish" : "AI javobini yoqish"}
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-slate-500">
+        Ro&apos;yxatdan o&apos;tmagan odam botga yozsa, AI markaz kurslari, filiallari va guruhlar jadvali bo&apos;yicha javob beradi.
+        O&apos;quvchi, to&apos;lov va boshqa shaxsiy ma&apos;lumotlar hech qachon ko&apos;rsatilmaydi.
+      </p>
+    </div>
+  );
+}
+
 function SocialChannelsSection() {
-  const [items, setItems] = useState<SocialStatus[] | null>(null);
+  const [data, setData] = useState<SocialPayload | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
 
   async function load() {
-    const { ok, data } = await fetchJson<{ channels: SocialStatus[] }>('/api/settings/social-channels');
-    if (ok) setItems(data.channels);
+    const res = await fetchJson<SocialPayload>('/api/settings/social-channels');
+    if (res.ok) setData(res.data);
   }
 
   useEffect(() => {
     let ignore = false;
-    fetchJson<{ channels: SocialStatus[] }>('/api/settings/social-channels').then(({ ok, data }) => {
-      if (!ignore && ok) setItems(data.channels);
+    fetchJson<SocialPayload>('/api/settings/social-channels').then(({ ok, data }) => {
+      if (!ignore && ok) setData(data);
     });
     return () => {
       ignore = true;
@@ -583,17 +639,20 @@ function SocialChannelsSection() {
     <Section
       icon={MessageCircle}
       title="Ijtimoiy tarmoqlar (AI agent)"
-      description="Instagram, Facebook va WhatsApp'dagi mijozlarga AI agent o'zi javob beradi. Har bir kanal uchun kalitlarni shu yerga kiriting."
+      description="Telegram, Instagram va Facebook'dagi mijozlarga AI agent o'zi javob beradi."
     >
       <Notice msg={msg} />
-      {!items ? (
+      {!data ? (
         <p className="text-sm text-slate-400 flex items-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…
         </p>
       ) : (
-        items.map((item) => (
-          <SocialChannelCard key={item.channel} item={item} onChanged={load} onMsg={setMsg} />
-        ))
+        <>
+          <TelegramAiCard telegram={data.telegram} onChanged={load} onMsg={setMsg} />
+          {data.channels.map((item) => (
+            <SocialChannelCard key={item.channel} item={item} onChanged={load} onMsg={setMsg} />
+          ))}
+        </>
       )}
     </Section>
   );

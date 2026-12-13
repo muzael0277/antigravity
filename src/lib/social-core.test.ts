@@ -59,32 +59,10 @@ test('o\'z xabarimiz aks-sadosi (is_echo) belgilanadi', () => {
   assert.equal(m.isEcho, true);
 });
 
-test('WhatsApp matnli xabari ajratiladi, matnsiz xabar text=null bo\'ladi', () => {
-  const payload = {
-    object: 'whatsapp_business_account',
-    entry: [
-      {
-        changes: [
-          {
-            field: 'messages',
-            value: {
-              metadata: { phone_number_id: '999' },
-              messages: [
-                { id: 'wamid.1', from: '998901234567', type: 'text', text: { body: 'Kurslar qanaqa?' } },
-                { id: 'wamid.2', from: '998901234567', type: 'image' },
-              ],
-            },
-          },
-        ],
-      },
-    ],
-  };
-  const msgs = parseInbound(payload);
-  assert.equal(msgs.length, 2);
-  assert.equal(msgs[0].channel, 'WHATSAPP');
-  assert.equal(msgs[0].externalId, '999');
-  assert.equal(msgs[0].text, 'Kurslar qanaqa?');
-  assert.equal(msgs[1].text, null);
+test('WhatsApp webhook e\'tiborga olinmaydi (kanal olib tashlangan)', () => {
+  const payload = { object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: '9' }, messages: [{ id: 'w', from: '1', type: 'text', text: { body: 'x' } }] } }] }] };
+  assert.deepEqual(parseInbound(payload), []);
+  assert.equal(isSocialChannel('WHATSAPP'), false);
 });
 
 test('noma\'lum object va bo\'sh payload bo\'sh ro\'yxat qaytaradi', () => {

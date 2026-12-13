@@ -8,8 +8,9 @@ type Params = { params: Promise<{ centerId: string; channel: string }> };
 /** Meta webhook tasdiqlash: hub.verify_token mos kelsa challenge qaytariladi */
 export async function GET(req: NextRequest, { params }: Params) {
   const { centerId, channel } = await params;
-  if (!isSocialChannel(channel.toUpperCase())) return new NextResponse('Not found', { status: 404 });
-  const cfg = await loadChannel(centerId, channel.toUpperCase() as 'INSTAGRAM' | 'FACEBOOK' | 'WHATSAPP');
+  const key = channel.toUpperCase();
+  if (!isSocialChannel(key)) return new NextResponse('Not found', { status: 404 });
+  const cfg = await loadChannel(centerId, key);
   const sp = req.nextUrl.searchParams;
   const mode = sp.get('hub.mode') || '';
   const token = sp.get('hub.verify_token') || '';

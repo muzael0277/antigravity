@@ -74,6 +74,7 @@ model Center {
   telegramBotToken      String? @map("telegram_bot_token") // shifrlangan
   telegramBotUsername   String? @map("telegram_bot_username")
   telegramWebhookSecret String? @map("telegram_webhook_secret")
+  aiReplyTelegram      Boolean @default(false) @map("ai_reply_telegram") // mijozlarga AI javob (Telegram markaz boti)
 
   branches              Branch[]
   users                 User[]

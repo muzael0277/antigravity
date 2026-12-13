@@ -4,6 +4,8 @@ import { escapeHtml as e, sendMessage, type Bot } from '@/lib/telegram';
 import { localDateString, localMonthString, tashkentNow } from '@/lib/dates';
 import { parseDays } from '@/lib/schedule';
 import { uz } from '@/i18n/uz';
+import { generateAgentReply, storeInbound, storeOutbound } from '@/lib/social-agent';
+import { clampReply } from '@/lib/social-core';
 
 /** LXCRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
 
@@ -406,6 +408,26 @@ async function linkByContact(
 
 // ---------- Asosiy ishlovchi ----------
 
+/**
+ * Mijozning oddiy savoliga markaz nomidan AI javob beradi.
+ * Faqat markaz boti (platforma boti emas) va markaz AI ni yoqqan bo'lsa ishlaydi.
+ * Buyruqlar (/start, /yordam ...) va menyu tugmalariga tegmaydi.
+ */
+async function replyWithAgent(chat: Chat, msg: TgMessage, text: string): Promise<boolean> {
+  const centerId = chat.bot.centerId;
+  if (!centerId || !text || text.startsWith('/')) return false;
+  const center = await prisma.center.findUnique({ where: { id: centerId }, select: { aiReplyTelegram: true } });
+  if (!center?.aiReplyTelegram) return false;
+
+  const contactId = String(chat.id);
+  const fresh = await storeInbound(centerId, 'TELEGRAM', contactId, text.slice(0, 2000), `${chat.id}:${msg.message_id}`);
+  if (!fresh) return true; // takroriy yuborilgan xabar: javob bermaymiz
+  const reply = clampReply(await generateAgentReply(centerId, 'TELEGRAM', contactId, text));
+  await say(chat, e(reply));
+  await storeOutbound(centerId, 'TELEGRAM', contactId, reply);
+  return true;
+}
+
 export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
   const msg = update.message;
   if (!msg?.from || msg.chat.type !== 'private') return;
@@ -434,6 +456,8 @@ export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
   }
 
   if (!user) {
+    // Ro'yxatdan o'tmagan odam (mijoz): AI agent javob beradi, agar yoqilgan bo'lsa
+    if (await replyWithAgent(chat, msg, text)) return;
     return say(
       chat,
       "Assalomu alaykum! Bu <b>LXCRM</b> o'quv markazi boti.\n\n" +

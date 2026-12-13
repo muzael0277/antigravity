@@ -5,13 +5,17 @@ import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
  * Bu yerda faqat hisoblash bor, shuning uchun testlar oson yoziladi.
  */
 
-export const SOCIAL_CHANNELS = ['INSTAGRAM', 'FACEBOOK', 'WHATSAPP'] as const;
+/** Meta orqali ulanadigan kanallar (kalitlari sozlamalarda kiritiladi) */
+export const SOCIAL_CHANNELS = ['INSTAGRAM', 'FACEBOOK'] as const;
 export type SocialChannelKey = (typeof SOCIAL_CHANNELS)[number];
 
-export const CHANNEL_LABELS: Record<SocialChannelKey, string> = {
+/** Xabar yozilgan kanal: Meta kanallari va markaz Telegram boti */
+export type MessageChannel = SocialChannelKey | 'TELEGRAM';
+
+export const CHANNEL_LABELS: Record<MessageChannel, string> = {
   INSTAGRAM: 'Instagram Direct',
   FACEBOOK: 'Facebook Messenger',
-  WHATSAPP: 'WhatsApp Business',
+  TELEGRAM: 'Telegram',
 };
 
 export function isSocialChannel(value: unknown): value is SocialChannelKey {
@@ -62,7 +66,7 @@ interface MetaMessagingEvent {
 
 /**
  * Webhook JSON'ini kirish xabarlar ro'yxatiga aylantiradi.
- * object: "instagram" | "page" (Facebook) | "whatsapp_business_account"
+ * object: "instagram" | "page" (Facebook)
  */
 export function parseInbound(payload: unknown): InboundMessage[] {
   const out: InboundMessage[] = [];
@@ -91,31 +95,6 @@ export function parseInbound(payload: unknown): InboundMessage[] {
     return out;
   }
 
-  if (p.object === 'whatsapp_business_account') {
-    for (const e of entries) {
-      const changes = Array.isArray(e.changes) ? (e.changes as Record<string, unknown>[]) : [];
-      for (const c of changes) {
-        if (c.field !== 'messages' || !c.value || typeof c.value !== 'object') continue;
-        const v = c.value as {
-          metadata?: { phone_number_id?: unknown };
-          messages?: { id?: unknown; from?: unknown; type?: unknown; text?: { body?: unknown } }[];
-        };
-        const externalId = String(v.metadata?.phone_number_id ?? '');
-        for (const m of v.messages ?? []) {
-          const contactId = String(m.from ?? '');
-          if (!externalId || !contactId) continue;
-          out.push({
-            channel: 'WHATSAPP',
-            externalId,
-            contactId,
-            messageId: m.id ? String(m.id) : null,
-            text: m.type === 'text' && typeof m.text?.body === 'string' ? m.text.body : null,
-            isEcho: false,
-          });
-        }
-      }
-    }
-  }
   return out;
 }
 
