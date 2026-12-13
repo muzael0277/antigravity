@@ -1,6 +1,6 @@
 import type { AttendanceStatus, PaymentMethod, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { escapeHtml as e, notifyUsers, studentAndParentIds, telegramConfig } from '@/lib/telegram';
+import { escapeHtml as e, notifyUsers, studentAndParentIds } from '@/lib/telegram';
 
 /**
  * Telegram orqali avtomatik xabarlar. Barchasi `after()` ichida chaqiriladi —
@@ -16,7 +16,6 @@ const METHOD: Record<PaymentMethod, string> = {
 };
 
 async function safe(fn: () => Promise<unknown>) {
-  if (!telegramConfig().token) return;
   try {
     await fn();
   } catch (error) {

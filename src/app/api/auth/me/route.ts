@@ -22,7 +22,13 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Avtorizatsiyadan o‘tilmagan' }, { status: 401 });
     }
     const body = await req.json();
-    const data: { fullName?: string; phone?: string | null; email?: string | null; passwordHash?: string } = {};
+    const data: {
+      fullName?: string;
+      phone?: string | null;
+      email?: string | null;
+      passwordHash?: string;
+      telegramId?: null;
+    } = {};
 
     if (body.fullName !== undefined) {
       const fullName = String(body.fullName).trim();
@@ -92,6 +98,9 @@ export async function PATCH(req: NextRequest) {
       }
       data.passwordHash = await hashPassword(newPassword);
     }
+
+    // Telegramni akkauntdan uzish
+    if (body.unlinkTelegram === true) data.telegramId = null;
 
     if (Object.keys(data).length === 0) {
       return NextResponse.json({ error: "O'zgarish yo'q" }, { status: 400 });
