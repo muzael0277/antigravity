@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { notifyPayment } from '@/lib/notify';
 import { PaymentMethod } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -221,6 +222,17 @@ export async function POST(req: NextRequest) {
           student: { select: { id: true, fullName: true, phone: true } },
         },
       });
+
+      after(() =>
+        notifyPayment({
+          studentId,
+          studentName: payment.student.fullName,
+          amount,
+          discount,
+          forMonth,
+          method,
+        })
+      );
 
       return NextResponse.json({ payment }, { status: 201 });
     }

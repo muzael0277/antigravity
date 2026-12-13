@@ -4,6 +4,7 @@ import { hasPermission } from '@/lib/permissions';
 import { prisma } from '@/lib/prisma';
 import BranchesManager from '@/components/BranchesManager';
 import CenterInfoCard from '@/components/CenterInfoCard';
+import TelegramBotCard from '@/components/TelegramBotCard';
 
 export default async function BranchesPage() {
   const user = await getCurrentUser();
@@ -21,6 +22,7 @@ export default async function BranchesPage() {
   return (
     <>
       {center && <CenterInfoCard center={center} />}
+      {center && <TelegramBotCard />}
       <BranchesManager />
     </>
   );

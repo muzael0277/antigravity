@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { notifyOrder } from '@/lib/notify';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -166,6 +167,17 @@ export async function POST(req: NextRequest) {
         },
       },
     });
+
+    after(() =>
+      notifyOrder({
+        centerId: order.centerId,
+        createdById: order.createdById,
+        title: order.title,
+        body: order.body,
+        targetRole: order.targetRole,
+        targetUserId: order.targetUserId,
+      })
+    );
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (error) {

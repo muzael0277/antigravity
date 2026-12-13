@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { notifyAbsences } from '@/lib/notify';
 import { AttendanceStatus, HomeworkGrade } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -121,6 +122,17 @@ export async function POST(req: NextRequest) {
     const enrolledIds = new Set(group.students.map((s) => s.studentId));
     const centerId = user.centerId;
 
+    // Oldingi holat — ota-onaga faqat holat o'zgarganda xabar yuboriladi
+    const previous = new Map(
+      (
+        await prisma.attendance.findMany({
+          where: { lesson: { groupId, lessonDate } },
+          select: { studentId: true, status: true },
+        })
+      ).map((a) => [a.studentId, a.status])
+    );
+    const toNotify: { studentId: string; status: AttendanceStatus }[] = [];
+
     const savedLesson = await prisma.$transaction(async (tx) => {
       const lesson = await tx.lessonSession.upsert({
         where: {
@@ -162,6 +174,10 @@ export async function POST(req: NextRequest) {
           ? rec.homeworkGrade
           : null;
 
+        if (status !== 'PRESENT' && previous.get(studentId) !== status) {
+          toNotify.push({ studentId, status });
+        }
+
         await tx.attendance.upsert({
           where: {
             lessonId_studentId: { lessonId: lesson.id, studentId },
@@ -186,6 +202,10 @@ export async function POST(req: NextRequest) {
 
       return lesson;
     });
+
+    if (toNotify.length > 0) {
+      after(() => notifyAbsences(group.name, lessonDate, toNotify));
+    }
 
     return NextResponse.json({ lesson: savedLesson, ok: true });
   } catch (error) {

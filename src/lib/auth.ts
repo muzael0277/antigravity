@@ -49,6 +49,7 @@ export async function getCurrentUser() {
       centerId: true,
       branchId: true,
       isActive: true,
+      telegramId: true,
       createdAt: true,
       center: {
         select: {

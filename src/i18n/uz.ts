@@ -30,7 +30,6 @@ export const uz = {
     orContinueWith: 'Yoki quyidagilar orqali',
     googleBtn: 'Google orqali kirish',
     telegramBtn: 'Telegram orqali kirish',
-    oauthSoon: "Tez orada: Google va Telegram API kalitlari ulanganda ishlaydi",
     noAccount: "Hisobingiz yo'qmi?",
     hasAccount: 'Hisobingiz bormi?',
   },

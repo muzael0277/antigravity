@@ -19,6 +19,7 @@ import {
   MessageSquare,
   BookOpenCheck,
   LogOut,
+  Send,
   UserCog,
   Menu,
   X,
@@ -28,6 +29,7 @@ import { uz } from '@/i18n/uz';
 import AiAssistant from '@/components/AiAssistant';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import { sendJson } from '@/lib/fetch-json';
+import { TelegramFlow } from '@/components/SocialButtons';
 
 interface DashboardShellProps {
   user: {
@@ -35,6 +37,7 @@ interface DashboardShellProps {
     fullName: string;
     phone?: string | null;
     email?: string | null;
+    telegramId?: string | null;
     role: Role;
     center: { id: string; name: string } | null;
     branch: { id: string; name: string } | null;
@@ -47,6 +50,7 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tgOpen, setTgOpen] = useState(false);
 
   async function saveProfile(v: FormValues) {
     if (v.newPassword && v.newPassword !== v.confirmPassword) {
@@ -254,6 +258,23 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
           </span>
           <UserCog className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
+        {user.telegramId ? (
+          <p className="px-3 pb-2 text-[11px] text-sky-600 flex items-center gap-1.5">
+            <Send className="w-3 h-3" /> Telegram ulangan
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setTgOpen(true);
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 mb-1 rounded-xl text-xs font-medium text-sky-700 hover:bg-sky-50 transition cursor-pointer"
+          >
+            <Send className="w-3.5 h-3.5" />
+            Telegramni ulash
+          </button>
+        )}
         <button
           onClick={handleLogout}
           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 transition cursor-pointer"
@@ -300,6 +321,16 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       </div>
 
       {hasPermission(user.role, 'ai:use') && <AiAssistant role={user.role} />}
+
+      <TelegramFlow
+        open={tgOpen}
+        purpose="link"
+        onClose={() => setTgOpen(false)}
+        onDone={() => {
+          setTgOpen(false);
+          router.refresh();
+        }}
+      />
 
       <FormModal
         open={profileOpen}
