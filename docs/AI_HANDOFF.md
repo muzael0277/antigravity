@@ -1,0 +1,124 @@
+# AI handoff: what was changed and how the project works now
+
+This note is for any AI coding agent (for example Google Antigravity) that works on this
+repository after the Claude Code sessions of December 2026. Read it before changing code.
+The owner speaks Uzbek: answer them in Uzbek.
+
+## Project in one paragraph
+
+LXCRM is a multi-tenant CRM + LMS for education centers. Stack: Next.js 16.5 (App Router,
+`cacheComponents`), React 19, Prisma 6 + PostgreSQL, Tailwind. Every business record is
+scoped by `centerId`. Auth is a JWT (jose) in the httpOnly cookie `crm_token`. Middleware
+lives in `src/proxy.ts` (Next 16 name, not `middleware.ts`). Deploy is Vercel; the build
+script runs `prisma generate && prisma db push && next build`, so the DB schema is synced on
+every deploy.
+
+## Rules to keep
+
+- Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
+  an API (see `AGENTS.md`).
+- Route files (`route.ts`) may export only HTTP handlers. Exporting any other constant breaks
+  the build.
+- Schema changes must be additive and nullable (new optional columns / new tables).
+  `prisma db push` runs on production deploy; a destructive change would drop data.
+- Always filter queries by the current user's `centerId`. Never trust a `centerId` sent by
+  the client.
+- Never commit `.env`. Document new variables in `.env.example` and `README.md`.
+- Check before pushing: `npx tsc --noEmit`, `npx eslint src`, `npm run build`.
+
+## What was done (commits on `main`)
+
+### 1. `1ff38aa`: security and completeness pass
+- Role checks on API routes; center scoping fixed where it was missing.
+- Uploaded files are stored in the DB (`StoredFile`) instead of the local disk (Vercel's
+  disk is not persistent).
+- Edit and delete added across modules. UI polish on the dashboard pages.
+
+### 2. `37a4c23`: duplicate protection and editing everywhere
+- Creating a record that duplicates an existing one is rejected with HTTP 409 and an Uzbek
+  message: students and leads by phone (last digits match), groups by name, payments
+  (same student, amount, date), and more.
+- Every module has an edit endpoint (`PATCH`) and an edit button in the UI.
+- `FormModal` gained `showIf` and the `month` and `date` field types.
+- Shared logic in `src/lib/group-rules.ts`, `src/lib/schedule.ts` and `src/lib/quiz.ts`.
+- PATCH handlers keep fields that were not sent (they used to wipe them).
+
+### 3. `8588fa8`: Google and Telegram sign-in, Telegram bot
+- Google OAuth (code flow, without NextAuth):
+  - `src/app/api/auth/google/route.ts` and `src/app/api/auth/google/callback/route.ts`.
+  - Protected by a `g_oauth_state` cookie.
+- Telegram login works by deep link, with no widget:
+  - `POST /api/auth/telegram/start` creates a `TelegramLoginRequest` and returns
+    `t.me/<bot>?start=<token>`.
+  - The user presses Start; the bot webhook confirms the request.
+  - The page polls `GET /api/auth/telegram/status`. It is single-use and tied to the
+    httpOnly cookie `tg_req`.
+- Shared helpers in `src/lib/social-auth.ts`:
+  - `findOrCreateSocialUser`: a verified Google email links to an existing account.
+  - `setSessionCookie`.
+  - `appOrigin`: uses `APP_URL`, otherwise the request origin.
+- The bot logic is in `src/lib/telegram-bot.ts` (`handleTelegramUpdate`):
+  - `/start <token>` confirms a login or link request.
+  - Contact sharing links an existing account by phone. It only accepts the user's own
+    contact (`contact.user_id === from.id`) and only within the bot's center.
+  - Role menus:
+    - student/parent: attendance, debts, assignments;
+    - staff: today's lessons, orders;
+    - everyone: `/profil`, `/chiqish`.
+- Notifications in `src/lib/notify.ts`, sent with `after()` so they never block or break the
+  request. Messages go out on:
+  - attendance marked ABSENT/LATE (only when the status changed);
+  - a payment is recorded;
+  - an order is created.
+
+### 4. `aa5e519`: Settings page; each center connects its own bot
+- New page `/dashboard/settings` ("Sozlamalar", in the sidebar for every role). Component:
+  `src/components/SettingsManager.tsx`. Sections:
+  1. **Mening Telegramim**: link or unlink your own Telegram account.
+  2. **Markaz Telegram boti** (ADMIN only): paste a BotFather token, connect or disconnect.
+  3. **Mening profilim**: name, phone, email.
+  4. **Parolni o'zgartirish**: requires the current password.
+  5. Center info card (ADMIN only).
+- API `src/app/api/settings/telegram-bot/route.ts`:
+  - GET returns the status.
+  - POST `{ token }` validates the token with `getMe`, refuses a bot already used by another
+    center (409), and sets a webhook to `/api/telegram/webhook/<centerId>` with a random
+    secret.
+  - DELETE removes the webhook.
+- Webhooks:
+  - Center bot: `src/app/api/telegram/webhook/[centerId]/route.ts`.
+  - Platform bot (login): `src/app/api/telegram/webhook/route.ts`.
+  - Both verify `x-telegram-bot-api-secret-token` with a timing-safe compare.
+- Bot tokens are stored encrypted (AES-256-GCM, `src/lib/secret-box.ts`). The key comes from
+  `ENCRYPTION_KEY`, falling back to `DATABASE_URL`.
+- New Prisma fields:
+  - `Center.telegramBotToken`, `Center.telegramBotUsername`, `Center.telegramWebhookSecret`;
+  - `TelegramLoginRequest.botCenterId`;
+  - `ChatMessage.editedAt`.
+- `src/lib/telegram.ts`:
+  - `botForCenter(centerId)` returns the center bot, falling back to the platform bot.
+    Notifications use the bot of each user's center.
+  - `TELEGRAM_API_BASE` can point at a mock server for tests.
+- Removed: the old `/api/telegram/setup` route and `TelegramBotCard`.
+
+## Environment variables (Vercel)
+
+| Variable | Needed for |
+|---|---|
+| `DATABASE_URL` | Everything. It must also be set for Preview, otherwise preview builds fail with P1012. |
+| `JWT_SECRET` | Session tokens. |
+| `ENCRYPTION_KEY` | Encrypting bot tokens. Do not change it later: saved tokens become unreadable and admins must reconnect their bots. |
+| `APP_URL` | The public https URL, used for OAuth redirects and webhooks. |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | The platform bot, only for "sign in with Telegram". Center bots work without it. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. |
+
+## State and known open points
+
+- `main` = `27766b2`. The production deploy of it succeeded.
+- The Telegram flows were tested against a mock Telegram server only, not real Telegram yet.
+- Users who linked Telegram through the platform bot must press Start once in their center's
+  new bot, or messages will not reach them.
+- Ideas not done yet:
+  - automated tests;
+  - rate limiting on the auth endpoints;
+  - a test for the Google flow with real credentials.
