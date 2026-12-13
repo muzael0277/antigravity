@@ -4,10 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
 import { getCreatableRoles, hasPermission } from '@/lib/permissions';
 import { branchInCenter } from '@/lib/tenant';
-
-function normalizePhone(value: string) {
-  return value.replace(/[\s()-]/g, '').trim();
-}
+import { normalizeOptionalUzPhone } from '@/lib/phone';
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -66,7 +63,9 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const fullName = String(body.fullName || '').trim();
-    const rawPhone = body.phone ? normalizePhone(String(body.phone)) : null;
+    const phoneCheck = normalizeOptionalUzPhone(body.phone);
+    if (!phoneCheck.ok) return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    const rawPhone = phoneCheck.value;
     const rawEmail = body.email ? String(body.email).trim().toLowerCase() : null;
     const password = String(body.password || '');
     const role = body.role as Role;
@@ -215,14 +214,16 @@ export async function PATCH(req: NextRequest) {
       data.fullName = fullName.slice(0, 120);
     }
 
+    let phoneValue: string | null = null;
+    if (body.phone !== undefined) {
+      const pc = normalizeOptionalUzPhone(body.phone);
+      if (!pc.ok) return NextResponse.json({ error: pc.error }, { status: 400 });
+      phoneValue = pc.value;
+    }
+
     if (body.phone !== undefined || body.email !== undefined) {
       // Yuborilmagan maydon o'zgarmaydi
-      const phone =
-        body.phone === undefined
-          ? target.phone
-          : body.phone
-            ? normalizePhone(String(body.phone))
-            : null;
+      const phone = body.phone === undefined ? target.phone : phoneValue;
       const email =
         body.email === undefined
           ? target.email

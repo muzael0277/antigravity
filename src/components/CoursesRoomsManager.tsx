@@ -75,12 +75,12 @@ export default function CoursesRoomsManager() {
   }
 
   const [courseName, setCourseName] = useState('');
-  const [monthlyFee, setMonthlyFee] = useState('500000');
-  const [durationMonths, setDurationMonths] = useState('6');
+  const [monthlyFee, setMonthlyFee] = useState('');
+  const [durationMonths, setDurationMonths] = useState('');
   const [savingCourse, setSavingCourse] = useState(false);
 
   const [roomName, setRoomName] = useState('');
-  const [capacity, setCapacity] = useState('16');
+  const [capacity, setCapacity] = useState('');
   const [branchId, setBranchId] = useState('');
   const [savingRoom, setSavingRoom] = useState(false);
 
@@ -186,6 +186,7 @@ export default function CoursesRoomsManager() {
             />
             <input
               type="number"
+              onFocus={(e) => e.currentTarget.select()}
               required
               min={0}
               value={monthlyFee}
@@ -195,6 +196,7 @@ export default function CoursesRoomsManager() {
             />
             <input
               type="number"
+              onFocus={(e) => e.currentTarget.select()}
               required
               min={1}
               value={durationMonths}
@@ -262,6 +264,7 @@ export default function CoursesRoomsManager() {
             />
             <input
               type="number"
+              onFocus={(e) => e.currentTarget.select()}
               required
               min={1}
               value={capacity}

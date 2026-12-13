@@ -347,6 +347,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             </select>
             <input
               type="number"
+              onFocus={(e) => e.currentTarget.select()}
               required
               min={1000}
               value={amount}
@@ -356,6 +357,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             />
             <input
               type="number"
+              onFocus={(e) => e.currentTarget.select()}
               min={0}
               value={discount}
               onChange={(e) => setDiscount(e.target.value)}
@@ -440,6 +442,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             />
             <input
               type="number"
+              onFocus={(e) => e.currentTarget.select()}
               required
               min={1000}
               value={expAmount}

@@ -3,7 +3,8 @@ import type { LeadSource, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
 import { getCreatableRoles, hasPermission } from '@/lib/permissions';
-import { joinName, normalizePhone, parseExcelRows, pickCol } from '@/lib/excel';
+import { joinName, parseExcelRows, pickCol } from '@/lib/excel';
+import { normalizeOptionalUzPhone } from '@/lib/phone';
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -61,7 +62,13 @@ export async function POST(req: NextRequest) {
           pickCol(row, ['familiya', 'last_name', 'lastname']),
           pickCol(row, ['ism-familiya', 'fullname', 'fio'])
         );
-        const phone = normalizePhone(pickCol(row, ['telefon', 'phone', 'tel']));
+        const phoneRes = normalizeOptionalUzPhone(pickCol(row, ['telefon', 'phone', 'tel']));
+        if (!phoneRes.ok) {
+          skipped++;
+          errors.push(`${i + 2}-qator: ${phoneRes.error}`);
+          continue;
+        }
+        const phone = phoneRes.value;
         if (!fullName || !phone) {
           skipped++;
           errors.push(`${i + 2}-qator: Ism/Familiya yoki telefon yetishmayapti`);
@@ -151,7 +158,13 @@ export async function POST(req: NextRequest) {
         pickCol(row, ['familiya', 'last_name', 'lastname']),
         pickCol(row, ['ism-familiya', 'fullname', 'fio'])
       );
-      const phone = normalizePhone(pickCol(row, ['telefon', 'phone', 'tel']));
+      const phoneRes = normalizeOptionalUzPhone(pickCol(row, ['telefon', 'phone', 'tel']));
+      if (!phoneRes.ok) {
+        skipped++;
+        errors.push(`${i + 2}-qator: ${phoneRes.error}`);
+        continue;
+      }
+      const phone = phoneRes.value;
       const emailRaw = pickCol(row, ['email', 'pochta']).toLowerCase();
       const email = emailRaw || null;
       const ageRaw = Number(pickCol(row, ['yoshi', 'yosh', 'age']));
@@ -208,9 +221,11 @@ export async function POST(req: NextRequest) {
           });
         }
 
-        const parentPhone = normalizePhone(
+        const parentPhoneRes = normalizeOptionalUzPhone(
           pickCol(row, ['ota-ona telefoni', 'ota onasi telefoni', 'parent_phone'])
         );
+        if (!parentPhoneRes.ok) errors.push(`${i + 2}-qator: ota-ona telefoni: ${parentPhoneRes.error}`);
+        const parentPhone = parentPhoneRes.ok ? parentPhoneRes.value : null;
         if (parentPhone) {
           let parent = await prisma.user.findFirst({
             where: { centerId, phone: parentPhone, role: 'PARENT' },
@@ -252,9 +267,11 @@ export async function POST(req: NextRequest) {
 
       // Ota-ona bo'lsa: farzandi telefoni bo'yicha bog'lash
       if (targetRole === 'PARENT') {
-        const childPhone = normalizePhone(
+        const childPhoneRes = normalizeOptionalUzPhone(
           pickCol(row, ['farzandi telefoni', 'oquvchi telefoni', 'student_phone'])
         );
+        if (!childPhoneRes.ok) errors.push(`${i + 2}-qator: farzand telefoni: ${childPhoneRes.error}`);
+        const childPhone = childPhoneRes.ok ? childPhoneRes.value : null;
         if (childPhone) {
           const child = await prisma.user.findFirst({
             where: { centerId, phone: childPhone, role: 'STUDENT' },

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword, verifyPassword } from '@/lib/auth';
+import { normalizeOptionalUzPhone } from '@/lib/phone';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -8,10 +9,6 @@ export async function GET() {
     return NextResponse.json({ error: 'Avtorizatsiyadan o‘tilmagan' }, { status: 401 });
   }
   return NextResponse.json({ user });
-}
-
-function normalizePhone(value: string) {
-  return value.replace(/[\s()-]/g, '').trim();
 }
 
 /** O'z profilini tahrirlash: ism, telefon, email, parol (joriy parol bilan) */
@@ -38,14 +35,16 @@ export async function PATCH(req: NextRequest) {
       data.fullName = fullName.slice(0, 120);
     }
 
+    let phoneValue: string | null = null;
+    if (body.phone !== undefined) {
+      const pc = normalizeOptionalUzPhone(body.phone);
+      if (!pc.ok) return NextResponse.json({ error: pc.error }, { status: 400 });
+      phoneValue = pc.value;
+    }
+
     if (body.phone !== undefined || body.email !== undefined) {
       // Yuborilmagan maydon o'zgarmaydi
-      const phone =
-        body.phone === undefined
-          ? user.phone
-          : body.phone
-            ? normalizePhone(String(body.phone)).slice(0, 30)
-            : null;
+      const phone = body.phone === undefined ? user.phone : phoneValue;
       const email =
         body.email === undefined
           ? user.email

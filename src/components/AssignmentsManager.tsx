@@ -66,7 +66,7 @@ interface AssignmentRow {
   attachmentName: string | null;
   attachmentSize: number | null;
   createdAt: string;
-  group: { id: string; name: string; course: { name: string } };
+  group: { id: string; name: string; course: { name: string }; teacher?: { id: string; fullName: string } | null };
   teacher: { id: string; fullName: string };
   questions: QuizQuestion[];
   submissions?: SubmissionRow[];
@@ -123,7 +123,7 @@ export default function AssignmentsManager({
       optionB: '',
       optionC: '',
       optionD: '',
-      correctOption: 'A',
+      correctOption: '',
     },
   ]);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -149,7 +149,7 @@ export default function AssignmentsManager({
       optionB: '',
       optionC: '',
       optionD: '',
-      correctOption: 'A',
+      correctOption: '',
     }]);
     if (fileRef.current) fileRef.current.value = '';
   }
@@ -173,7 +173,7 @@ export default function AssignmentsManager({
             optionB: q.optionB,
             optionC: q.optionC === '-' ? '' : q.optionC,
             optionD: q.optionD === '-' ? '' : q.optionD,
-            correctOption: q.correctOption || 'A',
+            correctOption: q.correctOption || '',
           }))
         : [{
       questionText: '',
@@ -181,7 +181,7 @@ export default function AssignmentsManager({
       optionB: '',
       optionC: '',
       optionD: '',
-      correctOption: 'A',
+      correctOption: '',
     }]
     );
     if (fileRef.current) fileRef.current.value = '';
@@ -533,6 +533,7 @@ export default function AssignmentsManager({
                   </label>
                   <input
                     type="number"
+                    onFocus={(e) => e.currentTarget.select()}
                     min={1}
                     value={timeLimitMin}
                     onChange={(e) => setTimeLimitMin(e.target.value)}
@@ -679,7 +680,7 @@ export default function AssignmentsManager({
                       );
                     })}
                     <select
-                      value={q.correctOption || 'A'}
+                      value={q.correctOption || ''}
                       onChange={(e) =>
                         setQuestions((prev) =>
                           prev.map((item, i) =>
@@ -689,6 +690,7 @@ export default function AssignmentsManager({
                       }
                       className="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800"
                     >
+                      <option value="" disabled>To&apos;g&apos;ri javobni tanlang</option>
                       <option value="A">To&apos;g&apos;ri: A</option>
                       <option value="B">To&apos;g&apos;ri: B</option>
                       <option value="C">To&apos;g&apos;ri: C</option>
@@ -709,7 +711,7 @@ export default function AssignmentsManager({
                       optionB: '',
                       optionC: '',
                       optionD: '',
-                      correctOption: 'A',
+                      correctOption: '',
                     },
                   ])
                 }
@@ -779,7 +781,7 @@ export default function AssignmentsManager({
                     <h3 className="font-bold text-slate-900 text-base mt-2">
                       {a.title}
                     </h3>
-                    <p className="text-xs text-slate-400">Ustoz: {a.teacher.fullName}</p>
+                    <p className="text-xs text-slate-400">Ustoz: {a.group.teacher?.fullName ?? a.teacher.fullName}</p>
                   </div>
 
                   {canManage && (

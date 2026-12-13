@@ -206,6 +206,7 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
                       </label>
                       <input
                         type="number"
+                        onFocus={(e) => e.currentTarget.select()}
                         min={0}
                         max={100}
                         value={d.score}
@@ -221,6 +222,7 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
                       </label>
                       <input
                         type="number"
+                        onFocus={(e) => e.currentTarget.select()}
                         min={0}
                         step={50000}
                         value={d.bonusAmount}
