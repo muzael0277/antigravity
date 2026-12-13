@@ -95,6 +95,8 @@ model Center {
   quizQuestions         QuizQuestion[]
   assignmentSubmissions AssignmentSubmission[]
   storedFiles           StoredFile[]
+  socialChannels        SocialChannel[]
+  socialMessages        SocialMessage[]
 
   @@map("centers")
 }
@@ -572,4 +574,37 @@ model TelegramLoginRequest {
 
   @@index([expiresAt])
   @@map("telegram_login_requests")
+}
+
+// Ijtimoiy tarmoq integratsiyalari (Instagram, Facebook Messenger, WhatsApp)
+model SocialChannel {
+  id            String   @id @default(cuid())
+  centerId      String   @map("center_id")
+  channel       String   // INSTAGRAM | FACEBOOK | WHATSAPP
+  externalId    String   @map("external_id") // Page / Instagram hisob / WhatsApp phone_number_id
+  secretsSealed String   @map("secrets_sealed") // shifrlangan JSON: accessToken, appSecret
+  verifyToken   String   @map("verify_token")
+  enabled       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, channel])
+  @@map("social_channels")
+}
+
+model SocialMessage {
+  id                String   @id @default(cuid())
+  centerId          String   @map("center_id")
+  channel           String
+  contactId         String   @map("contact_id")
+  direction         String   // IN | OUT
+  body              String
+  externalMessageId String?  @map("external_message_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, channel, externalMessageId])
+  @@index([centerId, channel, contactId, createdAt])
+  @@map("social_messages")
 }
