@@ -13,6 +13,7 @@ import {
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions from '@/components/ui/RowActions';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import { localMonthString } from '@/lib/dates';
 import ExcelTools from '@/components/ExcelTools';
 
@@ -23,6 +24,7 @@ interface PaymentRow {
   method: PaymentMethod;
   forMonth: string;
   paidAt: string;
+  notes?: string | null;
   student: { id: string; fullName: string };
 }
 
@@ -123,6 +125,38 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
       'DELETE'
     );
     if (!ok) return error;
+    await loadFinance(month);
+  }
+
+  const [editing, setEditing] = useState<
+    { type: 'payment'; row: PaymentRow } | { type: 'expense'; row: ExpenseRow } | null
+  >(null);
+
+  async function saveEdit(v: FormValues) {
+    if (!editing) return;
+    const body =
+      editing.type === 'payment'
+        ? {
+            type: 'payment',
+            id: editing.row.id,
+            studentId: v.studentId,
+            amount: v.amount,
+            discount: v.discount || 0,
+            method: v.method,
+            forMonth: v.forMonth,
+            notes: v.notes,
+          }
+        : {
+            type: 'expense',
+            id: editing.row.id,
+            title: v.title,
+            category: v.category,
+            amount: v.amount,
+            teacherId: v.category === 'SALARY' ? v.teacherId : null,
+          };
+    const { ok, error } = await sendJson('/api/finance', 'PATCH', body);
+    if (!ok) return error;
+    setEditing(null);
     await loadFinance(month);
   }
 
@@ -522,7 +556,10 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                       </td>
                       {canManage && (
                         <td className="px-3 py-1.5">
-                          <RowActions onDelete={() => setRemoving({ type: 'payment', row: p })} />
+                          <RowActions
+                            onEdit={() => setEditing({ type: 'payment', row: p })}
+                            onDelete={() => setRemoving({ type: 'payment', row: p })}
+                          />
                         </td>
                       )}
                     </tr>
@@ -609,7 +646,10 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                       </td>
                       {canManage && (
                         <td className="px-3 py-1.5">
-                          <RowActions onDelete={() => setRemoving({ type: 'expense', row: ex })} />
+                          <RowActions
+                            onEdit={() => setEditing({ type: 'expense', row: ex })}
+                            onDelete={() => setRemoving({ type: 'expense', row: ex })}
+                          />
                         </td>
                       )}
                     </tr>
@@ -620,6 +660,76 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           </div>
         )}
       </div>
+
+      <FormModal
+        open={!!editing}
+        title={editing?.type === 'payment' ? "To'lovni tahrirlash" : 'Xarajatni tahrirlash'}
+        onClose={() => setEditing(null)}
+        onSubmit={saveEdit}
+        initial={
+          editing?.type === 'payment'
+            ? {
+                studentId: editing.row.student.id,
+                amount: String(editing.row.amount),
+                discount: String(editing.row.discount || 0),
+                method: editing.row.method,
+                forMonth: editing.row.forMonth,
+                notes: editing.row.notes || '',
+              }
+            : editing?.type === 'expense'
+              ? {
+                  title: editing.row.title,
+                  category: editing.row.category,
+                  amount: String(editing.row.amount),
+                  teacherId: editing.row.teacher?.id || teachers[0]?.id || '',
+                }
+              : {}
+        }
+        fields={
+          editing?.type === 'payment'
+            ? [
+                {
+                  name: 'studentId',
+                  label: "O'quvchi",
+                  type: 'select',
+                  required: true,
+                  full: true,
+                  options: (students.some((s) => s.id === editing.row.student.id)
+                    ? students
+                    : [editing.row.student, ...students]
+                  ).map((s) => ({ value: s.id, label: s.fullName })),
+                },
+                { name: 'amount', label: "Summa (so'm)", type: 'number', required: true, min: 1 },
+                { name: 'discount', label: "Chegirma (so'm)", type: 'number', min: 0 },
+                {
+                  name: 'method',
+                  label: "To'lov usuli",
+                  type: 'select',
+                  options: Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label })),
+                },
+                { name: 'forMonth', label: 'Qaysi oy uchun', type: 'month', required: true },
+                { name: 'notes', label: 'Izoh', type: 'textarea' },
+              ]
+            : [
+                { name: 'title', label: 'Xarajat nomi', required: true, full: true },
+                {
+                  name: 'category',
+                  label: 'Turi',
+                  type: 'select',
+                  options: Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label })),
+                },
+                { name: 'amount', label: "Summa (so'm)", type: 'number', required: true, min: 1 },
+                {
+                  name: 'teacherId',
+                  label: "O'qituvchi",
+                  type: 'select',
+                  full: true,
+                  showIf: (v) => v.category === 'SALARY',
+                  options: teachers.map((t) => ({ value: t.id, label: t.fullName })),
+                },
+              ]
+        }
+      />
 
       <ConfirmDialog
         open={!!removing}

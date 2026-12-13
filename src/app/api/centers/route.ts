@@ -91,3 +91,35 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+/** Markaz ma'lumotlarini tahrirlash (faqat ADMIN) */
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (user.role !== 'ADMIN') {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+    const body = await req.json();
+    const name = String(body.name || '').trim().slice(0, 120);
+    const phone = String(body.phone || '').trim().slice(0, 40) || null;
+    const address = String(body.address || '').trim().slice(0, 300) || null;
+    if (name.length < 2) {
+      return NextResponse.json(
+        { error: "Markaz nomi kamida 2 ta harfdan iborat bo'lishi kerak" },
+        { status: 400 }
+      );
+    }
+    const center = await prisma.center.update({
+      where: { id: user.centerId },
+      data: { name, phone, address },
+      select: { id: true, name: true, phone: true, address: true },
+    });
+    return NextResponse.json({ center });
+  } catch (error) {
+    console.error('Center PATCH error:', error);
+    return NextResponse.json({ error: 'Markazni saqlashda xatolik' }, { status: 500 });
+  }
+}

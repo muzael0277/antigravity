@@ -106,6 +106,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Xodim topilmadi' }, { status: 400 });
     }
 
+    const sameOrder = await prisma.directorOrder.findFirst({
+      where: {
+        centerId: user.centerId,
+        title: { equals: title, mode: 'insensitive' },
+        body: bodyText,
+      },
+      select: { id: true },
+    });
+    if (sameOrder) {
+      return NextResponse.json(
+        { error: 'Aynan shu sarlavha va matnli buyruq allaqachon chiqarilgan' },
+        { status: 409 }
+      );
+    }
+
     let attachment: {
       attachmentName?: string;
       attachmentPath?: string;
@@ -172,7 +187,57 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
-    const { orderId } = await req.json();
+    const payload = await req.json();
+    const { orderId } = payload;
+
+    // Buyruq matnini tahrirlash (faqat buyruq chiqarish huquqi borlar)
+    if (payload.action === 'edit') {
+      if (!hasPermission(user.role, 'orders:manage')) {
+        return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+      }
+      const title = String(payload.title || '').trim().slice(0, 200);
+      const bodyText = String(payload.body || '').trim().slice(0, 10000);
+      if (!title || !bodyText) {
+        return NextResponse.json(
+          { error: 'Buyruq sarlavhasi va matnini kiriting' },
+          { status: 400 }
+        );
+      }
+      const rawRole = String(payload.targetRole || '').trim();
+      const targetRole = STAFF_ROLES.includes(rawRole as Role) ? (rawRole as Role) : null;
+      const targetUserId = payload.targetUserId ? String(payload.targetUserId) : null;
+      if (targetUserId && !(await userInCenter(targetUserId, user.centerId))) {
+        return NextResponse.json({ error: 'Xodim topilmadi' }, { status: 400 });
+      }
+      const existing = await prisma.directorOrder.findFirst({
+        where: { id: String(orderId || ''), centerId: user.centerId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return NextResponse.json({ error: 'Buyruq topilmadi' }, { status: 404 });
+      }
+      const sameOrder = await prisma.directorOrder.findFirst({
+        where: {
+          centerId: user.centerId,
+          id: { not: existing.id },
+          title: { equals: title, mode: 'insensitive' },
+          body: bodyText,
+        },
+        select: { id: true },
+      });
+      if (sameOrder) {
+        return NextResponse.json(
+          { error: 'Aynan shu sarlavha va matnli boshqa buyruq mavjud' },
+          { status: 409 }
+        );
+      }
+      const updated = await prisma.directorOrder.update({
+        where: { id: existing.id },
+        data: { title, body: bodyText, targetRole, targetUserId },
+      });
+      return NextResponse.json({ order: updated });
+    }
+
     if (!orderId) {
       return NextResponse.json({ error: 'orderId kerak' }, { status: 400 });
     }

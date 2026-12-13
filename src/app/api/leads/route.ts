@@ -5,6 +5,30 @@ import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 
 const LEAD_STATUSES = ['NEW', 'CONTACTED', 'TRIAL', 'ENROLLED', 'LOST'];
+const STATUS_LABELS: Record<string, string> = {
+  NEW: 'Yangi',
+  CONTACTED: "Bog'lanildi",
+  TRIAL: 'Sinov darsi',
+  ENROLLED: "O'quvchi bo'ldi",
+  LOST: 'Rad etildi',
+};
+
+/** Telefon raqami bo'yicha lidni topish (oxirgi 9 raqam solishtiriladi: +998 / 8 / bo'sh joylar farqi yo'q) */
+async function findLeadByPhone(centerId: string, phone: string, excludeId?: string) {
+  const tail = phone.replace(/\D/g, '').slice(-9);
+  if (tail.length < 7) return null;
+  const candidates = await prisma.lead.findMany({
+    where: {
+      centerId,
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+      // Raqam turli formatda saqlangan bo'lishi mumkin (bo'shliq, tire), shuning uchun
+      // oxirgi raqam bo'yicha taxminiy saralab, keyin aniq solishtiramiz
+      phone: { endsWith: tail.slice(-1) },
+    },
+    select: { id: true, fullName: true, phone: true, status: true },
+  });
+  return candidates.find((c) => c.phone.replace(/\D/g, '').slice(-9) === tail) || null;
+}
 const LEAD_SOURCES = ['INSTAGRAM', 'TELEGRAM', 'PHONE', 'REFERRAL', 'OTHER'];
 
 export async function GET() {
@@ -58,6 +82,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Mijoz ismi va telefon raqamini kiriting' },
         { status: 400 }
+      );
+    }
+
+    const existingLead = await findLeadByPhone(user.centerId, phone);
+    if (existingLead) {
+      return NextResponse.json(
+        {
+          error: `Bu telefon raqam bilan lid allaqachon mavjud: ${existingLead.fullName} (${STATUS_LABELS[existingLead.status]})`,
+        },
+        { status: 409 }
       );
     }
 
@@ -127,6 +161,13 @@ export async function PATCH(req: NextRequest) {
     if (body.phone !== undefined) {
       const phone = String(body.phone).trim();
       if (!phone) return NextResponse.json({ error: 'Telefon raqamini kiriting' }, { status: 400 });
+      const existingLead = await findLeadByPhone(user.centerId, phone, id);
+      if (existingLead) {
+        return NextResponse.json(
+          { error: `Bu telefon raqam boshqa lidda mavjud: ${existingLead.fullName}` },
+          { status: 409 }
+        );
+      }
       data.phone = phone.slice(0, 40);
     }
     if (body.courseName !== undefined) {

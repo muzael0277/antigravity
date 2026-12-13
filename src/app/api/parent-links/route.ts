@@ -63,10 +63,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const link = await prisma.parentStudent.upsert({
+    const already = await prisma.parentStudent.findUnique({
       where: { parentId_studentId: { parentId, studentId } },
-      update: {},
-      create: {
+      select: { id: true },
+    });
+    if (already) {
+      return NextResponse.json({ error: "Bu ota-ona va o'quvchi allaqachon bog'langan" }, { status: 409 });
+    }
+
+    const link = await prisma.parentStudent.create({
+      data: {
         centerId: user.centerId,
         parentId,
         studentId,

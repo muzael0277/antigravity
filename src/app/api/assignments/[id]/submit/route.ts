@@ -53,7 +53,10 @@ export async function POST(
           { status: 409 }
         );
       }
-      const body = await req.json();
+      const body = await req.json().catch(() => null);
+      if (!body || typeof body !== 'object') {
+        return NextResponse.json({ error: "Javoblar formati noto'g'ri" }, { status: 400 });
+      }
       const answers = (body.answers || {}) as Record<string, string>;
 
       let correctCount = 0;

@@ -7,7 +7,7 @@ import Modal from './Modal';
 export interface FormField {
   name: string;
   label: string;
-  type?: 'text' | 'tel' | 'email' | 'number' | 'password' | 'select' | 'textarea' | 'time';
+  type?: 'text' | 'tel' | 'email' | 'number' | 'password' | 'select' | 'textarea' | 'time' | 'month' | 'date' | 'datetime-local';
   required?: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
@@ -15,6 +15,8 @@ export interface FormField {
   full?: boolean;
   hint?: string;
   min?: number;
+  /** Faqat shart bajarilganda ko'rsatiladi */
+  showIf?: (values: FormValues) => boolean;
 }
 
 export type FormValues = Record<string, string>;
@@ -93,6 +95,7 @@ function FormBody({
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {fields.map((f) => {
+          if (f.showIf && !f.showIf(values)) return null;
           const id = `fm-${f.name}`;
           const common = {
             id,

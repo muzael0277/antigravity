@@ -52,6 +52,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Filialni tanlang' }, { status: 400 });
     }
 
+    const sameRoom = await prisma.room.findFirst({
+      where: { centerId: user.centerId, branchId, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (sameRoom) {
+      return NextResponse.json({ error: `Bu filialda "${name}" xonasi allaqachon mavjud` }, { status: 409 });
+    }
+
     const room = await prisma.room.create({
       data: {
         centerId: user.centerId,
@@ -90,6 +98,26 @@ export async function PATCH(req: NextRequest) {
     const capacity = Math.min(1000, Math.round(Number(body.capacity || 15)) || 15);
     if (!name) {
       return NextResponse.json({ error: 'Xona nomini kiriting' }, { status: 400 });
+    }
+
+    const current = await prisma.room.findFirst({
+      where: { id, centerId: user.centerId },
+      select: { branchId: true },
+    });
+    if (!current) {
+      return NextResponse.json({ error: 'Xona topilmadi' }, { status: 404 });
+    }
+    const sameRoom = await prisma.room.findFirst({
+      where: {
+        centerId: user.centerId,
+        branchId: current.branchId,
+        id: { not: id },
+        name: { equals: name, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (sameRoom) {
+      return NextResponse.json({ error: `Bu filialda "${name}" xonasi allaqachon mavjud` }, { status: 409 });
     }
 
     const { count } = await prisma.room.updateMany({

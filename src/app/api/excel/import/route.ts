@@ -46,6 +46,13 @@ export async function POST(req: NextRequest) {
       let imported = 0;
       let skipped = 0;
       const errors: string[] = [];
+      // Mavjud lidlar telefoni (oxirgi 9 raqam) — takroriy lidlar qo'shilmasin
+      const phoneTail = (p: string) => p.replace(/\D/g, '').slice(-9);
+      const knownPhones = new Set(
+        (
+          await prisma.lead.findMany({ where: { centerId }, select: { phone: true } })
+        ).map((l) => phoneTail(l.phone))
+      );
 
       for (let i = 0; i < rows.length; i++) {
         const row = rows[i];
@@ -60,6 +67,12 @@ export async function POST(req: NextRequest) {
           errors.push(`${i + 2}-qator: Ism/Familiya yoki telefon yetishmayapti`);
           continue;
         }
+        if (knownPhones.has(phoneTail(phone))) {
+          skipped++;
+          errors.push(`${i + 2}-qator: ${phone} raqamli lid allaqachon mavjud`);
+          continue;
+        }
+        knownPhones.add(phoneTail(phone));
         const rawSrc = pickCol(row, ['manba', 'source']).toUpperCase();
         const source: LeadSource = [
           'INSTAGRAM',

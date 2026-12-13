@@ -12,12 +12,15 @@ import {
   FileText,
   Loader2,
   Paperclip,
+  Pencil,
   Plus,
   Send,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { fetchJson } from '@/lib/fetch-json';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface GroupOption {
   id: string;
@@ -126,6 +129,66 @@ export default function AssignmentsManager({
   const fileRef = useRef<HTMLInputElement>(null);
   const quizExcelRef = useRef<HTMLInputElement>(null);
 
+  // Tahrirlash rejimi
+  const [editing, setEditing] = useState<AssignmentRow | null>(null);
+  const [removeAttachment, setRemoveAttachment] = useState(false);
+  const [removing, setRemoving] = useState<AssignmentRow | null>(null);
+  const questionsLocked = !!editing && (editing.submissions?.length || 0) > 0;
+
+  function resetForm() {
+    setEditing(null);
+    setRemoveAttachment(false);
+    setTitle('');
+    setDescription('');
+    setDueDate('');
+    setExternalUrl('');
+    setTimeLimitMin('15');
+    setQuestions([{
+      questionText: '',
+      optionA: '',
+      optionB: '',
+      optionC: '',
+      optionD: '',
+      correctOption: 'A',
+    }]);
+    if (fileRef.current) fileRef.current.value = '';
+  }
+
+  function startEdit(a: AssignmentRow) {
+    setError('');
+    setEditing(a);
+    setRemoveAttachment(false);
+    setType(a.type);
+    setGroupId(a.group.id);
+    setTitle(a.title);
+    setDescription(a.description || '');
+    setDueDate(a.dueDate || '');
+    setExternalUrl(a.externalUrl || '');
+    setTimeLimitMin(String(a.timeLimitMin || 15));
+    setQuestions(
+      a.questions.length
+        ? a.questions.map((q) => ({
+            questionText: q.questionText,
+            optionA: q.optionA,
+            optionB: q.optionB,
+            optionC: q.optionC === '-' ? '' : q.optionC,
+            optionD: q.optionD === '-' ? '' : q.optionD,
+            correctOption: q.correctOption || 'A',
+          }))
+        : [{
+      questionText: '',
+      optionA: '',
+      optionB: '',
+      optionC: '',
+      optionD: '',
+      correctOption: 'A',
+    }]
+    );
+    if (fileRef.current) fileRef.current.value = '';
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   // Baholash (ustoz)
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [gradeDrafts, setGradeDrafts] = useState<
@@ -210,6 +273,7 @@ export default function AssignmentsManager({
     setSubmitting(true);
     try {
       const fd = new FormData();
+      if (editing) fd.append('id', editing.id);
       fd.append('groupId', groupId);
       fd.append('type', type);
       fd.append('title', title);
@@ -217,33 +281,23 @@ export default function AssignmentsManager({
       if (dueDate) fd.append('dueDate', dueDate);
       if (type === 'QUIZ') {
         fd.append('timeLimitMin', timeLimitMin);
-        fd.append('questionsJson', JSON.stringify(questions));
+        if (!questionsLocked) fd.append('questionsJson', JSON.stringify(questions));
       }
       if (externalUrl) fd.append('externalUrl', externalUrl);
       if (file) fd.append('file', file);
+      if (editing && removeAttachment) fd.append('removeAttachment', '1');
 
-      const res = await fetch('/api/assignments', { method: 'POST', body: fd });
-      const data = await res.json();
+      const res = await fetch('/api/assignments', {
+        method: editing ? 'PATCH' : 'POST',
+        body: fd,
+      });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Yaratishda xatolik');
+        setError(data.error || (editing ? 'Saqlashda xatolik' : 'Yaratishda xatolik'));
         return;
       }
 
-      setTitle('');
-      setDescription('');
-      setDueDate('');
-      setExternalUrl('');
-      setQuestions([
-        {
-          questionText: '',
-          optionA: '',
-          optionB: '',
-          optionC: '',
-          optionD: '',
-          correctOption: 'A',
-        },
-      ]);
-      if (fileRef.current) fileRef.current.value = '';
+      resetForm();
       setShowForm(false);
       await reload();
     } catch {
@@ -253,11 +307,20 @@ export default function AssignmentsManager({
     }
   }
 
-  async function handleDelete(id: string) {
-    const res = await fetch(`/api/assignments?id=${encodeURIComponent(id)}`, {
+  async function confirmRemove() {
+    if (!removing) return;
+    const res = await fetch(`/api/assignments?id=${encodeURIComponent(removing.id)}`, {
       method: 'DELETE',
     });
-    if (res.ok) await reload();
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return data.error || "O'chirishda xatolik";
+    }
+    if (editing?.id === removing.id) {
+      resetForm();
+      setShowForm(false);
+    }
+    await reload();
   }
 
   async function handleGrade(assignmentId: string, sub: SubmissionRow) {
@@ -351,7 +414,10 @@ export default function AssignmentsManager({
         {canManage && (
           <button
             type="button"
-            onClick={() => setShowForm((v) => !v)}
+            onClick={() => {
+              if (editing) resetForm();
+              setShowForm((v) => (editing ? true : !v));
+            }}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -372,9 +438,27 @@ export default function AssignmentsManager({
           onSubmit={handleCreate}
           className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 animate-fade-in-up"
         >
+          {editing && (
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
+              <span>
+                <b>&quot;{editing.title}&quot;</b> tahrirlanmoqda
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  resetForm();
+                  setShowForm(false);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-semibold hover:underline cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" /> Bekor qilish
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              disabled={!!editing}
               onClick={() => setType('HOMEWORK')}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 type === 'HOMEWORK'
@@ -386,6 +470,7 @@ export default function AssignmentsManager({
             </button>
             <button
               type="button"
+              disabled={!!editing}
               onClick={() => setType('QUIZ')}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 type === 'QUIZ'
@@ -489,11 +574,28 @@ export default function AssignmentsManager({
                 Fayl biriktirish (rasm, PDF, MP3 audio, Word — max 5 MB)
               </label>
               <input ref={fileRef} type="file" className="text-xs text-slate-600 mt-1" />
+              {editing?.attachmentName && (
+                <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                  <input
+                    type="checkbox"
+                    checked={removeAttachment}
+                    onChange={(e) => setRemoveAttachment(e.target.checked)}
+                  />
+                  Joriy faylni o&apos;chirish ({editing.attachmentName}). Yangi fayl tanlansa, u almashtiriladi.
+                </label>
+              )}
             </div>
           </div>
 
           {/* Test savollari */}
-          {type === 'QUIZ' && (
+          {type === 'QUIZ' && questionsLocked && (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
+              Bu testni o&apos;quvchilar allaqachon yechgan, shuning uchun savollarni o&apos;zgartirib
+              bo&apos;lmaydi (natijalar buzilmasligi uchun). Sarlavha, muddat va boshqa
+              ma&apos;lumotlarni tahrirlash mumkin.
+            </div>
+          )}
+          {type === 'QUIZ' && !questionsLocked && (
             <div className="space-y-4 pt-3 border-t border-slate-100">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
@@ -625,7 +727,7 @@ export default function AssignmentsManager({
               className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center gap-2 transition disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              Vazifani joylash
+              {editing ? "O'zgarishlarni saqlash" : 'Vazifani joylash'}
             </button>
           </div>
         </form>
@@ -693,9 +795,19 @@ export default function AssignmentsManager({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(a.id)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600"
+                        onClick={() => startEdit(a)}
+                        className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer"
+                        title="Tahrirlash"
+                        aria-label="Tahrirlash"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRemoving(a)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
                         title="O'chirish"
+                        aria-label="O'chirish"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1008,6 +1120,18 @@ export default function AssignmentsManager({
           })}
         </div>
       )}
+      <ConfirmDialog
+        open={!!removing}
+        title="Vazifani o'chirish"
+        onClose={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        message={
+          <>
+            <b className="text-slate-900">{removing?.title}</b> va unga topshirilgan barcha javoblar
+            ({removing?.submissions?.length || 0} ta) butunlay o&apos;chiriladi.
+          </>
+        }
+      />
     </div>
   );
 }

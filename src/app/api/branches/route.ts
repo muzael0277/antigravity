@@ -48,6 +48,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const sameBranch = await prisma.branch.findFirst({
+      where: { centerId: user.centerId, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (sameBranch) {
+      return NextResponse.json({ error: `"${name}" nomli filial allaqachon mavjud` }, { status: 409 });
+    }
+
     const branch = await prisma.branch.create({
       data: {
         centerId: user.centerId,
@@ -88,6 +96,18 @@ export async function PATCH(req: NextRequest) {
     const name = String(body.name || '').trim();
     if (!name || name.length < 2) {
       return NextResponse.json({ error: 'Filial nomini kiriting' }, { status: 400 });
+    }
+
+    const sameBranch = await prisma.branch.findFirst({
+      where: {
+        centerId: user.centerId,
+        id: { not: id },
+        name: { equals: name, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (sameBranch) {
+      return NextResponse.json({ error: `"${name}" nomli filial allaqachon mavjud` }, { status: 409 });
     }
 
     const { count } = await prisma.branch.updateMany({

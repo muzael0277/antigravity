@@ -182,7 +182,7 @@ export async function PATCH(req: NextRequest) {
     const id = String(body.id || '');
     const target = await prisma.user.findFirst({
       where: { id, centerId: currentUser.centerId },
-      select: { id: true, role: true },
+      select: { id: true, role: true, phone: true, email: true },
     });
     if (!target) {
       return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 });
@@ -216,8 +216,19 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (body.phone !== undefined || body.email !== undefined) {
-      const phone = body.phone ? normalizePhone(String(body.phone)) : null;
-      const email = body.email ? String(body.email).trim().toLowerCase() : null;
+      // Yuborilmagan maydon o'zgarmaydi
+      const phone =
+        body.phone === undefined
+          ? target.phone
+          : body.phone
+            ? normalizePhone(String(body.phone))
+            : null;
+      const email =
+        body.email === undefined
+          ? target.email
+          : body.email
+            ? String(body.email).trim().toLowerCase()
+            : null;
       if (!phone && !email) {
         return NextResponse.json(
           { error: 'Telefon raqam yoki email kiritish majburiy' },

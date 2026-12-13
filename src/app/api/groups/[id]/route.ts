@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
+import { checkGroupRules } from '@/lib/group-rules';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -35,7 +36,16 @@ export async function PATCH(
     const { id } = await context.params;
     const group = await prisma.group.findFirst({
       where: { id, centerId: user.centerId },
-      select: { id: true, startTime: true, endTime: true },
+      select: {
+        id: true,
+        name: true,
+        teacherId: true,
+        roomId: true,
+        daysOfWeek: true,
+        startTime: true,
+        endTime: true,
+        isActive: true,
+      },
     });
     if (!group) {
       return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
@@ -97,6 +107,27 @@ export async function PATCH(
       data.endTime = endTime;
     }
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+
+    // Faol guruh uchun nom takrorlanishi va jadval to'qnashuvini tekshirish
+    const willBeActive = data.isActive ?? group.isActive;
+    const merged = {
+      name: data.name ?? group.name,
+      teacherId: data.teacherId ?? group.teacherId,
+      roomId: data.roomId !== undefined ? data.roomId : group.roomId,
+      daysOfWeek: data.daysOfWeek ?? group.daysOfWeek,
+      startTime: data.startTime ?? group.startTime,
+      endTime: data.endTime ?? group.endTime,
+    };
+    if (willBeActive) {
+      const ruleError = await checkGroupRules({
+        centerId: user.centerId,
+        excludeId: group.id,
+        ...merged,
+      });
+      if (ruleError) {
+        return NextResponse.json({ error: ruleError }, { status: 409 });
+      }
+    }
 
     const updated = await prisma.group.update({
       where: { id: group.id },

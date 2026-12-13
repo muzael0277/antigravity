@@ -16,6 +16,7 @@ import { uz } from '@/i18n/uz';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions from '@/components/ui/RowActions';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
 
 interface OrderRow {
   id: string;
@@ -46,6 +47,35 @@ export default function OrdersManager({ canManage }: { canManage: boolean }) {
     const { ok, error } = await sendJson(`/api/orders?id=${removing.id}`, 'DELETE');
     if (!ok) return error;
     setOrders((prev) => prev.filter((o) => o.id !== removing.id));
+  }
+  const [editing, setEditing] = useState<OrderRow | null>(null);
+
+  async function saveEdit(v: FormValues) {
+    if (!editing) return;
+    const { ok, data, error } = await sendJson<{ order?: OrderRow }>('/api/orders', 'PATCH', {
+      action: 'edit',
+      orderId: editing.id,
+      title: v.title,
+      body: v.body,
+      targetRole: v.targetType === 'ROLE' ? v.targetRole : null,
+      targetUserId: v.targetType === 'USER' ? v.targetUserId : null,
+    });
+    if (!ok) return error;
+    const target = v.targetType === 'USER' ? staff.find((s) => s.id === v.targetUserId) : null;
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === editing.id
+          ? {
+              ...o,
+              title: data?.order?.title ?? v.title,
+              body: data?.order?.body ?? v.body,
+              targetRole: v.targetType === 'ROLE' ? (v.targetRole as Role) : null,
+              targetUser: target ? { id: target.id, fullName: target.fullName, role: target.role } : null,
+            }
+          : o
+      )
+    );
+    setEditing(null);
   }
   const [staff, setStaff] = useState<StaffOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -335,7 +365,9 @@ export default function OrdersManager({ canManage }: { canManage: boolean }) {
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                {canManage && <RowActions onDelete={() => setRemoving(o)} />}
+                {canManage && (
+                  <RowActions onEdit={() => setEditing(o)} onDelete={() => setRemoving(o)} />
+                )}
 
                 {o.isAcknowledged ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl shrink-0">
@@ -387,6 +419,53 @@ export default function OrdersManager({ canManage }: { canManage: boolean }) {
           ))}
         </div>
       )}
+
+      <FormModal
+        open={!!editing}
+        title="Buyruqni tahrirlash"
+        onClose={() => setEditing(null)}
+        onSubmit={saveEdit}
+        initial={{
+          title: editing?.title || '',
+          body: editing?.body || '',
+          targetType: editing?.targetUser ? 'USER' : editing?.targetRole ? 'ROLE' : 'ALL',
+          targetRole: editing?.targetRole || 'TEACHER',
+          targetUserId: editing?.targetUser?.id || staff[0]?.id || '',
+        }}
+        fields={[
+          { name: 'title', label: 'Sarlavha', required: true, full: true },
+          { name: 'body', label: 'Matn', type: 'textarea', required: true },
+          {
+            name: 'targetType',
+            label: 'Kimga',
+            type: 'select',
+            full: true,
+            options: [
+              { value: 'ALL', label: 'Barcha xodimlar' },
+              { value: 'ROLE', label: "Rol bo'yicha" },
+              { value: 'USER', label: 'Aniq xodimga' },
+            ],
+          },
+          {
+            name: 'targetRole',
+            label: 'Rol',
+            type: 'select',
+            full: true,
+            showIf: (v) => v.targetType === 'ROLE',
+            options: (['TEACHER', 'RECEPTION', 'MARKETER', 'ACCOUNTANT', 'MANAGER'] as Role[]).map(
+              (r) => ({ value: r, label: uz.roles[r] })
+            ),
+          },
+          {
+            name: 'targetUserId',
+            label: 'Xodim',
+            type: 'select',
+            full: true,
+            showIf: (v) => v.targetType === 'USER',
+            options: staff.map((s) => ({ value: s.id, label: `${s.fullName} (${uz.roles[s.role]})` })),
+          },
+        ]}
+      />
 
       <ConfirmDialog
         open={!!removing}

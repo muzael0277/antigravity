@@ -59,6 +59,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Tanlangan filial topilmadi' }, { status: 400 });
     }
 
+    const sameCourse = await prisma.course.findFirst({
+      where: { centerId: user.centerId, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (sameCourse) {
+      return NextResponse.json({ error: `"${name}" nomli kurs allaqachon mavjud` }, { status: 409 });
+    }
+
     const course = await prisma.course.create({
       data: {
         centerId: user.centerId,
@@ -105,6 +113,18 @@ export async function PATCH(req: NextRequest) {
     }
     if (!Number.isFinite(monthlyFee) || monthlyFee < 0 || monthlyFee > 2_000_000_000) {
       return NextResponse.json({ error: "Oylik narxni to'g'ri kiriting" }, { status: 400 });
+    }
+
+    const sameCourse = await prisma.course.findFirst({
+      where: {
+        centerId: user.centerId,
+        id: { not: id },
+        name: { equals: name, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (sameCourse) {
+      return NextResponse.json({ error: `"${name}" nomli kurs allaqachon mavjud` }, { status: 409 });
     }
 
     const { count } = await prisma.course.updateMany({

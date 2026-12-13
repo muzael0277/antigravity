@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { HeartHandshake, Link2, Loader2, Trash2 } from 'lucide-react';
-import { fetchJson } from '@/lib/fetch-json';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
 
 interface SimpleUser {
   id: string;
@@ -62,18 +62,19 @@ export default function ParentLinksCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [linkError, setLinkError] = useState('');
+
   async function handleLink(e: React.FormEvent) {
     e.preventDefault();
     if (!parentId || !studentId) return;
     setSaving(true);
+    setLinkError('');
     try {
-      const res = await fetch('/api/parent-links', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ parentId, studentId }),
-      });
-      if (res.ok) {
+      const { ok, error } = await sendJson('/api/parent-links', 'POST', { parentId, studentId });
+      if (ok) {
         await loadData();
+      } else {
+        setLinkError(error);
       }
     } finally {
       setSaving(false);
@@ -81,9 +82,12 @@ export default function ParentLinksCard() {
   }
 
   async function handleDelete(id: string) {
-    const res = await fetch(`/api/parent-links?id=${id}`, { method: 'DELETE' });
-    if (res.ok) {
+    setLinkError('');
+    const { ok, error } = await sendJson(`/api/parent-links?id=${id}`, 'DELETE');
+    if (ok) {
       setLinks((prev) => prev.filter((l) => l.id !== id));
+    } else {
+      setLinkError(error);
     }
   }
 
@@ -98,6 +102,12 @@ export default function ParentLinksCard() {
           Ota-ona o&apos;z kabinetidan farzandining davomati va baholarini ko&apos;rishi uchun bog&apos;lang.
         </p>
       </div>
+
+      {linkError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+          {linkError}
+        </div>
+      )}
 
       {parents.length > 0 && students.length > 0 ? (
         <form onSubmit={handleLink} className="grid grid-cols-1 sm:grid-cols-3 gap-3">

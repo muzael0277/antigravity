@@ -16,6 +16,7 @@ import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions, { IconButton } from '@/components/ui/RowActions';
+import { DAY_OPTIONS } from '@/lib/schedule';
 
 interface GroupRow {
   id: string;
@@ -89,6 +90,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const [name, setName] = useState('');
   const [courseId, setCourseId] = useState('');
@@ -173,23 +175,27 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     const studentId = selectedStudentByGroup[groupId];
     if (!studentId) return;
 
-    const res = await fetch(`/api/groups/${groupId}/students`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ studentId }),
+    setActionError('');
+    const { ok, error: err } = await sendJson(`/api/groups/${groupId}/students`, 'POST', {
+      studentId,
     });
-    if (res.ok) {
+    if (ok) {
       await loadGroups();
+    } else {
+      setActionError(err);
     }
   }
 
   async function handleRemoveStudent(groupId: string, studentId: string) {
-    const res = await fetch(
+    setActionError('');
+    const { ok, error: err } = await sendJson(
       `/api/groups/${groupId}/students?studentId=${studentId}`,
-      { method: 'DELETE' }
+      'DELETE'
     );
-    if (res.ok) {
+    if (ok) {
       await loadGroups();
+    } else {
+      setActionError(err);
     }
   }
 
@@ -332,9 +338,11 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                 onChange={(e) => setDaysOfWeek(e.target.value)}
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
               >
-                <option value="Du-Chor-Ju">Dushanba - Chorshanba - Juma</option>
-                <option value="Se-Pay-Sha">Seshanba - Payshanba - Shanba</option>
-                <option value="Har kuni">Har kuni (Du-Sha)</option>
+                {DAY_OPTIONS.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -381,6 +389,12 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </button>
           </div>
         </form>
+      )}
+
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+          {actionError}
+        </div>
       )}
 
       {loading ? (
@@ -564,7 +578,18 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
               ...rooms.map((r) => ({ value: r.id, label: r.name || '' })),
             ],
           },
-          { name: 'daysOfWeek', label: 'Dars kunlari', required: true, placeholder: 'Du-Chor-Ju' },
+          {
+            name: 'daysOfWeek',
+            label: 'Dars kunlari',
+            type: 'select',
+            required: true,
+            options: [
+              ...DAY_OPTIONS,
+              ...(editing && !DAY_OPTIONS.some((d) => d.value === editing.daysOfWeek)
+                ? [{ value: editing.daysOfWeek, label: editing.daysOfWeek }]
+                : []),
+            ],
+          },
           { name: 'startTime', label: 'Boshlanish', type: 'time', required: true },
           { name: 'endTime', label: 'Tugash', type: 'time', required: true },
         ]}
