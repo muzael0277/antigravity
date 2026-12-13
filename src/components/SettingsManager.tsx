@@ -5,9 +5,11 @@ import { useRouter } from 'next/navigation';
 import {
   Bot,
   CheckCircle2,
+  Copy,
   ExternalLink,
   KeyRound,
   Loader2,
+  MessageCircle,
   Send,
   Settings,
   TriangleAlert,
@@ -336,6 +338,419 @@ function CenterBotSection() {
   );
 }
 
+// ---------------- Ijtimoiy tarmoqlar (AI agent) ----------------
+
+type SocialStatus = {
+  channel: 'INSTAGRAM' | 'FACEBOOK';
+  label: string;
+  connected: boolean;
+  needsReconnect: boolean;
+  externalId: string | null;
+  enabled: boolean;
+  tokenMasked: string | null;
+  verifyToken: string | null;
+  webhookUrl: string;
+};
+
+type SocialPayload = {
+  channels: SocialStatus[];
+  telegram: { connected: boolean; username: string | null; aiEnabled: boolean };
+};
+
+const SOCIAL_STEPS: Record<SocialStatus['channel'], string[]> = {
+  FACEBOOK: [
+    "developers.facebook.com saytida Business turidagi app yarating va Messenger mahsulotini qo'shing.",
+    "Messenger → Webhooks bo'limida Callback URL va Verify token ni quyidagicha kiriting, «messages» maydonini yoqing.",
+    "Sahifangiz Page ID si, Page access token va App Secret ni pastdagi formaga kiriting.",
+  ],
+  INSTAGRAM: [
+    "developers.facebook.com saytida app yarating va Instagram mahsulotini qo'shing (Instagram professional hisob kerak).",
+    "Webhooks bo'limida Callback URL va Verify token ni kiriting, «messages» maydonini yoqing.",
+    "Instagram hisob ID si, shu hisobga bog'langan Page access token va App Secret ni formaga kiriting.",
+  ],
+};
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div>
+      <p className="text-xs font-medium text-slate-600 mb-1">{label}</p>
+      <div className="flex gap-2">
+        <input readOnly value={value} aria-label={label} className={`${inputCls} font-mono text-xs`} />
+        <button
+          type="button"
+          onClick={() => {
+            navigator.clipboard?.writeText(value);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          }}
+          className="px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+        >
+          <Copy className="w-3.5 h-3.5" /> {copied ? 'Nusxalandi' : 'Nusxa'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SocialChannelCard({
+  item,
+  onChanged,
+  onMsg,
+}: {
+  item: SocialStatus;
+  onChanged: () => void;
+  onMsg: (m: Msg) => void;
+}) {
+  const [form, setForm] = useState({ externalId: '', accessToken: '', appSecret: '' });
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const idLabel = item.channel === 'INSTAGRAM' ? 'Instagram hisob ID' : 'Facebook Page ID';
+
+  async function connect(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    onMsg(null);
+    const { ok, data, error } = await sendJson<{ message: string }>('/api/settings/social-channels', 'POST', {
+      channel: item.channel,
+      ...form,
+    });
+    setSaving(false);
+    if (!ok) {
+      onMsg({ kind: 'error', text: error });
+      return;
+    }
+    setForm({ externalId: '', accessToken: '', appSecret: '' });
+    onMsg({ kind: 'ok', text: data.message });
+    onChanged();
+  }
+
+  async function toggle() {
+    const { ok, error } = await sendJson('/api/settings/social-channels', 'PATCH', {
+      channel: item.channel,
+      enabled: !item.enabled,
+    });
+    if (!ok) {
+      onMsg({ kind: 'error', text: error });
+      return;
+    }
+    onChanged();
+  }
+
+  async function disconnect() {
+    const { ok, error } = await sendJson(`/api/settings/social-channels?channel=${item.channel}`, 'DELETE');
+    if (!ok) return error;
+    onMsg(null);
+    onChanged();
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold text-slate-900">{item.label}</p>
+          <p className="text-xs mt-0.5">
+            {!item.connected ? (
+              <span className="text-slate-400">Ulanmagan</span>
+            ) : item.needsReconnect ? (
+              <span className="text-amber-600">Kalitni o&apos;qib bo&apos;lmadi, qayta kiriting</span>
+            ) : item.enabled ? (
+              <span className="text-emerald-600 inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" /> AI javob beryapti
+              </span>
+            ) : (
+              <span className="text-slate-500">Ulangan, AI javobi o&apos;chirilgan</span>
+            )}
+          </p>
+        </div>
+        {item.connected && (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={toggle}
+              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {item.enabled ? "AI javobini o'chirish" : "AI javobini yoqish"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRemoving(true)}
+              className="px-3 py-2 rounded-xl border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+            >
+              Uzish
+            </button>
+          </div>
+        )}
+      </div>
+
+      <details className="text-sm text-slate-600">
+        <summary className="cursor-pointer text-xs font-semibold text-sky-700">Qanday ulanadi? (yo&apos;riqnoma)</summary>
+        <ol className="list-decimal pl-5 space-y-1 mt-2 text-xs">
+          {SOCIAL_STEPS[item.channel].map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </details>
+
+      {item.connected && !item.needsReconnect && (
+        <div className="space-y-3">
+          <p className="text-xs text-slate-500">
+            {idLabel}: <span className="font-mono">{item.externalId}</span> · Token: <span className="font-mono">{item.tokenMasked}</span>
+          </p>
+          <CopyField label="Webhook URL (Meta'ga kiriting)" value={item.webhookUrl} />
+          {item.verifyToken && <CopyField label="Verify token (Meta'ga kiriting)" value={item.verifyToken} />}
+        </div>
+      )}
+
+      {(!item.connected || item.needsReconnect) && (
+        <form onSubmit={connect} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            aria-label={idLabel}
+            required
+            value={form.externalId}
+            onChange={(e) => setForm({ ...form, externalId: e.target.value })}
+            placeholder={idLabel}
+            inputMode="numeric"
+            className={`${inputCls} font-mono`}
+          />
+          <input
+            aria-label="Access token"
+            required
+            type="password"
+            autoComplete="off"
+            value={form.accessToken}
+            onChange={(e) => setForm({ ...form, accessToken: e.target.value })}
+            placeholder="Access token"
+            className={`${inputCls} font-mono`}
+          />
+          <input
+            aria-label="App secret"
+            required
+            type="password"
+            autoComplete="off"
+            value={form.appSecret}
+            onChange={(e) => setForm({ ...form, appSecret: e.target.value })}
+            placeholder="App secret"
+            className={`${inputCls} font-mono sm:col-span-2`}
+          />
+          <div className="sm:col-span-2 flex justify-between items-center gap-3">
+            <p className="text-[11px] text-slate-400">Kalitlar shifrlangan holda saqlanadi va qayta ko&apos;rsatilmaydi.</p>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            >
+              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+              Ulash
+            </button>
+          </div>
+        </form>
+      )}
+
+      <ConfirmDialog
+        open={removing}
+        title={`${item.label} ni uzish`}
+        confirmLabel="Uzish"
+        message="Kalitlar o'chiriladi va AI bu kanalda javob bermaydi. Suhbat tarixi saqlanib qoladi. Keyin qayta ulash mumkin."
+        onClose={() => setRemoving(false)}
+        onConfirm={disconnect}
+      />
+    </div>
+  );
+}
+
+function TelegramAiCard({
+  telegram,
+  onChanged,
+  onMsg,
+}: {
+  telegram: SocialPayload['telegram'];
+  onChanged: () => void;
+  onMsg: (m: Msg) => void;
+}) {
+  async function toggle() {
+    const { ok, error } = await sendJson('/api/settings/social-channels', 'PATCH', {
+      channel: 'TELEGRAM',
+      enabled: !telegram.aiEnabled,
+    });
+    if (!ok) {
+      onMsg({ kind: 'error', text: error });
+      return;
+    }
+    onMsg(null);
+    onChanged();
+  }
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold text-slate-900">Telegram (markaz boti)</p>
+          <p className="text-xs mt-0.5">
+            {!telegram.connected ? (
+              <span className="text-slate-400">Avval yuqoridagi «Markaz Telegram boti» bo&apos;limida botni ulang</span>
+            ) : telegram.aiEnabled ? (
+              <span className="text-emerald-600 inline-flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" /> @{telegram.username} AI javob beryapti
+              </span>
+            ) : (
+              <span className="text-slate-500">@{telegram.username} ulangan, AI javobi o&apos;chirilgan</span>
+            )}
+          </p>
+        </div>
+        {telegram.connected && (
+          <button
+            type="button"
+            onClick={toggle}
+            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            {telegram.aiEnabled ? "AI javobini o'chirish" : "AI javobini yoqish"}
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-slate-500">
+        Ro&apos;yxatdan o&apos;tmagan odam botga yozsa, AI markaz kurslari, filiallari va guruhlar jadvali bo&apos;yicha javob beradi.
+        O&apos;quvchi, to&apos;lov va boshqa shaxsiy ma&apos;lumotlar hech qachon ko&apos;rsatilmaydi.
+      </p>
+    </div>
+  );
+}
+
+type AccountLink = { channel: string; linkedAt: string };
+const CHANNEL_NAME: Record<string, string> = { INSTAGRAM: 'Instagram', FACEBOOK: 'Facebook' };
+
+/** Har qanday rol: o'z Instagram/Facebook hisobini ulash (kod orqali) */
+function MyChannelsSection() {
+  const [links, setLinks] = useState<AccountLink[] | null>(null);
+  const [code, setCode] = useState<{ code: string; expiresAt: string } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const res = await fetchJson<{ links: AccountLink[] }>('/api/social/link-code');
+    if (res.ok) setLinks(res.data.links);
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<{ links: AccountLink[] }>('/api/social/link-code').then(({ ok, data }) => {
+      if (!ignore && ok) setLinks(data.links);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  async function createCode() {
+    setBusy(true);
+    const { ok, data, error } = await sendJson<{ code: string; expiresAt: string }>('/api/social/link-code', 'POST');
+    setBusy(false);
+    if (!ok) return setMsg({ kind: 'error', text: error || 'Kod yaratib bo\'lmadi' });
+    setMsg(null);
+    setCode(data);
+  }
+
+  async function unlinkAll() {
+    setBusy(true);
+    const { ok, error } = await sendJson('/api/social/link-code', 'DELETE');
+    setBusy(false);
+    if (!ok) return setMsg({ kind: 'error', text: error || 'Uzib bo\'lmadi' });
+    setMsg({ kind: 'ok', text: 'Instagram/Facebook ulanishlari uzildi.' });
+    setCode(null);
+    load();
+  }
+
+  return (
+    <Section
+      icon={MessageCircle}
+      title="Mening Instagram / Facebook hisobim"
+      description="Ulangan hisobingiz orqali markaz sahifasiga yozsangiz, AI sizning ma'lumotlaringizga oid savollarga javob beradi."
+    >
+      <Notice msg={msg} />
+      {links && links.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span className="text-slate-700">
+            Ulangan: {links.map((l) => CHANNEL_NAME[l.channel] ?? l.channel).join(', ')}
+          </span>
+          <button
+            type="button"
+            onClick={unlinkAll}
+            disabled={busy}
+            className="ml-2 text-xs text-red-600 hover:underline disabled:opacity-50"
+          >
+            Uzish
+          </button>
+        </div>
+      )}
+      {code ? (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
+          <p className="text-sm text-slate-700">
+            Instagram yoki Facebook&apos;da markaz sahifasiga quyidagi xabarni yuboring:
+          </p>
+          <p className="font-mono text-2xl font-bold tracking-widest text-blue-700">/ulash {code.code}</p>
+          <p className="text-xs text-slate-500">
+            Kod 10 daqiqa amal qiladi va faqat bir marta ishlaydi. Uni boshqalarga bermang.
+          </p>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={createCode}
+          disabled={busy}
+          className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+        >
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+          Ulash kodini olish
+        </button>
+      )}
+    </Section>
+  );
+}
+
+function SocialChannelsSection() {
+  const [data, setData] = useState<SocialPayload | null>(null);
+  const [msg, setMsg] = useState<Msg>(null);
+
+  async function load() {
+    const res = await fetchJson<SocialPayload>('/api/settings/social-channels');
+    if (res.ok) setData(res.data);
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<SocialPayload>('/api/settings/social-channels').then(({ ok, data }) => {
+      if (!ignore && ok) setData(data);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  return (
+    <Section
+      icon={MessageCircle}
+      title="Ijtimoiy tarmoqlar (AI agent)"
+      description="Telegram, Instagram va Facebook'dagi mijozlarga AI agent o'zi javob beradi."
+    >
+      <Notice msg={msg} />
+      {!data ? (
+        <p className="text-sm text-slate-400 flex items-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…
+        </p>
+      ) : (
+        <>
+          <TelegramAiCard telegram={data.telegram} onChanged={load} onMsg={setMsg} />
+          {data.channels.map((item) => (
+            <SocialChannelCard key={item.channel} item={item} onChanged={load} onMsg={setMsg} />
+          ))}
+        </>
+      )}
+    </Section>
+  );
+}
+
+
 // ---------------- Profil va parol ----------------
 
 function ProfileSection({ user }: { user: SettingsUser }) {
@@ -523,12 +938,14 @@ export default function SettingsManager({
           Sozlamalar
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Telegram, profil va parol{isAdmin ? ", markaz boti va markaz ma'lumotlari" : ''}.
+          Telegram, profil va parol{isAdmin ? ", markaz boti, ijtimoiy tarmoqlar va markaz ma'lumotlari" : ''}.
         </p>
       </div>
 
       <MyTelegramSection linked={!!user.telegramId} botUsername={botUsername} isAdmin={isAdmin} />
+      <MyChannelsSection />
       {isAdmin && <CenterBotSection />}
+      {isAdmin && <SocialChannelsSection />}
       <ProfileSection user={user} />
       <PasswordSection />
       {isAdmin && center && <CenterInfoCard center={center} />}

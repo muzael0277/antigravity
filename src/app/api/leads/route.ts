@@ -3,6 +3,7 @@ import { LeadSource, LeadStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
+import { normalizeUzPhone } from '@/lib/phone';
 
 const LEAD_STATUSES = ['NEW', 'CONTACTED', 'TRIAL', 'ENROLLED', 'LOST'];
 const STATUS_LABELS: Record<string, string> = {
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const fullName = String(body.fullName || '').trim();
-    const phone = String(body.phone || '').trim();
+    const phoneRaw = String(body.phone || '').trim();
     const courseName = body.courseName ? String(body.courseName).trim() : null;
     const notes = body.notes ? String(body.notes).trim() : null;
     const source: LeadSource = [
@@ -78,12 +79,17 @@ export async function POST(req: NextRequest) {
       ? body.source
       : 'INSTAGRAM';
 
-    if (!fullName || !phone) {
+    if (!fullName || !phoneRaw) {
       return NextResponse.json(
         { error: 'Mijoz ismi va telefon raqamini kiriting' },
         { status: 400 }
       );
     }
+    const phoneCheck = normalizeUzPhone(phoneRaw);
+    if (!phoneCheck.ok) {
+      return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    }
+    const phone = phoneCheck.value;
 
     const existingLead = await findLeadByPhone(user.centerId, phone);
     if (existingLead) {
@@ -159,8 +165,9 @@ export async function PATCH(req: NextRequest) {
       data.fullName = fullName.slice(0, 120);
     }
     if (body.phone !== undefined) {
-      const phone = String(body.phone).trim();
-      if (!phone) return NextResponse.json({ error: 'Telefon raqamini kiriting' }, { status: 400 });
+      const phoneCheck = normalizeUzPhone(body.phone);
+      if (!phoneCheck.ok) return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+      const phone = phoneCheck.value;
       const existingLead = await findLeadByPhone(user.centerId, phone, id);
       if (existingLead) {
         return NextResponse.json(
@@ -168,7 +175,7 @@ export async function PATCH(req: NextRequest) {
           { status: 409 }
         );
       }
-      data.phone = phone.slice(0, 40);
+      data.phone = phone;
     }
     if (body.courseName !== undefined) {
       data.courseName = body.courseName ? String(body.courseName).trim().slice(0, 120) : null;

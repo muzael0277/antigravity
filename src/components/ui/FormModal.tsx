@@ -131,6 +131,7 @@ function FormBody({
                   {...common}
                   type={f.type || 'text'}
                   min={f.min}
+                  onFocus={f.type === 'number' ? (e) => e.currentTarget.select() : undefined}
                   autoComplete={f.type === 'password' ? 'new-password' : undefined}
                   onChange={(e) => set(e.target.value)}
                   className={inputCls}

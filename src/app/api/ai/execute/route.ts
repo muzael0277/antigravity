@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
+import { normalizeQuizQuestions } from '@/lib/quiz';
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,6 +34,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const checked = normalizeQuizQuestions(questions);
+      if (!checked.ok) {
+        return NextResponse.json({ error: checked.error }, { status: 400 });
+      }
+
       const group = await prisma.group.findFirst({
         where: {
           id: groupId,
@@ -55,32 +61,11 @@ export async function POST(req: NextRequest) {
           description: action.description ? String(action.description).trim() : null,
           timeLimitMin: Number(action.timeLimitMin) > 0 ? Number(action.timeLimitMin) : 15,
           questions: {
-            create: questions.map(
-              (
-                q: {
-                  questionText?: string;
-                  optionA?: string;
-                  optionB?: string;
-                  optionC?: string;
-                  optionD?: string;
-                  correctOption?: string;
-                },
-                idx: number
-              ) => ({
-                centerId,
-                orderIndex: idx,
-                questionText: String(q.questionText || '').trim(),
-                optionA: String(q.optionA || '').trim() || 'A',
-                optionB: String(q.optionB || '').trim() || 'B',
-                optionC: String(q.optionC || '').trim() || 'C',
-                optionD: String(q.optionD || '').trim() || 'D',
-                correctOption: ['A', 'B', 'C', 'D'].includes(
-                  String(q.correctOption || '').toUpperCase()
-                )
-                  ? String(q.correctOption).toUpperCase()
-                  : 'A',
-              })
-            ),
+            create: checked.questions.map((q, idx) => ({
+              centerId,
+              orderIndex: idx,
+              ...q,
+            })),
           },
         },
         select: { id: true, title: true },

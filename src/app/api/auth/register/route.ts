@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, hashPassword, signToken } from '@/lib/auth';
-
-function normalizePhone(phone: string) {
-  return phone.replace(/[\s()-]/g, '').trim();
-}
+import { normalizeOptionalUzPhone } from '@/lib/phone';
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const fullName = String(body.fullName || '').trim();
-    const rawPhone = body.phone ? normalizePhone(String(body.phone)) : null;
+    const phoneCheck = normalizeOptionalUzPhone(body.phone);
+    if (!phoneCheck.ok) return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
+    const rawPhone = phoneCheck.value;
     const rawEmail = body.email ? String(body.email).trim().toLowerCase() : null;
     const password = String(body.password || '');
 

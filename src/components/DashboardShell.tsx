@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { canUseAiChat } from '@/lib/content-core';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@prisma/client';
 import {
+  Sparkles,
   LayoutDashboard,
   Users,
   Building2,
@@ -150,6 +152,13 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       label: uz.nav.parentPortal,
       icon: HeartHandshake,
       show: hasPermission(user.role, 'parent:portal'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/ai-chat',
+      label: 'AI chat',
+      icon: Sparkles,
+      show: canUseAiChat(user.role),
       soon: false,
     },
     {

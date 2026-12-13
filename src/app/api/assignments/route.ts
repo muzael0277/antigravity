@@ -5,7 +5,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
 import { safeUrl } from '@/lib/validate';
-import { findDuplicateQuestion } from '@/lib/quiz';
+import { findDuplicateQuestion, normalizeQuizQuestions, type QuizQuestionInput } from '@/lib/quiz';
 import { isDateString } from '@/lib/dates';
 
 export async function GET(req: NextRequest) {
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
           : { centerId },
       orderBy: { createdAt: 'desc' },
       include: {
-        group: { select: { id: true, name: true, course: { select: { name: true } } } },
+        group: { select: { id: true, name: true, course: { select: { name: true } }, teacher: { select: { id: true, fullName: true } } } },
         teacher: { select: { id: true, fullName: true } },
         questions: { orderBy: { orderIndex: 'asc' } },
         submissions: {
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
     where: { centerId, groupId: { in: groupIds } },
     orderBy: { createdAt: 'desc' },
     include: {
-      group: { select: { id: true, name: true, course: { select: { name: true } } } },
+      group: { select: { id: true, name: true, course: { select: { name: true } }, teacher: { select: { id: true, fullName: true } } } },
       teacher: { select: { id: true, fullName: true } },
       questions: {
         orderBy: { orderIndex: 'asc' },
@@ -190,47 +190,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    interface IncomingQ {
-      questionText: string;
-      optionA: string;
-      optionB: string;
-      optionC: string;
-      optionD: string;
-      correctOption: string;
-    }
-
-    let parsedQuestions: IncomingQ[] = [];
+    let parsedQuestions: QuizQuestionInput[] = [];
     if (type === 'QUIZ') {
+      let arr: unknown;
       try {
-        const arr = JSON.parse(questionsRaw);
-        if (Array.isArray(arr)) {
-          parsedQuestions = arr
-            .filter(
-              (q) =>
-                q &&
-                String(q.questionText || '').trim() &&
-                String(q.optionA || '').trim() &&
-                String(q.optionB || '').trim()
-            )
-            .map((q) => ({
-              questionText: String(q.questionText).trim(),
-              optionA: String(q.optionA).trim(),
-              optionB: String(q.optionB).trim(),
-              optionC: String(q.optionC || '').trim() || '-',
-              optionD: String(q.optionD || '').trim() || '-',
-              correctOption: ['A', 'B', 'C', 'D'].includes(
-                String(q.correctOption || '').toUpperCase()
-              )
-                ? String(q.correctOption).toUpperCase()
-                : 'A',
-            }));
-        }
+        arr = JSON.parse(questionsRaw);
       } catch {
         return NextResponse.json(
           { error: "Test savollari formati noto'g'ri" },
           { status: 400 }
         );
       }
+      if (!Array.isArray(arr)) {
+        return NextResponse.json({ error: "Test savollari formati noto'g'ri" }, { status: 400 });
+      }
+      const normalized = normalizeQuizQuestions(arr);
+      if (!normalized.ok) {
+        return NextResponse.json({ error: normalized.error }, { status: 400 });
+      }
+      parsedQuestions = normalized.questions;
 
       if (parsedQuestions.length === 0) {
         return NextResponse.json(
@@ -470,29 +448,17 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         );
       }
+      let arr: unknown;
       try {
-        const arr = JSON.parse(questionsRaw);
-        newQuestions = (Array.isArray(arr) ? arr : [])
-          .filter(
-            (q) =>
-              q &&
-              String(q.questionText || '').trim() &&
-              String(q.optionA || '').trim() &&
-              String(q.optionB || '').trim()
-          )
-          .map((q) => ({
-            questionText: String(q.questionText).trim(),
-            optionA: String(q.optionA).trim(),
-            optionB: String(q.optionB).trim(),
-            optionC: String(q.optionC || '').trim() || '-',
-            optionD: String(q.optionD || '').trim() || '-',
-            correctOption: ['A', 'B', 'C', 'D'].includes(String(q.correctOption || '').toUpperCase())
-              ? String(q.correctOption).toUpperCase()
-              : 'A',
-          }));
+        arr = JSON.parse(questionsRaw);
       } catch {
         return NextResponse.json({ error: "Test savollari formati noto'g'ri" }, { status: 400 });
       }
+      const normalized = normalizeQuizQuestions(Array.isArray(arr) ? arr : []);
+      if (!normalized.ok) {
+        return NextResponse.json({ error: normalized.error }, { status: 400 });
+      }
+      newQuestions = normalized.questions;
       if (newQuestions.length === 0) {
         return NextResponse.json(
           { error: "Onlayn test uchun kamida 1 ta savol qo'shing" },

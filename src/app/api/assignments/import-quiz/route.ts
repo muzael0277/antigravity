@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
         const optionC = pickCol(row, ['c', 'variant c']) || '-';
         const optionD = pickCol(row, ['d', 'variant d']) || '-';
         const rawAns = pickCol(row, ["to'g'ri javob", 'togri javob', 'javob', 'correct']).toUpperCase();
-        const correctOption = ['A', 'B', 'C', 'D'].includes(rawAns) ? rawAns : 'A';
+        // To'g'ri javob yo'q bo'lsa bo'sh qoldiriladi: foydalanuvchi o'zi tanlashi kerak
+        const correctOption = ['A', 'B', 'C', 'D'].includes(rawAns) ? rawAns : '';
         return { questionText, optionA, optionB, optionC, optionD, correctOption };
       })
       .filter((q) => q.questionText && q.optionA && q.optionB);

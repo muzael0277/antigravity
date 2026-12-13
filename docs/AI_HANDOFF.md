@@ -101,7 +101,74 @@ every deploy.
   - `TELEGRAM_API_BASE` can point at a mock server for tests.
 - Removed: the old `/api/telegram/setup` route and `TelegramBotCard`.
 
+### 5. AI agent: Telegram (markaz boti), Instagram Direct, Facebook Messenger
+- Telegram: markaz botiga ro'yxatdan o'tmagan odam oddiy matn yozsa, AI javob beradi (buyruqlar va
+  menyu o'zgarmaydi). Yoqish: Sozlamalar → Ijtimoiy tarmoqlar → Telegram. Standart holati o'chiq
+  (`Center.aiReplyTelegram`).
+- WhatsApp olib tashlangan (pullik Business API). Faqat Telegram, Instagram va Facebook.
+- Sozlamalar sahifasida (faqat ADMIN) "Ijtimoiy tarmoqlar" bo'limi. Har bir markaz kanal kalitlarini
+  o'zi kiritadi: ID, Access token, App Secret. Kalitlar `sealSecret` bilan shifrlanadi, API ularni
+  faqat niqoblangan holda qaytaradi.
+- Jadvallar (additive): `SocialChannel` (kanal, externalId, shifrlangan kalitlar, verifyToken,
+  enabled) va `SocialMessage` (IN/OUT, mijoz ID, takror xabarni oldini olish uchun
+  externalMessageId).
+- Webhook: `/api/social/webhook/[centerId]/[channel]`. GET Meta tasdiqlashi (verify token),
+  POST xabarlar. Har bir POST `X-Hub-Signature-256` bilan tekshiriladi, imzo bo'lmasa 403.
+  Javob `after()` ichida yuboriladi.
+- Kod: `src/lib/social-core.ts` (sof: imzo, xabar ajratish; testlari bor),
+  Telegram AI: `src/lib/telegram-bot.ts` (`replyWithAgent`),
+  `src/lib/social-agent.ts` (kalitlar, Graph API javobi, Gemini agenti),
+  `src/app/api/settings/social-channels/route.ts` (ulash, yoqish/o'chirish, uzish).
+- AI: mavjud `GEMINI_API_KEY` ishlatiladi. Ulanmagan odamga ko'rsatmada faqat ochiq ma'lumot
+  bor (markaz, filiallar, kurslar, guruhlar jadvali). Shaxsiy ma'lumot KIRMAYDI.
+- Rol bo'yicha kirish (ulangan hisob):
+  - Ulanish: CRM'da Sozlamalar → "Mening Instagram / Facebook hisobim" → kod olish
+    (`POST /api/social/link-code`, 8 belgi, 10 daqiqa, bir marta). Kontakt sahifaga
+    `/ulash KOD` deb yozadi. Hash saqlanadi (`SocialLinkCode`), bog'lash `SocialIdentity` da.
+    `/chiqish` bilan uziladi. Telegram'da ulash telefon raqami orqali (eski oqim).
+  - Funksiyalar (`src/lib/social-tools.ts`, ro'yxat `src/lib/social-policy.ts`): model faqat
+    ruxsat etilgan funksiyalarni chaqira oladi. Har bir funksiya shaxsni bazadan oladi va
+    so'rovni shu shaxs doirasiga cheklaydi (o'qituvchi: faqat o'z guruhi; ota-ona: faqat
+    bog'langan farzandi). Model yuborgan ID'ga ishonilmaydi.
+  - Rollar: ADMIN/MANAGER/RECEPTION/MARKETER/ACCOUNTANT (ruxsatga qarab markaz ma'lumoti),
+    TEACHER (o'z guruhlari, davomat, maosh/KPI), STUDENT (o'z jadvali, davomati, vazifalari,
+    to'lovlari), PARENT (bog'langan farzandlar).
+  - Gemini function calling: `askAgent(prompt, history, tools)`, 4 tagacha aylanish.
+- Kod: `src/lib/link-code.ts` (kod, hash; testlari bor), `src/app/api/social/link-code/route.ts`.
+- Takror javob yo'q: bir xil `mid` ikkinchi marta kelsa, saqlanmaydi.
+- Meta 24 soat qoidasi: Messenger/Instagram 24 soatdan keyin javob bermaydi.
+- Test: `GRAPH_API_BASE`, `GEMINI_API_BASE`, `TELEGRAM_API_BASE` bilan soxta serverlar ulanadi.
+  Haqiqiy Meta kalitlari bilan hali sinalmagan.
+  Rol ssenariylari (o'qituvchi, ota-ona, ulanmagan, /ulash, /chiqish, kod bir marta) soxta
+  Gemini/Graph serveri bilan webhook orqali sinalgan. Telegram ulangan hisob uchun AI javobi
+  alohida sinalmagan.
+
+### 6. AI chat (admin va marketing): post yozish, ko'rib chiqish, joylash
+- Sidebar'da "AI chat" faqat ADMIN va MARKETER ga ko'rinadi (`canUseAiChat`, `src/lib/content-core.ts`).
+  Sahifa: `/dashboard/ai-chat`, komponent `src/components/AiChatManager.tsx`.
+- Oqim: mavzu yoziladi → Gemini matn yozadi (markaz kurslari, narxlari, guruhlari bilan) va
+  rasm yaratadi (`gemini-2.5-flash-image`). Natija faqat QORALAMA (`ContentPost.status = DRAFT`).
+- AI hech narsani o'zi joylamaydi. Joylash faqat odam "Hozir joylash" yoki rejalashtirishni
+  bosganda. Yagona avtomatik yo'l: `/api/cron/content-publish`, u faqat odam rejalashtirgan
+  (`SCHEDULED`) postlarni, vaqti kelganda joylaydi. Himoya: `CRON_SECRET`.
+- Kanallar: Telegram kanal (markaz boti kanalga admin bo'lishi kerak, kanal ID `Center.telegramChannelId`),
+  Instagram post va story (Meta Content Publishing: `/media` → `/media_publish`, Instagram
+  biznes hisobi `SocialChannel` INSTAGRAM orqali ulangan bo'lishi kerak). Reels (video) hali yo'q.
+- Rasm ochiq URL orqali beriladi: `/api/content/media/[id]/[token]` (token tasodifiy, 48 hex).
+  Admin ko'rish uchun `/api/ai-chat/images/[id]` (kirish talab qiladi).
+- Holatlar: DRAFT, SCHEDULED, PUBLISHING (atomik qulf, ikki marta joylanmaydi), PUBLISHED, FAILED.
+  Nashr qilingan post o'zgarmaydi. FAILED post tuzatilgach qayta joylanadi.
+- Jadvallar (additive): `content_posts`, `content_images`; `centers.telegram_channel_id`.
+- Kalendar: haftalik ko'rinish (Toshkent vaqti), postlar sanasi = nashr yoki rejalashtirish vaqti.
+- Test: soxta Gemini/Graph/Telegram bilan 34 ta tekshiruv o'tdi (ruxsat, qoralama, public media,
+  Telegram va Instagram nashri, FAILED → qayta, rejalashtirish, cron). Haqiqiy Meta App Review
+  va Instagram biznes hisobi bilan hali sinalmagan.
+- Ochiq nuqtalar: Vercel'da cron jadvali (`vercel.json`) qo'shilmagan; Hobby rejasida cron
+  kuniga bir marta. Minutlik rejalashtirish uchun Pro reja yoki tashqi cron kerak.
+
 ## Environment variables (Vercel)
+- `CRON_SECRET`: rejalashtirilgan postlar uchun cron himoyasi (AI chat).
+- `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).
 
 | Variable | Needed for |
 |---|---|
