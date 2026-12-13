@@ -75,6 +75,7 @@ model Center {
   telegramBotUsername   String? @map("telegram_bot_username")
   telegramWebhookSecret String? @map("telegram_webhook_secret")
   aiReplyTelegram      Boolean @default(false) @map("ai_reply_telegram") // mijozlarga AI javob (Telegram markaz boti)
+  telegramChannelId    String? @map("telegram_channel_id") // AI chat: post yuboriladigan kanal (@kanal yoki -100...)
 
   branches              Branch[]
   users                 User[]
@@ -100,6 +101,8 @@ model Center {
   socialMessages        SocialMessage[]
   socialIdentities      SocialIdentity[]
   socialLinkCodes       SocialLinkCode[]
+  contentPosts          ContentPost[]
+  contentImages         ContentImage[]
 
   @@map("centers")
 }
@@ -645,3 +648,42 @@ model SocialLinkCode {
   @@index([expiresAt])
   @@map("social_link_codes")
 }
+
+/// AI chat (admin va marketing): AI yozgan post qoralamasi.
+/// AI o'zi hech narsa joylamaydi: status DRAFT bo'lib qoladi, faqat odam "Joylash" yoki
+/// "Rejalashtirish" tugmasini bosganda chiqadi.
+model ContentPost {
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  createdById String    @map("created_by_id")
+  kind        String    // TELEGRAM | INSTAGRAM_POST | INSTAGRAM_STORY
+  brief       String    @db.Text
+  text        String    @db.Text
+  imageId     String?   @map("image_id")
+  status      String    @default("DRAFT") // DRAFT | SCHEDULED | PUBLISHING | PUBLISHED | FAILED
+  scheduledAt DateTime? @map("scheduled_at")
+  publishedAt DateTime? @map("published_at")
+  externalId  String?   @map("external_id")
+  error       String?   @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, status, scheduledAt])
+  @@index([centerId, createdAt])
+  @@map("content_posts")
+}
+
+/// AI yaratgan rasm. token — ochiq URL uchun tasodifiy kalit (Meta/Telegram shu URL'dan oladi).
+model ContentImage {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  mimeType  String   @map("mime_type")
+  data      Bytes
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@map("content_images")
+}
+

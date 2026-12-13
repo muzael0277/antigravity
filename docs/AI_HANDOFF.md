@@ -143,7 +143,32 @@ every deploy.
   Gemini/Graph serveri bilan webhook orqali sinalgan. Telegram ulangan hisob uchun AI javobi
   alohida sinalmagan.
 
+### 6. AI chat (admin va marketing): post yozish, ko'rib chiqish, joylash
+- Sidebar'da "AI chat" faqat ADMIN va MARKETER ga ko'rinadi (`canUseAiChat`, `src/lib/content-core.ts`).
+  Sahifa: `/dashboard/ai-chat`, komponent `src/components/AiChatManager.tsx`.
+- Oqim: mavzu yoziladi → Gemini matn yozadi (markaz kurslari, narxlari, guruhlari bilan) va
+  rasm yaratadi (`gemini-2.5-flash-image`). Natija faqat QORALAMA (`ContentPost.status = DRAFT`).
+- AI hech narsani o'zi joylamaydi. Joylash faqat odam "Hozir joylash" yoki rejalashtirishni
+  bosganda. Yagona avtomatik yo'l: `/api/cron/content-publish`, u faqat odam rejalashtirgan
+  (`SCHEDULED`) postlarni, vaqti kelganda joylaydi. Himoya: `CRON_SECRET`.
+- Kanallar: Telegram kanal (markaz boti kanalga admin bo'lishi kerak, kanal ID `Center.telegramChannelId`),
+  Instagram post va story (Meta Content Publishing: `/media` → `/media_publish`, Instagram
+  biznes hisobi `SocialChannel` INSTAGRAM orqali ulangan bo'lishi kerak). Reels (video) hali yo'q.
+- Rasm ochiq URL orqali beriladi: `/api/content/media/[id]/[token]` (token tasodifiy, 48 hex).
+  Admin ko'rish uchun `/api/ai-chat/images/[id]` (kirish talab qiladi).
+- Holatlar: DRAFT, SCHEDULED, PUBLISHING (atomik qulf, ikki marta joylanmaydi), PUBLISHED, FAILED.
+  Nashr qilingan post o'zgarmaydi. FAILED post tuzatilgach qayta joylanadi.
+- Jadvallar (additive): `content_posts`, `content_images`; `centers.telegram_channel_id`.
+- Kalendar: haftalik ko'rinish (Toshkent vaqti), postlar sanasi = nashr yoki rejalashtirish vaqti.
+- Test: soxta Gemini/Graph/Telegram bilan 34 ta tekshiruv o'tdi (ruxsat, qoralama, public media,
+  Telegram va Instagram nashri, FAILED → qayta, rejalashtirish, cron). Haqiqiy Meta App Review
+  va Instagram biznes hisobi bilan hali sinalmagan.
+- Ochiq nuqtalar: Vercel'da cron jadvali (`vercel.json`) qo'shilmagan; Hobby rejasida cron
+  kuniga bir marta. Minutlik rejalashtirish uchun Pro reja yoki tashqi cron kerak.
+
 ## Environment variables (Vercel)
+- `CRON_SECRET`: rejalashtirilgan postlar uchun cron himoyasi (AI chat).
+- `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).
 
 | Variable | Needed for |
 |---|---|
