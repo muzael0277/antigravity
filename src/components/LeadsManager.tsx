@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import type { LeadSource, LeadStatus } from '@prisma/client';
-import { Loader2, Megaphone, Phone, Plus } from 'lucide-react';
-import { fetchJson } from '@/lib/fetch-json';
+import { Loader2, Megaphone, Phone, Plus, Search } from 'lucide-react';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import RowActions from '@/components/ui/RowActions';
 import ExcelTools from '@/components/ExcelTools';
 
 interface LeadRow {
@@ -79,14 +82,48 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
     }
   }
 
+  const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState<LeadRow | null>(null);
+  const [removing, setRemoving] = useState<LeadRow | null>(null);
+  const [actionError, setActionError] = useState('');
+
   async function handleStatusChange(id: string, status: LeadStatus) {
+    const previous = leads;
+    setActionError('');
     setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)));
-    await fetch('/api/leads', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, status }),
-    });
+    const { ok, error } = await sendJson('/api/leads', 'PATCH', { id, status });
+    if (!ok) {
+      setLeads(previous);
+      setActionError(error);
+    }
   }
+
+  async function saveEdit(values: FormValues) {
+    if (!editing) return;
+    const { ok, data, error } = await sendJson<{ lead: LeadRow }>('/api/leads', 'PATCH', {
+      id: editing.id,
+      ...values,
+    });
+    if (!ok) return error;
+    setLeads((prev) => prev.map((l) => (l.id === data.lead.id ? data.lead : l)));
+    setEditing(null);
+  }
+
+  async function confirmRemove() {
+    if (!removing) return;
+    const { ok, error } = await sendJson(`/api/leads?id=${removing.id}`, 'DELETE');
+    if (!ok) return error;
+    setLeads((prev) => prev.filter((l) => l.id !== removing.id));
+  }
+
+  const q = query.trim().toLowerCase();
+  const visibleLeads = q
+    ? leads.filter((l) =>
+        [l.fullName, l.phone, l.courseName, l.notes]
+          .filter(Boolean)
+          .some((v) => String(v).toLowerCase().includes(q))
+      )
+    : leads;
 
   const sourceCounts = (['INSTAGRAM', 'TELEGRAM', 'PHONE', 'REFERRAL'] as LeadSource[]).map(
     (s) => ({
@@ -223,6 +260,24 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
       )}
 
       {/* Kanban voronka */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Ism, telefon, kurs yoki izoh bo'yicha qidirish..."
+          aria-label="Lidlarni qidirish"
+          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+        />
+      </div>
+
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+          {actionError}
+        </div>
+      )}
+
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
           {STAGES.map((s) => (
@@ -232,7 +287,7 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
           {STAGES.map((stage) => {
-            const stageLeads = leads.filter((l) => l.status === stage.key);
+            const stageLeads = visibleLeads.filter((l) => l.status === stage.key);
             return (
               <div
                 key={stage.key}
@@ -259,17 +314,20 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
                         className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-xs space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <p className="font-bold text-sm text-slate-900">
+                          <p className="font-bold text-sm text-slate-900 break-words min-w-0">
                             {lead.fullName}
                           </p>
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                          <span className="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                             {SOURCE_LABELS[lead.source]}
                           </span>
                         </div>
-                        <p className="text-xs text-slate-600 flex items-center gap-1">
+                        <a
+                          href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}
+                          className="text-xs text-slate-600 hover:text-blue-600 flex items-center gap-1 w-fit"
+                        >
                           <Phone className="w-3 h-3 text-slate-400" />
                           {lead.phone}
-                        </p>
+                        </a>
                         {lead.courseName && (
                           <p className="text-xs text-indigo-600 font-medium">
                             {lead.courseName}
@@ -281,12 +339,14 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
                           </p>
                         )}
                         {canManage && (
+                          <div className="flex items-center gap-1 pt-1">
                           <select
                             value={lead.status}
+                            aria-label="Bosqichni o'zgartirish"
                             onChange={(e) =>
                               handleStatusChange(lead.id, e.target.value as LeadStatus)
                             }
-                            className="w-full mt-1 px-2 py-1 rounded-lg border border-slate-200 text-xs bg-slate-50 outline-none"
+                            className="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-200 text-xs bg-slate-50 outline-none focus:border-blue-500"
                           >
                             {STAGES.map((st) => (
                               <option key={st.key} value={st.key}>
@@ -294,6 +354,11 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
                               </option>
                             ))}
                           </select>
+                          <RowActions
+                            onEdit={() => setEditing(lead)}
+                            onDelete={() => setRemoving(lead)}
+                          />
+                          </div>
                         )}
                       </div>
                     ))
@@ -304,6 +369,54 @@ export default function LeadsManager({ canManage }: { canManage: boolean }) {
           })}
         </div>
       )}
+
+      <FormModal
+        open={!!editing}
+        title="Lidni tahrirlash"
+        onClose={() => setEditing(null)}
+        onSubmit={saveEdit}
+        initial={{
+          fullName: editing?.fullName || '',
+          phone: editing?.phone || '',
+          courseName: editing?.courseName || '',
+          source: editing?.source || 'INSTAGRAM',
+          status: editing?.status || 'NEW',
+          notes: editing?.notes || '',
+        }}
+        fields={[
+          { name: 'fullName', label: 'Mijoz ismi', required: true },
+          { name: 'phone', label: 'Telefon', type: 'tel', required: true },
+          { name: 'courseName', label: 'Qiziqqan kursi' },
+          {
+            name: 'source',
+            label: 'Manba',
+            type: 'select',
+            options: (Object.keys(SOURCE_LABELS) as LeadSource[]).map((k) => ({
+              value: k,
+              label: SOURCE_LABELS[k],
+            })),
+          },
+          {
+            name: 'status',
+            label: 'Bosqich',
+            type: 'select',
+            options: STAGES.map((st) => ({ value: st.key, label: st.label })),
+          },
+          { name: 'notes', label: 'Izoh', type: 'textarea' },
+        ]}
+      />
+      <ConfirmDialog
+        open={!!removing}
+        title="Lidni o'chirish"
+        onClose={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        message={
+          <>
+            <b className="text-slate-900">{removing?.fullName}</b> ({removing?.phone}) lidi
+            o&apos;chiriladi.
+          </>
+        }
+      />
     </div>
   );
 }

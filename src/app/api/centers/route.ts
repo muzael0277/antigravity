@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { AUTH_COOKIE_NAME, getCurrentUser, signToken } from '@/lib/auth';
+import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, getCurrentUser, signToken } from '@/lib/auth';
 
 function slugify(text: string) {
   const base = text
@@ -80,12 +80,7 @@ export async function POST(req: NextRequest) {
       { status: 201 }
     );
 
-    response.cookies.set(AUTH_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    response.cookies.set(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
 
     return response;
   } catch (error) {
@@ -94,5 +89,37 @@ export async function POST(req: NextRequest) {
       { error: 'Markaz yaratishda xatolik yuz berdi' },
       { status: 500 }
     );
+  }
+}
+
+/** Markaz ma'lumotlarini tahrirlash (faqat ADMIN) */
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (user.role !== 'ADMIN') {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+    const body = await req.json();
+    const name = String(body.name || '').trim().slice(0, 120);
+    const phone = String(body.phone || '').trim().slice(0, 40) || null;
+    const address = String(body.address || '').trim().slice(0, 300) || null;
+    if (name.length < 2) {
+      return NextResponse.json(
+        { error: "Markaz nomi kamida 2 ta harfdan iborat bo'lishi kerak" },
+        { status: 400 }
+      );
+    }
+    const center = await prisma.center.update({
+      where: { id: user.centerId },
+      data: { name, phone, address },
+      select: { id: true, name: true, phone: true, address: true },
+    });
+    return NextResponse.json({ center });
+  } catch (error) {
+    console.error('Center PATCH error:', error);
+    return NextResponse.json({ error: 'Markazni saqlashda xatolik' }, { status: 500 });
   }
 }

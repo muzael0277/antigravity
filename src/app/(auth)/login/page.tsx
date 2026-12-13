@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, Loader2, Lock, User, Send } from 'lucide-react';
+import { GraduationCap, Loader2, Lock, User } from 'lucide-react';
 import { uz } from '@/i18n/uz';
+import SocialButtons, { SocialErrorBanner } from '@/components/SocialButtons';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -12,12 +13,10 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    setInfo('');
     setLoading(true);
 
     try {
@@ -65,11 +64,9 @@ export default function LoginPage() {
           </div>
         )}
 
-        {info && (
-          <div className="mb-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-sm">
-            {info}
-          </div>
-        )}
+        <Suspense fallback={null}>
+          <SocialErrorBanner />
+        </Suspense>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -122,24 +119,7 @@ export default function LoginPage() {
           <div className="h-px bg-slate-200 flex-1" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => setInfo(uz.auth.oauthSoon)}
-            className="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-center gap-2 transition cursor-pointer"
-          >
-            <span className="font-bold text-red-500">G</span>
-            Google
-          </button>
-          <button
-            type="button"
-            onClick={() => setInfo(uz.auth.oauthSoon)}
-            className="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-center gap-2 transition cursor-pointer"
-          >
-            <Send className="w-3.5 h-3.5 text-sky-500" />
-            Telegram
-          </button>
-        </div>
+        <SocialButtons />
 
         <p className="mt-6 text-center text-sm text-slate-500">
           {uz.auth.noAccount}{' '}

@@ -45,12 +45,16 @@ export async function POST(
       );
     }
 
-    const enrollment = await prisma.groupStudent.upsert({
-      where: {
-        groupId_studentId: { groupId, studentId },
-      },
-      update: {},
-      create: {
+    const already = await prisma.groupStudent.findUnique({
+      where: { groupId_studentId: { groupId, studentId } },
+      select: { id: true },
+    });
+    if (already) {
+      return NextResponse.json({ error: "Bu o'quvchi allaqachon shu guruhda" }, { status: 409 });
+    }
+
+    const enrollment = await prisma.groupStudent.create({
+      data: {
         centerId: user.centerId,
         groupId,
         studentId,

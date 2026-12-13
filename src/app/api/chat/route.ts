@@ -3,8 +3,7 @@ import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
-import { saveCenterUpload } from '@/lib/uploads';
-import { userInCenter } from '@/lib/tenant';
+import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
 
 const STAFF_ROLES: Role[] = [
   'ADMIN',
@@ -77,11 +76,37 @@ export async function POST(req: NextRequest) {
     const formData = await req.formData();
     const recipientIdRaw = String(formData.get('recipientId') || '').trim();
     const recipientId = recipientIdRaw || null;
-    const bodyText = String(formData.get('body') || '').trim() || null;
+    const bodyText = String(formData.get('body') || '').trim().slice(0, 5000) || null;
     const file = formData.get('file');
 
-    if (recipientId && !(await userInCenter(recipientId, user.centerId))) {
+    if (
+      recipientId &&
+      !(await prisma.user.findFirst({
+        where: { id: recipientId, centerId: user.centerId, role: { in: STAFF_ROLES }, isActive: true },
+        select: { id: true },
+      }))
+    ) {
       return NextResponse.json({ error: 'Qabul qiluvchi topilmadi' }, { status: 400 });
+    }
+
+    // Tasodifiy ikki marta yuborishning oldini olish (10 soniya ichida aynan shu matn)
+    if (bodyText && !(file instanceof File && file.size > 0)) {
+      const recent = await prisma.chatMessage.findFirst({
+        where: {
+          centerId: user.centerId,
+          senderId: user.id,
+          recipientId,
+          body: bodyText,
+          createdAt: { gte: new Date(Date.now() - 10_000) },
+        },
+        select: { id: true },
+      });
+      if (recent) {
+        return NextResponse.json(
+          { error: 'Bu xabar hozirgina yuborildi' },
+          { status: 409 }
+        );
+      }
     }
 
     let fileData: {
@@ -132,5 +157,67 @@ export async function POST(req: NextRequest) {
       { error: 'Xabar yuborishda xatolik yuz berdi' },
       { status: 500 }
     );
+  }
+}
+
+/** O'z xabarini tahrirlash */
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'chat:use')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+    const { id, body } = await req.json();
+    const bodyText = String(body || '').trim().slice(0, 5000);
+    const msg = await prisma.chatMessage.findFirst({
+      where: { id: String(id || ''), centerId: user.centerId, senderId: user.id },
+      select: { id: true, fileName: true },
+    });
+    if (!msg) {
+      return NextResponse.json({ error: 'Xabar topilmadi' }, { status: 404 });
+    }
+    if (!bodyText && !msg.fileName) {
+      return NextResponse.json({ error: "Xabar matni bo'sh bo'lmasin" }, { status: 400 });
+    }
+    const message = await prisma.chatMessage.update({
+      where: { id: msg.id },
+      data: { body: bodyText || null, editedAt: new Date() },
+      include: { sender: { select: { id: true, fullName: true, role: true } } },
+    });
+    return NextResponse.json({ message });
+  } catch (error) {
+    console.error('Chat PATCH error:', error);
+    return NextResponse.json({ error: 'Xabarni tahrirlashda xatolik' }, { status: 500 });
+  }
+}
+
+/** O'z xabarini (yoki rahbar istalgan xabarni) o'chirish */
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'chat:use')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+    const id = new URL(req.url).searchParams.get('id') || '';
+    const isAdmin = user.role === 'ADMIN';
+    const msg = await prisma.chatMessage.findFirst({
+      where: { id, centerId: user.centerId, ...(isAdmin ? {} : { senderId: user.id }) },
+      select: { id: true, filePath: true },
+    });
+    if (!msg) {
+      return NextResponse.json({ error: 'Xabar topilmadi' }, { status: 404 });
+    }
+    await prisma.chatMessage.delete({ where: { id: msg.id } });
+    await deleteCenterUpload(user.centerId, msg.filePath);
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Chat DELETE error:', error);
+    return NextResponse.json({ error: "Xabarni o'chirishda xatolik" }, { status: 500 });
   }
 }

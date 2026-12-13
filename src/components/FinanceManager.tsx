@@ -10,7 +10,10 @@ import {
   Plus,
   Wallet,
 } from 'lucide-react';
-import { fetchJson } from '@/lib/fetch-json';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import RowActions from '@/components/ui/RowActions';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import { localMonthString } from '@/lib/dates';
 import ExcelTools from '@/components/ExcelTools';
 
@@ -21,6 +24,7 @@ interface PaymentRow {
   method: PaymentMethod;
   forMonth: string;
   paidAt: string;
+  notes?: string | null;
   student: { id: string; fullName: string };
 }
 
@@ -108,6 +112,52 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         setExpTeacherId((prev) => prev || data.teachers[0].id);
     }
     setLoading(false);
+  }
+
+  const [removing, setRemoving] = useState<
+    { type: 'payment'; row: PaymentRow } | { type: 'expense'; row: ExpenseRow } | null
+  >(null);
+
+  async function confirmRemove() {
+    if (!removing) return;
+    const { ok, error } = await sendJson(
+      `/api/finance?type=${removing.type}&id=${removing.row.id}`,
+      'DELETE'
+    );
+    if (!ok) return error;
+    await loadFinance(month);
+  }
+
+  const [editing, setEditing] = useState<
+    { type: 'payment'; row: PaymentRow } | { type: 'expense'; row: ExpenseRow } | null
+  >(null);
+
+  async function saveEdit(v: FormValues) {
+    if (!editing) return;
+    const body =
+      editing.type === 'payment'
+        ? {
+            type: 'payment',
+            id: editing.row.id,
+            studentId: v.studentId,
+            amount: v.amount,
+            discount: v.discount || 0,
+            method: v.method,
+            forMonth: v.forMonth,
+            notes: v.notes,
+          }
+        : {
+            type: 'expense',
+            id: editing.row.id,
+            title: v.title,
+            category: v.category,
+            amount: v.amount,
+            teacherId: v.category === 'SALARY' ? v.teacherId : null,
+          };
+    const { ok, error } = await sendJson('/api/finance', 'PATCH', body);
+    if (!ok) return error;
+    setEditing(null);
+    await loadFinance(month);
   }
 
   async function loadFinance(selectedMonth = month) {
@@ -238,37 +288,37 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
       </div>
 
       {/* Kassa kartochkalari */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
             <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
             Jami kirim
           </p>
-          <p className="text-2xl font-bold text-emerald-600 mt-2">
-            {summary.totalIncome.toLocaleString('uz-UZ')} so&apos;m
+          <p className="text-lg sm:text-2xl font-bold break-words text-emerald-600 mt-2">
+            {summary.totalIncome.toLocaleString('ru-RU')} so&apos;m
           </p>
         </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
             <ArrowUpRight className="w-4 h-4 text-rose-600" />
             Jami chiqim
           </p>
-          <p className="text-2xl font-bold text-rose-600 mt-2">
-            {summary.totalExpense.toLocaleString('uz-UZ')} so&apos;m
+          <p className="text-lg sm:text-2xl font-bold break-words text-rose-600 mt-2">
+            {summary.totalExpense.toLocaleString('ru-RU')} so&apos;m
           </p>
         </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <p className="text-xs font-medium text-slate-500">Sof foyda</p>
-          <p className="text-2xl font-bold text-blue-600 mt-2">
-            {summary.netProfit.toLocaleString('uz-UZ')} so&apos;m
+          <p className="text-lg sm:text-2xl font-bold break-words text-blue-600 mt-2">
+            {summary.netProfit.toLocaleString('ru-RU')} so&apos;m
           </p>
         </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
             <AlertCircle className="w-4 h-4 text-amber-600" />
             Qarzdorlar ({month})
           </p>
-          <p className="text-2xl font-bold text-amber-600 mt-2">
+          <p className="text-lg sm:text-2xl font-bold break-words text-amber-600 mt-2">
             {summary.debtorsCount} ta
           </p>
         </div>
@@ -468,12 +518,18 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   <th className="px-5 py-3 font-semibold">Summa</th>
                   <th className="px-5 py-3 font-semibold">Usul</th>
                   <th className="px-5 py-3 font-semibold">Oy</th>
+                  <th className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
+                  {canManage && (
+                    <th className="px-3 py-3 relative">
+                      <span className="sr-only">Amallar</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {payments.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-8 text-center text-slate-400">
+                    <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
                       To&apos;lovlar mavjud emas.
                     </td>
                   </tr>
@@ -483,13 +539,29 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                       <td className="px-5 py-3 font-medium text-slate-900">
                         {p.student.fullName}
                       </td>
-                      <td className="px-5 py-3 font-bold text-emerald-600">
-                        +{p.amount.toLocaleString('uz-UZ')} so&apos;m
+                      <td className="px-5 py-3 font-bold text-emerald-600 whitespace-nowrap">
+                        +{p.amount.toLocaleString('ru-RU')} so&apos;m
+                        {p.discount > 0 && (
+                          <span className="block text-[11px] font-medium text-slate-400">
+                            chegirma: {p.discount.toLocaleString('ru-RU')}
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3 text-slate-600">
                         {METHOD_LABELS[p.method]}
                       </td>
                       <td className="px-5 py-3 text-slate-500">{p.forMonth}</td>
+                      <td className="px-5 py-3 text-slate-500 hidden md:table-cell whitespace-nowrap">
+                        {new Date(p.paidAt).toLocaleDateString('ru-RU')}
+                      </td>
+                      {canManage && (
+                        <td className="px-3 py-1.5">
+                          <RowActions
+                            onEdit={() => setEditing({ type: 'payment', row: p })}
+                            onDelete={() => setRemoving({ type: 'payment', row: p })}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
@@ -521,13 +593,13 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                         {d.fullName}
                       </td>
                       <td className="px-5 py-3 text-slate-600">
-                        {d.expectedFee.toLocaleString('uz-UZ')} so&apos;m
+                        {d.expectedFee.toLocaleString('ru-RU')} so&apos;m
                       </td>
                       <td className="px-5 py-3 text-emerald-600">
-                        {d.paid.toLocaleString('uz-UZ')} so&apos;m
+                        {d.paid.toLocaleString('ru-RU')} so&apos;m
                       </td>
                       <td className="px-5 py-3 font-bold text-rose-600">
-                        {d.debt.toLocaleString('uz-UZ')} so&apos;m
+                        {d.debt.toLocaleString('ru-RU')} so&apos;m
                       </td>
                     </tr>
                   ))
@@ -543,12 +615,18 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   <th className="px-5 py-3 font-semibold">Sarlavha</th>
                   <th className="px-5 py-3 font-semibold">Kategoriya</th>
                   <th className="px-5 py-3 font-semibold">Summa</th>
+                  <th className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
+                  {canManage && (
+                    <th className="px-3 py-3 relative">
+                      <span className="sr-only">Amallar</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {expenses.length === 0 ? (
                   <tr>
-                    <td colSpan={3} className="px-5 py-8 text-center text-slate-400">
+                    <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
                       Xarajatlar mavjud emas.
                     </td>
                   </tr>
@@ -560,9 +638,20 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                         {ex.teacher ? ` (${ex.teacher.fullName})` : ''}
                       </td>
                       <td className="px-5 py-3 text-slate-600">{CATEGORY_LABELS[ex.category] ?? ex.category}</td>
-                      <td className="px-5 py-3 font-bold text-rose-600">
-                        -{ex.amount.toLocaleString('uz-UZ')} so&apos;m
+                      <td className="px-5 py-3 font-bold text-rose-600 whitespace-nowrap">
+                        -{ex.amount.toLocaleString('ru-RU')} so&apos;m
                       </td>
+                      <td className="px-5 py-3 text-slate-500 hidden md:table-cell whitespace-nowrap">
+                        {new Date(ex.spentAt).toLocaleDateString('ru-RU')}
+                      </td>
+                      {canManage && (
+                        <td className="px-3 py-1.5">
+                          <RowActions
+                            onEdit={() => setEditing({ type: 'expense', row: ex })}
+                            onDelete={() => setRemoving({ type: 'expense', row: ex })}
+                          />
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}
@@ -571,6 +660,97 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           </div>
         )}
       </div>
+
+      <FormModal
+        open={!!editing}
+        title={editing?.type === 'payment' ? "To'lovni tahrirlash" : 'Xarajatni tahrirlash'}
+        onClose={() => setEditing(null)}
+        onSubmit={saveEdit}
+        initial={
+          editing?.type === 'payment'
+            ? {
+                studentId: editing.row.student.id,
+                amount: String(editing.row.amount),
+                discount: String(editing.row.discount || 0),
+                method: editing.row.method,
+                forMonth: editing.row.forMonth,
+                notes: editing.row.notes || '',
+              }
+            : editing?.type === 'expense'
+              ? {
+                  title: editing.row.title,
+                  category: editing.row.category,
+                  amount: String(editing.row.amount),
+                  teacherId: editing.row.teacher?.id || teachers[0]?.id || '',
+                }
+              : {}
+        }
+        fields={
+          editing?.type === 'payment'
+            ? [
+                {
+                  name: 'studentId',
+                  label: "O'quvchi",
+                  type: 'select',
+                  required: true,
+                  full: true,
+                  options: (students.some((s) => s.id === editing.row.student.id)
+                    ? students
+                    : [editing.row.student, ...students]
+                  ).map((s) => ({ value: s.id, label: s.fullName })),
+                },
+                { name: 'amount', label: "Summa (so'm)", type: 'number', required: true, min: 1 },
+                { name: 'discount', label: "Chegirma (so'm)", type: 'number', min: 0 },
+                {
+                  name: 'method',
+                  label: "To'lov usuli",
+                  type: 'select',
+                  options: Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label })),
+                },
+                { name: 'forMonth', label: 'Qaysi oy uchun', type: 'month', required: true },
+                { name: 'notes', label: 'Izoh', type: 'textarea' },
+              ]
+            : [
+                { name: 'title', label: 'Xarajat nomi', required: true, full: true },
+                {
+                  name: 'category',
+                  label: 'Turi',
+                  type: 'select',
+                  options: Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label })),
+                },
+                { name: 'amount', label: "Summa (so'm)", type: 'number', required: true, min: 1 },
+                {
+                  name: 'teacherId',
+                  label: "O'qituvchi",
+                  type: 'select',
+                  full: true,
+                  showIf: (v) => v.category === 'SALARY',
+                  options: teachers.map((t) => ({ value: t.id, label: t.fullName })),
+                },
+              ]
+        }
+      />
+
+      <ConfirmDialog
+        open={!!removing}
+        title={removing?.type === 'payment' ? "To'lovni o'chirish" : "Xarajatni o'chirish"}
+        onClose={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        message={
+          removing?.type === 'payment' ? (
+            <>
+              <b className="text-slate-900">{removing.row.student.fullName}</b> uchun{' '}
+              <b className="text-slate-900">{removing.row.amount.toLocaleString('ru-RU')} so&apos;m</b>{' '}
+              to&apos;lov o&apos;chiriladi. Qarzdorlik qayta hisoblanadi.
+            </>
+          ) : removing?.type === 'expense' ? (
+            <>
+              <b className="text-slate-900">{removing.row.title}</b> (
+              {removing.row.amount.toLocaleString('ru-RU')} so&apos;m) xarajati o&apos;chiriladi.
+            </>
+          ) : null
+        }
+      />
     </div>
   );
 }

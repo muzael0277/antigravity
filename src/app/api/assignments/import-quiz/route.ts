@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const rows = parseExcelRows(buffer);
+    const rows = await parseExcelRows(buffer);
 
     const questions = rows
       .map((row) => {

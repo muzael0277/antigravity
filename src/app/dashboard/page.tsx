@@ -75,6 +75,7 @@ export default async function DashboardPage() {
           fullName: true,
           phone: true,
           enrollments: {
+            where: { group: { isActive: true } },
             select: { group: { select: { course: { select: { monthlyFee: true } } } } },
           },
           studentPayments: {
@@ -91,7 +92,7 @@ export default async function DashboardPage() {
       }),
       prisma.user.count({ where: { centerId, role: 'STUDENT', isActive: true } }),
       prisma.user.count({ where: { centerId, role: 'TEACHER', isActive: true } }),
-      prisma.group.count({ where: { centerId } }),
+      prisma.group.count({ where: { centerId, isActive: true } }),
       prisma.lead.count({ where: { centerId, status: 'NEW' } }),
       Promise.all(
         months.map(async (m) => {
@@ -259,6 +260,7 @@ export default async function DashboardPage() {
         where: { centerId, role: 'STUDENT', isActive: true },
         select: {
           enrollments: {
+            where: { group: { isActive: true } },
             select: { group: { select: { course: { select: { monthlyFee: true } } } } },
           },
           studentPayments: {

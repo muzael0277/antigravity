@@ -48,6 +48,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const sameBranch = await prisma.branch.findFirst({
+      where: { centerId: user.centerId, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (sameBranch) {
+      return NextResponse.json({ error: `"${name}" nomli filial allaqachon mavjud` }, { status: 409 });
+    }
+
     const branch = await prisma.branch.create({
       data: {
         centerId: user.centerId,
@@ -70,5 +78,93 @@ export async function POST(req: NextRequest) {
       { error: 'Filial yaratishda xatolik yuz berdi' },
       { status: 500 }
     );
+  }
+}
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'branches:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const id = String(body.id || '');
+    const name = String(body.name || '').trim();
+    if (!name || name.length < 2) {
+      return NextResponse.json({ error: 'Filial nomini kiriting' }, { status: 400 });
+    }
+
+    const sameBranch = await prisma.branch.findFirst({
+      where: {
+        centerId: user.centerId,
+        id: { not: id },
+        name: { equals: name, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (sameBranch) {
+      return NextResponse.json({ error: `"${name}" nomli filial allaqachon mavjud` }, { status: 409 });
+    }
+
+    const { count } = await prisma.branch.updateMany({
+      where: { id, centerId: user.centerId },
+      data: {
+        name: name.slice(0, 120),
+        address: body.address ? String(body.address).trim().slice(0, 300) : null,
+        phone: body.phone ? String(body.phone).trim().slice(0, 40) : null,
+      },
+    });
+    if (count === 0) {
+      return NextResponse.json({ error: 'Filial topilmadi' }, { status: 404 });
+    }
+
+    const branch = await prisma.branch.findUnique({
+      where: { id },
+      include: { _count: { select: { users: true, groups: true, rooms: true } } },
+    });
+    return NextResponse.json({ branch });
+  } catch (error) {
+    console.error('Update branch error:', error);
+    return NextResponse.json({ error: 'Filialni yangilashda xatolik' }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || !user.centerId) {
+      return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
+    }
+    if (!hasPermission(user.role, 'branches:manage')) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
+
+    const id = new URL(req.url).searchParams.get('id') || '';
+    const branch = await prisma.branch.findFirst({
+      where: { id, centerId: user.centerId },
+      include: { _count: { select: { groups: true, rooms: true } } },
+    });
+    if (!branch) {
+      return NextResponse.json({ error: 'Filial topilmadi' }, { status: 404 });
+    }
+    if (branch.isMain) {
+      return NextResponse.json({ error: "Asosiy filialni o'chirib bo'lmaydi" }, { status: 400 });
+    }
+    if (branch._count.groups > 0 || branch._count.rooms > 0) {
+      return NextResponse.json(
+        { error: "Filialda guruh yoki xonalar bor. Avval ularni o'chiring yoki ko'chiring." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.branch.delete({ where: { id: branch.id } });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error('Delete branch error:', error);
+    return NextResponse.json({ error: "Filialni o'chirishda xatolik" }, { status: 500 });
   }
 }

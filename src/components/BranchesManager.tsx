@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { Building2, Loader2, MapPin, Phone, Plus, Users } from 'lucide-react';
-import { fetchJson } from '@/lib/fetch-json';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import RowActions from '@/components/ui/RowActions';
 
 interface BranchRow {
   id: string;
@@ -23,6 +26,26 @@ export default function BranchesManager() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
+  const [editing, setEditing] = useState<BranchRow | null>(null);
+  const [removing, setRemoving] = useState<BranchRow | null>(null);
+
+  async function saveEdit(values: FormValues) {
+    if (!editing) return;
+    const { ok, data, error } = await sendJson<{ branch: BranchRow }>('/api/branches', 'PATCH', {
+      id: editing.id,
+      ...values,
+    });
+    if (!ok) return error;
+    setBranches((prev) => prev.map((b) => (b.id === data.branch.id ? data.branch : b)));
+    setEditing(null);
+  }
+
+  async function confirmRemove() {
+    if (!removing) return;
+    const { ok, error } = await sendJson(`/api/branches?id=${removing.id}`, 'DELETE');
+    if (!ok) return error;
+    setBranches((prev) => prev.filter((b) => b.id !== removing.id));
+  }
 
   useEffect(() => {
     let ignore = false;
@@ -171,12 +194,20 @@ export default function BranchesManager() {
               className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition"
             >
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-bold text-slate-900">{b.name}</h3>
-                {b.isMain && (
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
-                    Asosiy
-                  </span>
-                )}
+                <div className="flex items-center gap-2 min-w-0 pt-1.5">
+                  <h3 className="font-bold text-slate-900 truncate">{b.name}</h3>
+                  {b.isMain && (
+                    <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                      Asosiy
+                    </span>
+                  )}
+                </div>
+                <div className="-mr-2 -mt-1">
+                  <RowActions
+                    onEdit={() => setEditing(b)}
+                    onDelete={b.isMain ? undefined : () => setRemoving(b)}
+                  />
+                </div>
               </div>
               <div className="mt-3 space-y-1.5 text-xs text-slate-500">
                 <p className="flex items-center gap-1.5">
@@ -200,6 +231,34 @@ export default function BranchesManager() {
           ))}
         </div>
       )}
+      <FormModal
+        open={!!editing}
+        title="Filialni tahrirlash"
+        onClose={() => setEditing(null)}
+        onSubmit={saveEdit}
+        initial={{
+          name: editing?.name || '',
+          phone: editing?.phone || '',
+          address: editing?.address || '',
+        }}
+        fields={[
+          { name: 'name', label: 'Filial nomi', required: true, full: true },
+          { name: 'phone', label: 'Telefon', type: 'tel' },
+          { name: 'address', label: 'Manzil' },
+        ]}
+      />
+      <ConfirmDialog
+        open={!!removing}
+        title="Filialni o'chirish"
+        onClose={() => setRemoving(null)}
+        onConfirm={confirmRemove}
+        message={
+          <>
+            <b className="text-slate-900">{removing?.name}</b> filiali o&apos;chiriladi. Unga
+            biriktirilgan xodimlar filialsiz qoladi.
+          </>
+        }
+      />
     </div>
   );
 }

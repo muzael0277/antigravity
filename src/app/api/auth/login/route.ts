@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { AUTH_COOKIE_NAME, signToken, verifyPassword } from '@/lib/auth';
+import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyPassword } from '@/lib/auth';
 
 function normalizePhone(value: string) {
   return value.replace(/[\s()-]/g, '').trim();
@@ -33,18 +33,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!user.isActive) {
-      return NextResponse.json(
-        { error: 'Sizning hisobingiz faol emas. Markaz adminiga murojaat qiling.' },
-        { status: 403 }
-      );
-    }
-
     const isValid = await verifyPassword(password, user.passwordHash);
     if (!isValid) {
       return NextResponse.json(
         { error: "Login yoki parol noto'g'ri" },
         { status: 401 }
+      );
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json(
+        { error: 'Sizning hisobingiz faol emas. Markaz adminiga murojaat qiling.' },
+        { status: 403 }
       );
     }
 
@@ -65,12 +65,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    response.cookies.set(AUTH_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    });
+    response.cookies.set(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
 
     return response;
   } catch (error) {

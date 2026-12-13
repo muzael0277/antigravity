@@ -13,7 +13,8 @@ import {
   X,
 } from 'lucide-react';
 import { uz } from '@/i18n/uz';
-import { fetchJson } from '@/lib/fetch-json';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 
 interface StaffMember {
   id: string;
@@ -29,6 +30,7 @@ interface ChatMsg {
   fileName: string | null;
   fileSize: number | null;
   createdAt: string;
+  editedAt?: string | null;
   sender: { id: string; fullName: string; role: Role };
 }
 
@@ -42,6 +44,34 @@ export default function ChatManager() {
   const [body, setBody] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [error, setError] = useState('');
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [removingMsg, setRemovingMsg] = useState<ChatMsg | null>(null);
+
+  async function saveMessageEdit(m: ChatMsg) {
+    setSavingEdit(true);
+    const { ok, data, error: err } = await sendJson<{ message?: ChatMsg }>('/api/chat', 'PATCH', {
+      id: m.id,
+      body: editText,
+    });
+    setSavingEdit(false);
+    if (!ok) {
+      setError(err);
+      return;
+    }
+    setMessages((prev) =>
+      prev.map((x) => (x.id === m.id ? { ...x, body: data?.message?.body ?? editText, editedAt: new Date().toISOString() } : x))
+    );
+    setEditingMsgId(null);
+  }
+
+  async function confirmRemoveMsg() {
+    if (!removingMsg) return;
+    const { ok, error: err } = await sendJson(`/api/chat?id=${removingMsg.id}`, 'DELETE');
+    if (!ok) return err;
+    setMessages((prev) => prev.filter((x) => x.id !== removingMsg.id));
+  }
   const fileRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -235,7 +265,37 @@ export default function ChatManager() {
                           {m.sender.fullName}
                         </p>
                       )}
-                      {m.body && <p className="whitespace-pre-wrap">{m.body}</p>}
+                      {editingMsgId === m.id ? (
+                        <div className="space-y-2 min-w-[200px]">
+                          <textarea
+                            value={editText}
+                            onChange={(e) => setEditText(e.target.value)}
+                            rows={2}
+                            autoFocus
+                            aria-label="Xabarni tahrirlash"
+                            className="w-full rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white outline-none"
+                          />
+                          <div className="flex justify-end gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMsgId(null)}
+                              className="px-2.5 py-1 rounded-lg bg-blue-500/40 hover:bg-blue-500/60 cursor-pointer"
+                            >
+                              Bekor
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingEdit}
+                              onClick={() => saveMessageEdit(m)}
+                              className="px-2.5 py-1 rounded-lg bg-white text-blue-700 font-semibold disabled:opacity-60 cursor-pointer"
+                            >
+                              Saqlash
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        m.body && <p className="whitespace-pre-wrap">{m.body}</p>
+                      )}
                       {m.fileName && (
                         <a
                           href={`/api/files/chat/${m.id}`}
@@ -254,11 +314,33 @@ export default function ChatManager() {
                         </a>
                       )}
                     </div>
-                    <span className="text-[10px] text-slate-400 mt-1 px-1">
+                    <span className="text-[10px] text-slate-400 mt-1 px-1 flex items-center gap-2">
                       {new Date(m.createdAt).toLocaleTimeString('uz-UZ', {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
+                      {m.editedAt && <span>(tahrirlangan)</span>}
+                      {mine && editingMsgId !== m.id && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMsgId(m.id);
+                              setEditText(m.body || '');
+                            }}
+                            className="hover:text-blue-600 hover:underline cursor-pointer"
+                          >
+                            Tahrirlash
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRemovingMsg(m)}
+                            className="hover:text-rose-600 hover:underline cursor-pointer"
+                          >
+                            O&apos;chirish
+                          </button>
+                        </>
+                      )}
                     </span>
                   </div>
                 );
@@ -328,6 +410,13 @@ export default function ChatManager() {
           </form>
         </div>
       </div>
+      <ConfirmDialog
+        open={!!removingMsg}
+        title="Xabarni o'chirish"
+        onClose={() => setRemovingMsg(null)}
+        onConfirm={confirmRemoveMsg}
+        message="Xabar hamma uchun o'chiriladi. Biriktirilgan fayl ham o'chadi."
+      />
     </div>
   );
 }

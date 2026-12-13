@@ -2,6 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import { BookOpen, DoorOpen, Loader2, Plus } from 'lucide-react';
+import { sendJson } from '@/lib/fetch-json';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import RowActions from '@/components/ui/RowActions';
 
 interface CourseRow {
   id: string;
@@ -29,6 +33,46 @@ export default function CoursesRoomsManager() {
   const [rooms, setRooms] = useState<RoomRow[]>([]);
   const [branches, setBranches] = useState<BranchOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [editCourse, setEditCourse] = useState<CourseRow | null>(null);
+  const [removeCourse, setRemoveCourse] = useState<CourseRow | null>(null);
+  const [editRoom, setEditRoom] = useState<RoomRow | null>(null);
+  const [removeRoom, setRemoveRoom] = useState<RoomRow | null>(null);
+
+  async function saveCourse(values: FormValues) {
+    if (!editCourse) return;
+    const { ok, data, error } = await sendJson<{ course: CourseRow }>('/api/courses', 'PATCH', {
+      id: editCourse.id,
+      ...values,
+    });
+    if (!ok) return error;
+    setCourses((prev) => prev.map((c) => (c.id === data.course.id ? data.course : c)));
+    setEditCourse(null);
+  }
+
+  async function confirmRemoveCourse() {
+    if (!removeCourse) return;
+    const { ok, error } = await sendJson(`/api/courses?id=${removeCourse.id}`, 'DELETE');
+    if (!ok) return error;
+    setCourses((prev) => prev.filter((c) => c.id !== removeCourse.id));
+  }
+
+  async function saveRoom(values: FormValues) {
+    if (!editRoom) return;
+    const { ok, data, error } = await sendJson<{ room: RoomRow }>('/api/rooms', 'PATCH', {
+      id: editRoom.id,
+      ...values,
+    });
+    if (!ok) return error;
+    setRooms((prev) => prev.map((r) => (r.id === data.room.id ? data.room : r)));
+    setEditRoom(null);
+  }
+
+  async function confirmRemoveRoom() {
+    if (!removeRoom) return;
+    const { ok, error } = await sendJson(`/api/rooms?id=${removeRoom.id}`, 'DELETE');
+    if (!ok) return error;
+    setRooms((prev) => prev.filter((r) => r.id !== removeRoom.id));
+  }
 
   const [courseName, setCourseName] = useState('');
   const [monthlyFee, setMonthlyFee] = useState('500000');
@@ -178,16 +222,22 @@ export default function CoursesRoomsManager() {
           ) : (
             <div className="divide-y divide-slate-100">
               {courses.map((c) => (
-                <div key={c.id} className="py-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-slate-900 text-sm">{c.name}</p>
+                <div key={c.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 text-sm truncate">{c.name}</p>
                     <p className="text-xs text-slate-500">
                       {c.durationMonths} oy &bull; {c._count.groups} ta guruh
                     </p>
                   </div>
-                  <span className="text-sm font-bold text-blue-600">
-                    {c.monthlyFee.toLocaleString('uz-UZ')} so&apos;m
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-sm font-bold text-blue-600 whitespace-nowrap">
+                      {c.monthlyFee.toLocaleString('ru-RU')} so&apos;m
+                    </span>
+                    <RowActions
+                      onEdit={() => setEditCourse(c)}
+                      onDelete={() => setRemoveCourse(c)}
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -250,20 +300,77 @@ export default function CoursesRoomsManager() {
           ) : (
             <div className="divide-y divide-slate-100">
               {rooms.map((r) => (
-                <div key={r.id} className="py-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-slate-900 text-sm">{r.name}</p>
+                <div key={r.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 text-sm truncate">{r.name}</p>
                     <p className="text-xs text-slate-500">{r.branch.name}</p>
                   </div>
-                  <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
-                    {r.capacity} o&apos;rin
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 whitespace-nowrap">
+                      {r.capacity} o&apos;rin
+                    </span>
+                    <RowActions onEdit={() => setEditRoom(r)} onDelete={() => setRemoveRoom(r)} />
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
       </div>
+
+      <FormModal
+        open={!!editCourse}
+        title="Kursni tahrirlash"
+        onClose={() => setEditCourse(null)}
+        onSubmit={saveCourse}
+        initial={{
+          name: editCourse?.name || '',
+          monthlyFee: String(editCourse?.monthlyFee ?? ''),
+          durationMonths: String(editCourse?.durationMonths ?? ''),
+          description: editCourse?.description || '',
+        }}
+        fields={[
+          { name: 'name', label: 'Kurs nomi', required: true, full: true },
+          { name: 'monthlyFee', label: "Oylik narx (so'm)", type: 'number', required: true, min: 0 },
+          { name: 'durationMonths', label: 'Davomiyligi (oy)', type: 'number', required: true, min: 1 },
+          { name: 'description', label: 'Tavsif', type: 'textarea' },
+        ]}
+      />
+      <ConfirmDialog
+        open={!!removeCourse}
+        title="Kursni o'chirish"
+        onClose={() => setRemoveCourse(null)}
+        onConfirm={confirmRemoveCourse}
+        message={
+          <>
+            <b className="text-slate-900">{removeCourse?.name}</b> kursi o&apos;chiriladi. Kursda
+            guruhlar bo&apos;lsa, avval ularni o&apos;chirish kerak.
+          </>
+        }
+      />
+      <FormModal
+        open={!!editRoom}
+        title="Xonani tahrirlash"
+        onClose={() => setEditRoom(null)}
+        onSubmit={saveRoom}
+        initial={{ name: editRoom?.name || '', capacity: String(editRoom?.capacity ?? '') }}
+        fields={[
+          { name: 'name', label: 'Xona nomi', required: true },
+          { name: 'capacity', label: "Sig'imi (o'rin)", type: 'number', required: true, min: 1 },
+        ]}
+      />
+      <ConfirmDialog
+        open={!!removeRoom}
+        title="Xonani o'chirish"
+        onClose={() => setRemoveRoom(null)}
+        onConfirm={confirmRemoveRoom}
+        message={
+          <>
+            <b className="text-slate-900">{removeRoom?.name}</b> o&apos;chiriladi. Shu xonadagi
+            guruhlar xonasiz qoladi.
+          </>
+        }
+      />
     </div>
   );
 }

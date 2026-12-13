@@ -44,3 +44,11 @@ export function lastNMonths(n: number, ref: Date = tashkentNow()): string[] {
   }
   return result;
 }
+
+/** Toshkent (UTC+5) bo'yicha joriy kunning UTC boshlanish va tugash vaqti */
+export function todayRangeUtc(): { start: Date; end: Date } {
+  const t = tashkentNow();
+  const start = new Date(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate(), -5, 0, 0, 0));
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start, end };
+}

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
+import { checkGroupRules } from '@/lib/group-rules';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -117,6 +118,19 @@ export async function POST(req: NextRequest) {
         { error: "Tanlangan kurs, o'qituvchi, xona yoki filial topilmadi" },
         { status: 400 }
       );
+    }
+
+    const ruleError = await checkGroupRules({
+      centerId: user.centerId,
+      name,
+      teacherId,
+      roomId,
+      daysOfWeek,
+      startTime,
+      endTime,
+    });
+    if (ruleError) {
+      return NextResponse.json({ error: ruleError }, { status: 409 });
     }
 
     const group = await prisma.group.create({
