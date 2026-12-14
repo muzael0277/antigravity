@@ -1,3 +1,4 @@
+import { debtSummary } from '@/lib/billing-service';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { hasPermission } from '@/lib/permissions';
@@ -46,43 +47,22 @@ export async function buildCenterAiContext(user: {
 
   // Moliyaviy ma'lumotlar faqat finance:view ruxsati bor rollarga
   if (hasPermission(user.role, 'finance:view')) {
-    const [inc, exp, students] = await Promise.all([
+    const [inc, exp, debt] = await Promise.all([
       prisma.payment.aggregate({
         where: { centerId, forMonth: month },
-        _sum: { amount: true },
+        _sum: { amount: true, refundedAmount: true },
         _count: true,
       }),
       prisma.expense.aggregate({
         where: { centerId, spentAt: { gte: start, lt: end } },
         _sum: { amount: true },
       }),
-      prisma.user.findMany({
-        where: { centerId, role: 'STUDENT', isActive: true },
-        select: {
-          fullName: true,
-          phone: true,
-          enrollments: {
-            where: { group: { isActive: true } },
-            select: { group: { select: { course: { select: { monthlyFee: true } } } } },
-          },
-          studentPayments: {
-            where: { forMonth: month },
-            select: { amount: true, discount: true },
-          },
-        },
-      }),
+      debtSummary(centerId, 5),
     ]);
+    // Qarz = manfiy balans (to'lovlar - hisoblangan qarzdorliklar)
+    const debtors = debt.all.map((d) => ({ name: d.fullName, phone: d.phone, debt: d.debt }));
 
-    const debtors = students
-      .map((s) => {
-        const expFee = s.enrollments.reduce((sum, e) => sum + e.group.course.monthlyFee, 0);
-        const paid = s.studentPayments.reduce((sum, p) => sum + p.amount + p.discount, 0);
-        return { name: s.fullName, phone: s.phone, debt: Math.max(0, expFee - paid) };
-      })
-      .filter((d) => d.debt > 0)
-      .sort((a, b) => b.debt - a.debt);
-
-    const totalInc = inc._sum.amount ?? 0;
+    const totalInc = (inc._sum.amount ?? 0) - (inc._sum.refundedAmount ?? 0);
     const totalExp = exp._sum.amount ?? 0;
     lines.push(
       `MOLIYA (${month}): Kirim = ${totalInc.toLocaleString('ru-RU')} so'm (${inc._count} ta to'lov), Chiqim = ${totalExp.toLocaleString('ru-RU')} so'm, Sof foyda = ${(totalInc - totalExp).toLocaleString('ru-RU')} so'm.`,

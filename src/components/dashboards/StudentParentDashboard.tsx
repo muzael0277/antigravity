@@ -18,7 +18,8 @@ export interface StudentParentDashboardProps {
   groupsCount: number;
   attendanceRate: number;
   avgScore: number | null;
-  currentDebt: number;
+  /** Balans: to'lovlar - hisoblangan qarzdorliklar (manfiy = qarz) */
+  balance: number;
   recentLessons: {
     id: string;
     lessonDate: string;
@@ -100,16 +101,17 @@ export default function StudentParentDashboard(props: StudentParentDashboardProp
           </p>
         </div>
         <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Joriy oylik qarz</span>
+          <span className="text-xs font-medium text-slate-500">Balans</span>
           <p
             className={`text-xl font-bold mt-2 flex items-center gap-1.5 ${
-              props.currentDebt > 0 ? 'text-rose-600' : 'text-emerald-600'
+              props.balance < 0 ? 'text-rose-600' : 'text-emerald-600'
             }`}
           >
             <AlertCircle className="w-5 h-5 shrink-0" />
-            {props.currentDebt > 0
-              ? `${props.currentDebt.toLocaleString('ru-RU')} so'm`
-              : "Qarz yo'q"}
+            {props.balance.toLocaleString('ru-RU')} so&apos;m
+          </p>
+          <p className={`text-xs mt-1 ${props.balance < 0 ? 'text-rose-500 font-semibold' : 'text-slate-400'}`}>
+            {props.balance < 0 ? 'Qarzi bor' : "Qarz yo'q"}
           </p>
         </div>
       </div>

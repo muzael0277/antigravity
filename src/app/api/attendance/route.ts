@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { isDateString, localDateString, tashkentNow } from '@/lib/dates';
+import { onAttendanceSaved } from '@/lib/billing-service';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -132,6 +133,7 @@ export async function POST(req: NextRequest) {
       ).map((a) => [a.studentId, a.status])
     );
     const toNotify: { studentId: string; status: AttendanceStatus }[] = [];
+    const saved: { studentId: string; status: AttendanceStatus }[] = [];
 
     const savedLesson = await prisma.$transaction(async (tx) => {
       const lesson = await tx.lessonSession.upsert({
@@ -174,6 +176,7 @@ export async function POST(req: NextRequest) {
           ? rec.homeworkGrade
           : null;
 
+        saved.push({ studentId, status });
         if (status !== 'PRESENT' && previous.get(studentId) !== status) {
           toNotify.push({ studentId, status });
         }
@@ -205,6 +208,14 @@ export async function POST(req: NextRequest) {
 
     if (toNotify.length > 0) {
       after(() => notifyAbsences(group.name, lessonDate, toNotify));
+    }
+
+    // Darsbay / paket narxli guruhlarda hisob yoziladi (xato davomatni saqlashga to'sqinlik qilmaydi,
+    // yozilmay qolgan hisobni keyingi avtomatik hisoblash to'ldiradi)
+    try {
+      await onAttendanceSaved(centerId, groupId, lessonDate, saved);
+    } catch (billingError) {
+      console.error('Attendance billing error:', billingError);
     }
 
     return NextResponse.json({ lesson: savedLesson, ok: true });

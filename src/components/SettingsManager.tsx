@@ -14,6 +14,7 @@ import {
   Settings,
   TriangleAlert,
   UserCog,
+  Wallet,
 } from 'lucide-react';
 import type { Role } from '@prisma/client';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
@@ -921,6 +922,78 @@ function PasswordSection() {
   );
 }
 
+// ---------------- Hisob-kitob ----------------
+
+function BillingSettingsSection() {
+  const [billAbsent, setBillAbsent] = useState<boolean | null>(null);
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<{ billAbsentLessons: boolean; billingStartedAt: string | null }>('/api/settings/billing').then(
+      ({ ok, data }) => {
+        if (ignore || !ok) return;
+        setBillAbsent(data.billAbsentLessons);
+        setStartedAt(data.billingStartedAt);
+      }
+    );
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  async function toggle(value: boolean) {
+    setSaving(true);
+    setMsg(null);
+    const { ok, error } = await sendJson('/api/settings/billing', 'PATCH', { billAbsentLessons: value });
+    setSaving(false);
+    if (!ok) {
+      setMsg({ kind: 'error', text: error });
+      return;
+    }
+    setBillAbsent(value);
+    setMsg({ kind: 'ok', text: 'Saqlandi. Keyingi davomatlardan boshlab amal qiladi.' });
+  }
+
+  return (
+    <Section
+      icon={Wallet}
+      title="Hisob-kitob"
+      description="Darsbay va paket to'lovida kelmagan darslar qanday hisoblanadi"
+    >
+      {billAbsent === null ? (
+        <div className="h-10 rounded-xl skeleton-shimmer" />
+      ) : (
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={billAbsent}
+            disabled={saving}
+            onChange={(e) => toggle(e.target.checked)}
+            className="mt-0.5 w-4 h-4 accent-blue-600"
+          />
+          <span className="text-sm text-slate-700">
+            O&apos;tgan darsga kelmagan (&quot;Kelmadi&quot;) o&apos;quvchidan ham dars puli yechilsin
+            <span className="block text-xs text-slate-500 mt-0.5">
+              O&apos;chirilsa, faqat &quot;Keldi&quot; va &quot;Kechikdi&quot; belgilangan darslar hisoblanadi.
+              Oylik to&apos;lovga ta&apos;sir qilmaydi.
+            </span>
+          </span>
+        </label>
+      )}
+      {startedAt && (
+        <p className="text-xs text-slate-500">
+          Avtomatik hisoblash {new Date(startedAt).toLocaleDateString('ru-RU')} dan boshlangan: undan oldingi
+          to&apos;lovlar balansga kirmaydi.
+        </p>
+      )}
+      <Notice msg={msg} />
+    </Section>
+  );
+}
+
 // ---------------- Sahifa ----------------
 
 export default function SettingsManager({
@@ -951,6 +1024,7 @@ export default function SettingsManager({
       <MyChannelsSection />
       {isAdmin && <CenterBotSection />}
       {isAdmin && <SocialChannelsSection />}
+      {isAdmin && <BillingSettingsSection />}
       <ProfileSection user={user} />
       <PasswordSection />
       {isAdmin && center && <CenterInfoCard center={center} />}

@@ -1,3 +1,4 @@
+import { getBalance } from '@/lib/billing-service';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
@@ -234,7 +235,7 @@ async function studentAssignments(centerId: string, studentId: string) {
 }
 
 async function studentPayments(centerId: string, studentId: string) {
-  const [payments, enrolled] = await Promise.all([
+  const [payments, enrolled, bal] = await Promise.all([
     prisma.payment.findMany({
       where: { centerId, studentId },
       orderBy: { paidAt: 'desc' },
@@ -246,8 +247,12 @@ async function studentPayments(centerId: string, studentId: string) {
       take: 10,
       select: { group: { select: { course: { select: { name: true, monthlyFee: true } } } } },
     }),
+    getBalance(centerId, studentId),
   ]);
   return {
+    // Balans = to'lovlar - hisoblangan qarzdorliklar; manfiy bo'lsa qarz bor
+    balans: bal.balance,
+    qarz: bal.balance < 0 ? -bal.balance : 0,
     kurslar: enrolled.map((e) => ({
       kurs: e.group.course.name,
       oylik_narx: e.group.course.monthlyFee,

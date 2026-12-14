@@ -4,11 +4,22 @@ import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
 import { checkGroupRules } from '@/lib/group-rules';
+import { parseGroupPricing } from '@/lib/billing';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const groupInclude = {
-  course: { select: { id: true, name: true, monthlyFee: true } },
+  course: {
+          select: {
+            id: true,
+            name: true,
+            monthlyFee: true,
+            pricingType: true,
+            lessonPrice: true,
+            packagePrice: true,
+            packageLessons: true,
+          },
+        },
   teacher: { select: { id: true, fullName: true } },
   room: { select: { id: true, name: true } },
   branch: { select: { id: true, name: true } },
@@ -61,6 +72,9 @@ export async function PATCH(
       startTime?: string;
       endTime?: string;
       isActive?: boolean;
+      pricingType?: 'MONTHLY' | 'PER_LESSON' | 'PACKAGE' | null;
+      price?: number | null;
+      packageLessons?: number | null;
     } = {};
 
     if (body.name !== undefined) {
@@ -107,6 +121,14 @@ export async function PATCH(
       data.endTime = endTime;
     }
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
+    // Narxni guruhda qayta belgilash (faqat keyingi hisoblarga ta'sir qiladi)
+    if (body.pricingType !== undefined || body.price !== undefined || body.packageLessons !== undefined) {
+      const pricing = parseGroupPricing(body);
+      if (!pricing.ok) return NextResponse.json({ error: pricing.error }, { status: 400 });
+      if (body.pricingType !== undefined) data.pricingType = pricing.data.pricingType;
+      if (body.price !== undefined) data.price = pricing.data.price;
+      if (body.packageLessons !== undefined) data.packageLessons = pricing.data.packageLessons;
+    }
 
     // Faol guruh uchun nom takrorlanishi va jadval to'qnashuvini tekshirish
     const willBeActive = data.isActive ?? group.isActive;

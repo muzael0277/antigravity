@@ -1,3 +1,4 @@
+import { parseCoursePricing } from '@/lib/billing';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -55,6 +56,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Oylik narxni to'g'ri kiriting" }, { status: 400 });
     }
 
+    const pricing = parseCoursePricing(body, monthlyFee);
+    if (!pricing.ok) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
+    }
+
     if (branchId && !(await branchInCenter(branchId, user.centerId))) {
       return NextResponse.json({ error: 'Tanlangan filial topilmadi' }, { status: 400 });
     }
@@ -75,6 +81,7 @@ export async function POST(req: NextRequest) {
         description,
         monthlyFee,
         durationMonths: durationMonths > 0 ? durationMonths : 3,
+        ...pricing.data,
       },
       include: {
         branch: { select: { id: true, name: true } },
@@ -115,6 +122,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Oylik narxni to'g'ri kiriting" }, { status: 400 });
     }
 
+    const pricing = parseCoursePricing(body, monthlyFee);
+    if (!pricing.ok) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
+    }
+
     const sameCourse = await prisma.course.findFirst({
       where: {
         centerId: user.centerId,
@@ -134,6 +146,7 @@ export async function PATCH(req: NextRequest) {
         description: body.description ? String(body.description).trim().slice(0, 1000) : null,
         monthlyFee,
         durationMonths: durationMonths > 0 ? durationMonths : 3,
+        ...pricing.data,
       },
     });
     if (count === 0) {

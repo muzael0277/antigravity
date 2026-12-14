@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/content-publish",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/charges",
+      "schedule": "30 19 * * *"
     }
   ]
 }

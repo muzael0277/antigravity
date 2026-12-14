@@ -1,3 +1,4 @@
+import { debtSummary } from '@/lib/billing-service';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -329,7 +330,7 @@ export async function GET(req: NextRequest) {
       : localMonthString(tashkentNow());
     const { start, end } = monthRangeUtc(month);
 
-    const [payments, expenses, students] = await Promise.all([
+    const [payments, expenses, debt] = await Promise.all([
       prisma.payment.findMany({
         where: { centerId, forMonth: month },
         orderBy: { paidAt: 'desc' },
@@ -340,21 +341,7 @@ export async function GET(req: NextRequest) {
         orderBy: { spentAt: 'desc' },
         include: { teacher: { select: { fullName: true } } },
       }),
-      prisma.user.findMany({
-        where: { centerId, role: 'STUDENT', isActive: true },
-        select: {
-          fullName: true,
-          phone: true,
-          enrollments: {
-            where: { group: { isActive: true } },
-            select: { group: { select: { course: { select: { monthlyFee: true } } } } },
-          },
-          studentPayments: {
-            where: { forMonth: month },
-            select: { amount: true, discount: true },
-          },
-        },
-      }),
+      debtSummary(centerId, 0),
     ]);
 
     const paymentRows = payments.map((p) => {
@@ -365,6 +352,7 @@ export async function GET(req: NextRequest) {
         Telefon: p.student.phone ?? '',
         Summa: p.amount,
         Chegirma: p.discount,
+        Qaytarilgan: p.refundedAmount,
         Usul: p.method,
         Oy: p.forMonth,
         Sana: localDateString(p.paidAt),
@@ -379,28 +367,16 @@ export async function GET(req: NextRequest) {
       Sana: localDateString(e.spentAt),
     }));
 
-    const debtorRows = students
-      .map((s) => {
-        const expected = s.enrollments.reduce(
-          (sum, en) => sum + en.group.course.monthlyFee,
-          0
-        );
-        const paid = s.studentPayments.reduce(
-          (sum, p) => sum + p.amount + p.discount,
-          0
-        );
-        const debt = Math.max(0, expected - paid);
-        const { firstName, lastName } = splitFullName(s.fullName);
-        return {
-          Ism: firstName,
-          Familiya: lastName,
-          Telefon: s.phone ?? '',
-          "Oylik to'lov": expected,
-          "To'langan": paid,
-          Qarz: debt,
-        };
-      })
-      .filter((d) => d.Qarz > 0);
+    // Qarzdorlar balans bo'yicha (to'lovlar - hisoblangan qarzdorliklar)
+    const debtorRows = debt.all.map((d) => {
+      const { firstName, lastName } = splitFullName(d.fullName);
+      return {
+        Ism: firstName,
+        Familiya: lastName,
+        Telefon: d.phone ?? '',
+        Qarz: d.debt,
+      };
+    });
 
     return xlsxResponse(
       await buildWorkbookBuffer([

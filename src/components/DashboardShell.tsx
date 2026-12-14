@@ -7,6 +7,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@prisma/client';
 import {
   Sparkles,
+  AlertCircle,
   LayoutDashboard,
   Users,
   Building2,
@@ -109,6 +110,13 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       href: '/dashboard/finance',
       label: uz.nav.finance,
       icon: Wallet,
+      show: hasPermission(user.role, 'finance:view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/debtors',
+      label: 'Qarzdorlar',
+      icon: AlertCircle,
       show: hasPermission(user.role, 'finance:view'),
       soon: false,
     },

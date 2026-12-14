@@ -1,7 +1,8 @@
+import { getBalance } from '@/lib/billing-service';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { escapeHtml as e, sendMessage, type Bot } from '@/lib/telegram';
-import { localDateString, localMonthString, tashkentNow } from '@/lib/dates';
+import { localDateString, tashkentNow } from '@/lib/dates';
 import { parseDays } from '@/lib/schedule';
 import { uz } from '@/i18n/uz';
 import { generateAgentReply, storeInbound, storeOutbound } from '@/lib/social-agent';
@@ -149,33 +150,23 @@ async function replyAttendance(chat: Chat, user: LinkedUser) {
 
 async function replyPayments(chat: Chat, user: LinkedUser) {
   const students = await studentsOf(user);
-  if (students.length === 0) return say(chat, "Bog'langan o'quvchi topilmadi.");
-  const month = localMonthString(tashkentNow());
+  if (students.length === 0 || !user.centerId) return say(chat, "Bog'langan o'quvchi topilmadi.");
+  const centerId = user.centerId;
   const parts: string[] = [];
   for (const s of students) {
-    const [enrollments, monthPays, recent] = await Promise.all([
-      prisma.groupStudent.findMany({
-        where: { studentId: s.id, group: { isActive: true } },
-        select: { group: { select: { course: { select: { monthlyFee: true } } } } },
-      }),
+    const [{ balance }, recent] = await Promise.all([
+      getBalance(centerId, s.id),
       prisma.payment.findMany({
-        where: { studentId: s.id, forMonth: month },
-        select: { amount: true, discount: true },
-      }),
-      prisma.payment.findMany({
-        where: { studentId: s.id },
+        where: { centerId, studentId: s.id },
         orderBy: { paidAt: 'desc' },
         take: 5,
         select: { amount: true, forMonth: true, paidAt: true },
       }),
     ]);
-    const fee = enrollments.reduce((sum, en) => sum + en.group.course.monthlyFee, 0);
-    const paid = monthPays.reduce((sum, p) => sum + p.amount + p.discount, 0);
-    const debt = Math.max(0, fee - paid);
     parts.push(
-      `<b>${e(s.fullName)}</b> — ${month}\n` +
-        `Oylik to'lov: ${fmtMoney(fee)}\nTo'langan: ${fmtMoney(paid)}\n` +
-        (debt > 0 ? `❗ Qarz: <b>${fmtMoney(debt)}</b>` : "✅ Qarz yo'q") +
+      `<b>${e(s.fullName)}</b>\n` +
+        `Balans: <b>${fmtMoney(balance)}</b>\n` +
+        (balance < 0 ? `❗ Qarz: <b>${fmtMoney(-balance)}</b>` : "✅ Qarz yo'q") +
         (recent.length
           ? `\n\nSo'nggi to'lovlar:\n${recent
               .map((p) => `${tashkentDate(p.paidAt)} · ${fmtMoney(p.amount)} (${p.forMonth})`)

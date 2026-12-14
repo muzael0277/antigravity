@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
 import { checkGroupRules } from '@/lib/group-rules';
+import { parseGroupPricing } from '@/lib/billing';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -25,7 +26,17 @@ export async function GET() {
       where: whereClause,
       orderBy: { createdAt: 'desc' },
       include: {
-        course: { select: { id: true, name: true, monthlyFee: true } },
+        course: {
+          select: {
+            id: true,
+            name: true,
+            monthlyFee: true,
+            pricingType: true,
+            lessonPrice: true,
+            packagePrice: true,
+            packageLessons: true,
+          },
+        },
         teacher: { select: { id: true, fullName: true } },
         room: { select: { id: true, name: true } },
         branch: { select: { id: true, name: true } },
@@ -120,6 +131,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const pricing = parseGroupPricing(body);
+    if (!pricing.ok) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
+    }
+
     const ruleError = await checkGroupRules({
       centerId: user.centerId,
       name,
@@ -144,9 +160,20 @@ export async function POST(req: NextRequest) {
         daysOfWeek,
         startTime,
         endTime,
+        ...pricing.data,
       },
       include: {
-        course: { select: { id: true, name: true, monthlyFee: true } },
+        course: {
+          select: {
+            id: true,
+            name: true,
+            monthlyFee: true,
+            pricingType: true,
+            lessonPrice: true,
+            packagePrice: true,
+            packageLessons: true,
+          },
+        },
         teacher: { select: { id: true, fullName: true } },
         room: { select: { id: true, name: true } },
         branch: { select: { id: true, name: true } },

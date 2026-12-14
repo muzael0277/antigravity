@@ -163,11 +163,43 @@ every deploy.
 - Test: soxta Gemini/Graph/Telegram bilan 34 ta tekshiruv o'tdi (ruxsat, qoralama, public media,
   Telegram va Instagram nashri, FAILED → qayta, rejalashtirish, cron). Haqiqiy Meta App Review
   va Instagram biznes hisobi bilan hali sinalmagan.
-- Ochiq nuqtalar: Vercel'da cron jadvali (`vercel.json`) qo'shilmagan; Hobby rejasida cron
-  kuniga bir marta. Minutlik rejalashtirish uchun Pro reja yoki tashqi cron kerak.
+- Ochiq nuqtalar: `vercel.json` da content-publish cron kuniga bir marta (Hobby). Minutlik
+  rejalashtirish uchun Pro reja yoki tashqi cron kerak.
+
+### 7. Balans va avtomatik hisoblash (`feature/edusys-gaps`, 1-bosqich)
+
+- **Model:** balans = balansga kirgan to'lovlar (summa + chegirma − qaytarilgan) − faol hisoblar
+  (`Charge`, status ACTIVE) + hisob qaytarishlari (`ChargeRefund`). Manfiy balans = qarzdor.
+  Eski "oylik narx − shu oy to'langan" mantiqi hamma joyda olib tashlandi (dashboard, moliya,
+  portal, Telegram bot, `social-tools.ts`, AI, Excel eksport).
+- **Kod:** sof matematika `src/lib/billing.ts` (testlar `billing.test.ts`, `npm test`),
+  DB mantiqi `src/lib/billing-service.ts`. `route.ts` fayllarida faqat HTTP handlerlar.
+- **Narx:** kursda `pricingType` (MONTHLY | PER_LESSON | PACKAGE), `lessonPrice`,
+  `packagePrice`, `packageLessons`; guruhda ixtiyoriy `pricingType`, `price`, `packageLessons`.
+  Ustuvorlik: shaxsiy narx/chegirma (`StudentPrice`, validFrom/validTo, faqat keyingi hisoblarga)
+  > guruh > kurs.
+- **Oylik:** oy o'rtasida qo'shilsa narx × qolgan dars kunlari ÷ oydagi dars kunlari, 1000 ga
+  yaxlitlanadi; keyin har oy 1-sanada to'liq oy. **Darsbay:** davomat saqlanganda (sozlama
+  `Center.billAbsentLessons`, standart true: "Kelmadi" ham hisoblanadi). **Paket:** boshlanishda
+  va darslar tugaganda yangi paket.
+- **Muzlatish** (`GroupFreeze`) va **chiqish/ko'chirish** hisobni o'chirmaydi: kunlar bo'yicha
+  `ChargeRefund` (reason FREEZE/LEAVE) yoziladi; muzlatish bekor qilinsa manfiy tuzatish yoziladi.
+- **Takror hisoblamaslik:** `Charge.uniqueKey` UNIQUE (oylik/paket — a'zolik `GroupStudent.id`
+  bo'yicha, darsbay — o'quvchi+guruh+sana). Bekor qilingan hisob kalitni saqlaydi, qayta tug'ilmaydi.
+- **Boshlanish sanasi:** `Center.billingStartedAt` birinchi hisoblashda o'rnatiladi; undan oldingi
+  to'lovlar (paidAt yoki forMonth oldin) balansga kirmaydi, undan oldingi davrlar hisoblanmaydi.
+- **To'lov qaytarish:** `Payment.refundedAmount/refundedAt/refundNote` (qisman ham mumkin).
+- **Cron:** `/api/cron/charges` (Bearer `CRON_SECRET`), `vercel.json` da har kuni 19:30 UTC
+  (00:30 Toshkent). Admin tugmasi: Moliya sahifasida "Muddati kelganlarni hisoblash"
+  (`POST /api/finance/charges`). Ikkalasi ham idempotent.
+- **UI:** `/dashboard/users/[id]` o'quvchi profili (balans, to'lovlar, hisoblar, yechish,
+  qaytarish, muzlatish, shaxsiy narx), `/dashboard/debtors` "Qarzdorlar" (holat va izoh —
+  `DebtorNote`), Sozlamalar → "Hisob-kitob" (admin).
+- **Huquqlar:** yozish — `finance:manage` (ADMIN, MANAGER, RECEPTION, ACCOUNTANT); ko'rish —
+  `finance:view`; sozlama — faqat ADMIN. Guruhga qo'shish/chiqarish — `groups:manage`.
 
 ## Environment variables (Vercel)
-- `CRON_SECRET`: rejalashtirilgan postlar uchun cron himoyasi (AI chat).
+- `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish` va `/api/cron/charges`).
 - `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).
 
 | Variable | Needed for |

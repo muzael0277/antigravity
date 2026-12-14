@@ -13,6 +13,7 @@ import TeacherDashboard from '@/components/dashboards/TeacherDashboard';
 import MarketerDashboard from '@/components/dashboards/MarketerDashboard';
 import ReceptionDashboard from '@/components/dashboards/ReceptionDashboard';
 import StudentParentDashboard from '@/components/dashboards/StudentParentDashboard';
+import { debtSummary, getBalance } from '@/lib/billing-service';
 
 const MONTH_SHORT: Record<string, string> = {
   '01': 'Yan',
@@ -52,7 +53,7 @@ export default async function DashboardPage() {
     const [
       incomeAgg,
       expenseAgg,
-      studentsWithFees,
+      debt,
       recentPayments,
       studentsCount,
       teachersCount,
@@ -62,28 +63,13 @@ export default async function DashboardPage() {
     ] = await Promise.all([
       prisma.payment.aggregate({
         where: { centerId, forMonth: currentMonth },
-        _sum: { amount: true },
+        _sum: { amount: true, refundedAmount: true },
       }),
       prisma.expense.aggregate({
         where: { centerId, spentAt: { gte: start, lt: end } },
         _sum: { amount: true },
       }),
-      prisma.user.findMany({
-        where: { centerId, role: 'STUDENT', isActive: true },
-        select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          enrollments: {
-            where: { group: { isActive: true } },
-            select: { group: { select: { course: { select: { monthlyFee: true } } } } },
-          },
-          studentPayments: {
-            where: { forMonth: currentMonth },
-            select: { amount: true, discount: true },
-          },
-        },
-      }),
+      debtSummary(centerId, 5),
       prisma.payment.findMany({
         where: { centerId },
         orderBy: { paidAt: 'desc' },
@@ -117,27 +103,7 @@ export default async function DashboardPage() {
       ),
     ]);
 
-    const debtors = studentsWithFees
-      .map((s) => {
-        const expected = s.enrollments.reduce(
-          (sum, en) => sum + en.group.course.monthlyFee,
-          0
-        );
-        const paid = s.studentPayments.reduce(
-          (sum, p) => sum + p.amount + p.discount,
-          0
-        );
-        return {
-          id: s.id,
-          fullName: s.fullName,
-          phone: s.phone,
-          debt: Math.max(0, expected - paid),
-        };
-      })
-      .filter((d) => d.debt > 0)
-      .sort((a, b) => b.debt - a.debt);
-
-    const totalIncome = incomeAgg._sum.amount ?? 0;
+    const totalIncome = (incomeAgg._sum.amount ?? 0) - (incomeAgg._sum.refundedAmount ?? 0);
     const totalExpense = expenseAgg._sum.amount ?? 0;
 
     return (
@@ -150,10 +116,10 @@ export default async function DashboardPage() {
         totalIncome={totalIncome}
         totalExpense={totalExpense}
         netProfit={totalIncome - totalExpense}
-        debtorsCount={debtors.length}
-        totalDebt={debtors.reduce((s, d) => s + d.debt, 0)}
+        debtorsCount={debt.count}
+        totalDebt={debt.total}
         monthlySeries={monthlyResults}
-        topDebtors={debtors.slice(0, 5)}
+        topDebtors={debt.top.map((d) => ({ id: d.id, fullName: d.fullName, phone: d.phone, debt: d.debt }))}
         recentPayments={recentPayments.map((p) => ({
           id: p.id,
           amount: p.amount,
@@ -255,20 +221,9 @@ export default async function DashboardPage() {
 
   // 4. RECEPTION -> Qabulxona va tezkor amallar
   if (user.role === 'RECEPTION') {
-    const [studentsWithFees, groups, newLeads] = await Promise.all([
-      prisma.user.findMany({
-        where: { centerId, role: 'STUDENT', isActive: true },
-        select: {
-          enrollments: {
-            where: { group: { isActive: true } },
-            select: { group: { select: { course: { select: { monthlyFee: true } } } } },
-          },
-          studentPayments: {
-            where: { forMonth: currentMonth },
-            select: { amount: true, discount: true },
-          },
-        },
-      }),
+    const [studentsCount, debt, groups, newLeads] = await Promise.all([
+      prisma.user.count({ where: { centerId, role: 'STUDENT', isActive: true } }),
+      debtSummary(centerId, 0),
       prisma.group.findMany({
         where: { centerId },
         orderBy: { startTime: 'asc' },
@@ -286,23 +241,15 @@ export default async function DashboardPage() {
       }),
     ]);
 
-    const debts = studentsWithFees
-      .map((s) => {
-        const exp = s.enrollments.reduce((sum, en) => sum + en.group.course.monthlyFee, 0);
-        const paid = s.studentPayments.reduce((sum, p) => sum + p.amount + p.discount, 0);
-        return Math.max(0, exp - paid);
-      })
-      .filter((d) => d > 0);
-
     return (
       <ReceptionDashboard
         centerName={centerName}
         userName={user.fullName}
-        studentsCount={studentsWithFees.length}
+        studentsCount={studentsCount}
         groupsCount={groups.length}
         newLeadsCount={newLeads.length}
-        debtorsCount={debts.length}
-        totalDebt={debts.reduce((s, d) => s + d, 0)}
+        debtorsCount={debt.count}
+        totalDebt={debt.total}
         todayGroups={groups.map((g) => ({
           id: g.id,
           name: g.name,
@@ -351,16 +298,16 @@ export default async function DashboardPage() {
         groupsCount={0}
         attendanceRate={0}
         avgScore={null}
-        currentDebt={0}
+        balance={0}
         recentLessons={[]}
       />
     );
   }
 
-  const [enrollments, attendances, monthPayments] = await Promise.all([
+  const [enrollments, attendances, balance] = await Promise.all([
     prisma.groupStudent.findMany({
       where: { centerId, studentId: targetStudentId },
-      include: { group: { include: { course: { select: { monthlyFee: true } } } } },
+      select: { id: true },
     }),
     prisma.attendance.findMany({
       where: { centerId, studentId: targetStudentId },
@@ -372,10 +319,7 @@ export default async function DashboardPage() {
         },
       },
     }),
-    prisma.payment.findMany({
-      where: { centerId, studentId: targetStudentId, forMonth: currentMonth },
-      select: { amount: true, discount: true },
-    }),
+    getBalance(centerId, targetStudentId),
   ]);
 
   const presentOrLate = attendances.filter(
@@ -388,12 +332,6 @@ export default async function DashboardPage() {
     scored.length > 0
       ? scored.reduce((s, a) => s + (a.score || 0), 0) / scored.length
       : null;
-  const expectedFee = enrollments.reduce(
-    (s, en) => s + en.group.course.monthlyFee,
-    0
-  );
-  const paidFee = monthPayments.reduce((s, p) => s + p.amount + p.discount, 0);
-
   return (
     <StudentParentDashboard
       isParent={isParent}
@@ -404,7 +342,7 @@ export default async function DashboardPage() {
       groupsCount={enrollments.length}
       attendanceRate={attendanceRate}
       avgScore={avgScore}
-      currentDebt={Math.max(0, expectedFee - paidFee)}
+      balance={balance.balance}
       recentLessons={attendances.slice(0, 5).map((a) => ({
         id: a.id,
         lessonDate: a.lesson.lessonDate,

@@ -16,6 +16,8 @@ import RowActions from '@/components/ui/RowActions';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import { localMonthString } from '@/lib/dates';
 import ExcelTools from '@/components/ExcelTools';
+import RunChargesButton from '@/components/RunChargesButton';
+import Link from 'next/link';
 
 interface PaymentRow {
   id: string;
@@ -25,6 +27,7 @@ interface PaymentRow {
   forMonth: string;
   paidAt: string;
   notes?: string | null;
+  refundedAmount?: number;
   student: { id: string; fullName: string };
 }
 
@@ -41,8 +44,6 @@ interface DebtorRow {
   id: string;
   fullName: string;
   phone: string | null;
-  expectedFee: number;
-  paid: number;
   debt: number;
 }
 
@@ -73,6 +74,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
     totalExpense: 0,
     netProfit: 0,
     debtorsCount: 0,
+    totalDebt: 0,
   });
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
@@ -262,6 +264,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           />
           {canManage && (
             <>
+              <RunChargesButton onDone={() => loadFinance(month)} />
               <button
                 onClick={() => {
                   setShowPaymentForm((v) => !v);
@@ -316,11 +319,16 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
           <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
             <AlertCircle className="w-4 h-4 text-amber-600" />
-            Qarzdorlar ({month})
+            Qarzdorlar (hozir)
           </p>
           <p className="text-lg sm:text-2xl font-bold break-words text-amber-600 mt-2">
             {summary.debtorsCount} ta
           </p>
+          {summary.totalDebt > 0 && (
+            <p className="text-xs text-slate-500 mt-0.5">
+              jami {summary.totalDebt.toLocaleString('ru-RU')} so&apos;m
+            </p>
+          )}
         </div>
       </div>
 
@@ -491,7 +499,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Qarzdorlar ({debtors.length})
+          Qarzdorlar ({summary.debtorsCount})
         </button>
         <button
           onClick={() => setTab('expenses')}
@@ -540,13 +548,23 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   payments.map((p) => (
                     <tr key={p.id}>
                       <td className="px-5 py-3 font-medium text-slate-900">
-                        {p.student.fullName}
+                        <Link
+                          href={`/dashboard/users/${p.student.id}`}
+                          className="hover:text-blue-600 hover:underline"
+                        >
+                          {p.student.fullName}
+                        </Link>
                       </td>
                       <td className="px-5 py-3 font-bold text-emerald-600 whitespace-nowrap">
                         +{p.amount.toLocaleString('ru-RU')} so&apos;m
                         {p.discount > 0 && (
                           <span className="block text-[11px] font-medium text-slate-400">
                             chegirma: {p.discount.toLocaleString('ru-RU')}
+                          </span>
+                        )}
+                        {(p.refundedAmount ?? 0) > 0 && (
+                          <span className="block text-[11px] font-semibold text-rose-600">
+                            qaytarilgan: -{(p.refundedAmount ?? 0).toLocaleString('ru-RU')}
                           </span>
                         )}
                       </td>
@@ -577,31 +595,30 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                 <tr>
                   <th className="px-5 py-3 font-semibold">O&apos;quvchi</th>
-                  <th className="px-5 py-3 font-semibold">Kurs narxi</th>
-                  <th className="px-5 py-3 font-semibold">To&apos;langan</th>
+                  <th className="px-5 py-3 font-semibold">Telefon</th>
                   <th className="px-5 py-3 font-semibold">Qarz</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {debtors.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-5 py-8 text-center text-slate-400">
-                      Bu oy uchun qarzdorlar yo&apos;q!
+                    <td colSpan={3} className="px-5 py-8 text-center text-slate-400">
+                      Qarzdorlar yo&apos;q!
                     </td>
                   </tr>
                 ) : (
                   debtors.map((d) => (
                     <tr key={d.id}>
                       <td className="px-5 py-3 font-medium text-slate-900">
-                        {d.fullName}
+                        <Link
+                          href={`/dashboard/users/${d.id}`}
+                          className="hover:text-blue-600 hover:underline"
+                        >
+                          {d.fullName}
+                        </Link>
                       </td>
-                      <td className="px-5 py-3 text-slate-600">
-                        {d.expectedFee.toLocaleString('ru-RU')} so&apos;m
-                      </td>
-                      <td className="px-5 py-3 text-emerald-600">
-                        {d.paid.toLocaleString('ru-RU')} so&apos;m
-                      </td>
-                      <td className="px-5 py-3 font-bold text-rose-600">
+                      <td className="px-5 py-3 text-slate-600">{d.phone || '—'}</td>
+                      <td className="px-5 py-3 font-bold text-rose-600 whitespace-nowrap">
                         {d.debt.toLocaleString('ru-RU')} so&apos;m
                       </td>
                     </tr>
@@ -609,6 +626,11 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                 )}
               </tbody>
             </table>
+            <div className="px-5 py-3 border-t border-slate-100 text-right">
+              <Link href="/dashboard/debtors" className="text-sm font-semibold text-blue-600 hover:underline">
+                Qarzdorlar sahifasi (izoh va holat bilan) →
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto">

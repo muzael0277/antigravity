@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import type { Role } from '@prisma/client';
 import {
   Loader2,
@@ -436,7 +437,13 @@ export default function UsersManager({
                     className={`hover:bg-slate-50/70 transition ${u.isActive ? '' : 'opacity-60'}`}
                   >
                     <td className="px-5 py-3.5 font-medium text-slate-900">
-                      {u.fullName}
+                      {u.role === 'STUDENT' ? (
+                        <Link href={`/dashboard/users/${u.id}`} className="hover:text-blue-600 hover:underline">
+                          {u.fullName}
+                        </Link>
+                      ) : (
+                        u.fullName
+                      )}
                       {u.id === currentUserId && (
                         <span className="ml-1.5 text-[11px] font-normal text-slate-400">(siz)</span>
                       )}

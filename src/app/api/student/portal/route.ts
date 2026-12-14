@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { getBalance } from '@/lib/billing-service';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ children: [], groups: [], attendances: [] });
     }
 
-    const [enrollments, attendances] = await Promise.all([
+    const [enrollments, attendances, bal] = await Promise.all([
       prisma.groupStudent.findMany({
         where: { centerId: user.centerId, studentId: activeStudentId },
         include: {
@@ -58,6 +59,7 @@ export async function GET(req: NextRequest) {
           },
         },
       }),
+      getBalance(user.centerId, activeStudentId),
     ]);
 
     return NextResponse.json({
@@ -65,12 +67,13 @@ export async function GET(req: NextRequest) {
       activeStudentId,
       groups: enrollments.map((e) => e.group),
       attendances,
+      balance: bal.balance,
     });
   }
 
   // O'quvchi bo'lsa, faqat o'z ma'lumotlarini ko'radi
   if (user.role === 'STUDENT') {
-    const [enrollments, attendances] = await Promise.all([
+    const [enrollments, attendances, bal] = await Promise.all([
       prisma.groupStudent.findMany({
         where: { centerId: user.centerId, studentId: user.id },
         include: {
@@ -98,11 +101,13 @@ export async function GET(req: NextRequest) {
           },
         },
       }),
+      getBalance(user.centerId, user.id),
     ]);
 
     return NextResponse.json({
       groups: enrollments.map((e) => e.group),
       attendances,
+      balance: bal.balance,
     });
   }
 

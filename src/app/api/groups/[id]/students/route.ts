@@ -2,7 +2,30 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
+import { addDays, isYmd } from '@/lib/billing';
+import {
+  BillingError,
+  enrollStudent,
+  leaveGroup,
+  todayYmd,
+  transferStudent,
+} from '@/lib/billing-service';
 
+/** Sana bugundan juda uzoq bo'lmasin (xato kiritishdan himoya) */
+function checkDate(raw: unknown, today: string): string | null {
+  if (raw === undefined || raw === null || raw === '') return today;
+  if (!isYmd(raw)) return null;
+  if (raw < addDays(today, -62) || raw > addDays(today, 62)) return null;
+  return raw;
+}
+
+const DATE_ERROR = "Sanani to'g'ri kiriting (bugundan ±2 oy oralig'ida)";
+
+/**
+ * O'quvchini guruhga qo'shish (body: studentId, startDate?) yoki boshqa guruhga ko'chirish
+ * (body: action: 'transfer', studentId, toGroupId, date). Qo'shilganda oylik narx oy oxirigacha
+ * proporsional hisoblanadi.
+ */
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -23,6 +46,7 @@ export async function POST(
     const { id: groupId } = await context.params;
     const body = await req.json();
     const studentId = String(body.studentId || '');
+    const today = todayYmd();
 
     if (!studentId) {
       return NextResponse.json({ error: "O'quvchini tanlang" }, { status: 400 });
@@ -45,6 +69,25 @@ export async function POST(
       );
     }
 
+    if (body.action === 'transfer') {
+      const toGroupId = String(body.toGroupId || '');
+      const date = checkDate(body.date, today);
+      if (!toGroupId) return NextResponse.json({ error: 'Yangi guruhni tanlang' }, { status: 400 });
+      if (!date) return NextResponse.json({ error: DATE_ERROR }, { status: 400 });
+      const { enrollment, charged } = await transferStudent({
+        centerId: user.centerId,
+        fromGroupId: groupId,
+        toGroupId,
+        studentId,
+        date,
+        actorId: user.id,
+      });
+      return NextResponse.json({ enrollment, charged }, { status: 201 });
+    }
+
+    const startDate = checkDate(body.startDate, today);
+    if (!startDate) return NextResponse.json({ error: DATE_ERROR }, { status: 400 });
+
     const already = await prisma.groupStudent.findUnique({
       where: { groupId_studentId: { groupId, studentId } },
       select: { id: true },
@@ -53,19 +96,19 @@ export async function POST(
       return NextResponse.json({ error: "Bu o'quvchi allaqachon shu guruhda" }, { status: 409 });
     }
 
-    const enrollment = await prisma.groupStudent.create({
-      data: {
-        centerId: user.centerId,
-        groupId,
-        studentId,
-      },
-      include: {
-        student: { select: { id: true, fullName: true, phone: true } },
-      },
+    const { enrollment, charged } = await enrollStudent({
+      centerId: user.centerId,
+      groupId,
+      studentId,
+      startDate,
+      actorId: user.id,
     });
 
-    return NextResponse.json({ enrollment }, { status: 201 });
+    return NextResponse.json({ enrollment, charged }, { status: 201 });
   } catch (error) {
+    if (error instanceof BillingError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Enroll student error:', error);
     return NextResponse.json(
       { error: "O'quvchini guruhga qo'shishda xatolik yuz berdi" },
@@ -74,6 +117,10 @@ export async function POST(
   }
 }
 
+/**
+ * Guruhdan chiqarish. `lastDay` (YYYY-MM-DD, standart: bugun) — oxirgi dars kuni;
+ * undan keyingi to'langan dars kunlari balansga qaytariladi.
+ */
 export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -91,21 +138,26 @@ export async function DELETE(
     const { id: groupId } = await context.params;
     const { searchParams } = new URL(req.url);
     const studentId = searchParams.get('studentId');
+    const lastDay = checkDate(searchParams.get('lastDay'), todayYmd());
 
     if (!studentId) {
       return NextResponse.json({ error: 'studentId kerak' }, { status: 400 });
     }
+    if (!lastDay) return NextResponse.json({ error: DATE_ERROR }, { status: 400 });
 
-    await prisma.groupStudent.deleteMany({
-      where: {
-        groupId,
-        studentId,
-        centerId: user.centerId,
-      },
+    await leaveGroup({
+      centerId: user.centerId,
+      groupId,
+      studentId,
+      lastDay,
+      actorId: user.id,
     });
 
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof BillingError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
     console.error('Remove student error:', error);
     return NextResponse.json(
       { error: "O'quvchini chiqarishda xatolik" },

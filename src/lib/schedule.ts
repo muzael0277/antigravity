@@ -14,6 +14,7 @@ const DAY_TOKENS: Record<string, number> = {
   ju: 5,
   juma: 5,
   sha: 6,
+  shan: 6,
   shanba: 6,
   ya: 7,
   yak: 7,

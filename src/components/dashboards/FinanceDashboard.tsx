@@ -155,7 +155,7 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
           <p className="text-2xl sm:text-3xl font-bold text-amber-600 mt-3">
             {fmt(props.totalDebt)} <span className="text-sm font-medium">so&apos;m</span>
           </p>
-          <p className="text-xs text-slate-400 mt-1">To&apos;lanishi kutilayotgan qarzlar</p>
+          <p className="text-xs text-slate-400 mt-1">Manfiy balansli o&apos;quvchilar jami qarzi</p>
         </div>
       </div>
 
@@ -282,10 +282,10 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h3 className="font-bold text-slate-900 text-sm sm:text-base">
-              Top qarzdor o&apos;quvchilar ({props.month})
+              Top qarzdor o&apos;quvchilar (balans bo&apos;yicha)
             </h3>
             <Link
-              href="/dashboard/finance"
+              href="/dashboard/debtors"
               className="text-xs font-semibold text-blue-600 hover:underline"
             >
               Hammasi
@@ -293,7 +293,7 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
           </div>
           {props.topDebtors.length === 0 ? (
             <p className="p-6 text-sm text-slate-400 text-center">
-              Bu oyda qarzdor o&apos;quvchilar yo&apos;q.
+              Qarzdor o&apos;quvchilar yo&apos;q.
             </p>
           ) : (
             <div className="divide-y divide-slate-100">

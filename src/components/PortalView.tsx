@@ -59,6 +59,7 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
   const [activeStudentId, setActiveStudentId] = useState('');
   const [groups, setGroups] = useState<GroupInfo[]>([]);
   const [attendances, setAttendances] = useState<AttendanceRecord[]>([]);
+  const [balance, setBalance] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
 
   const portalUrl = (studentId?: string) =>
@@ -71,6 +72,7 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
       if (data.activeStudentId) setActiveStudentId(data.activeStudentId);
       setGroups(data.groups || []);
       setAttendances(data.attendances || []);
+      setBalance(typeof data.balance === 'number' ? data.balance : null);
     }
     setLoading(false);
   }
@@ -150,7 +152,20 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
       ) : (
         <>
           {/* Qisqa statistika */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+              <p className="text-xs font-medium text-slate-500">Balans</p>
+              <p
+                className={`text-2xl font-bold mt-1 ${
+                  balance !== null && balance < 0 ? 'text-rose-600' : 'text-emerald-600'
+                }`}
+              >
+                {balance === null ? '—' : `${balance.toLocaleString('ru-RU')} so'm`}
+              </p>
+              {balance !== null && balance < 0 && (
+                <p className="text-xs font-semibold text-rose-500 mt-0.5">Qarzi bor</p>
+              )}
+            </div>
             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
               <p className="text-xs font-medium text-slate-500">Faol guruhlar</p>
               <p className="text-2xl font-bold text-slate-900 mt-1 flex items-center gap-2">

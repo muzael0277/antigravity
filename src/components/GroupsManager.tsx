@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Archive,
   ArchiveRestore,
+  ArrowRightLeft,
   Clock,
   GraduationCap,
   Loader2,
@@ -17,6 +19,28 @@ import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions, { IconButton } from '@/components/ui/RowActions';
 import { DAY_OPTIONS } from '@/lib/schedule';
+import { PRICING_LABELS, type PricingType } from '@/lib/billing';
+import { localDateString } from '@/lib/dates';
+
+const PRICING_OPTIONS = [
+  { value: '', label: "Kurs bo'yicha" },
+  { value: 'MONTHLY', label: PRICING_LABELS.MONTHLY },
+  { value: 'PER_LESSON', label: PRICING_LABELS.PER_LESSON },
+  { value: 'PACKAGE', label: PRICING_LABELS.PACKAGE },
+];
+
+/** Guruhning amaldagi narx turi va narxi (guruh > kurs) */
+function effectivePricing(g: GroupRow): { type: PricingType; price: number; lessons: number | null } {
+  const type = g.pricingType || g.course.pricingType || 'MONTHLY';
+  const coursePrice =
+    type === 'PER_LESSON'
+      ? g.course.lessonPrice ?? 0
+      : type === 'PACKAGE'
+        ? g.course.packagePrice ?? 0
+        : g.course.monthlyFee;
+  const lessons = type === 'PACKAGE' ? g.packageLessons ?? g.course.packageLessons ?? null : null;
+  return { type, price: g.price ?? coursePrice, lessons };
+}
 
 interface GroupRow {
   id: string;
@@ -25,7 +49,18 @@ interface GroupRow {
   startTime: string;
   endTime: string;
   isActive: boolean;
-  course: { id: string; name: string; monthlyFee: number };
+  pricingType: PricingType | null;
+  price: number | null;
+  packageLessons: number | null;
+  course: {
+    id: string;
+    name: string;
+    monthlyFee: number;
+    pricingType: PricingType;
+    lessonPrice: number | null;
+    packagePrice: number | null;
+    packageLessons: number | null;
+  };
   teacher: { id: string; fullName: string };
   room: { id: string; name: string } | null;
   branch: { id: string; name: string };
@@ -53,6 +88,10 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [archiving, setArchiving] = useState<GroupRow | null>(null);
   const [removing, setRemoving] = useState<GroupRow | null>(null);
   const [showArchived, setShowArchived] = useState(false);
+  const [leaving, setLeaving] = useState<{ group: GroupRow; studentId: string; name: string } | null>(null);
+  const [transferring, setTransferring] = useState<{ group: GroupRow; studentId: string; name: string } | null>(
+    null
+  );
 
   function replaceGroup(updated: GroupRow) {
     setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
@@ -63,7 +102,13 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     const { ok, data, error } = await sendJson<{ group: GroupRow }>(
       `/api/groups/${editing.id}`,
       'PATCH',
-      { ...values, roomId: values.roomId || null }
+      {
+        ...values,
+        roomId: values.roomId || null,
+        pricingType: values.pricingType || null,
+        price: values.price || null,
+        packageLessons: values.pricingType === 'PACKAGE' ? values.packageLessons || null : null,
+      }
     );
     if (!ok) return error;
     replaceGroup(data.group);
@@ -100,6 +145,11 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [daysOfWeek, setDaysOfWeek] = useState('Du-Chor-Ju');
   const [startTime, setStartTime] = useState('14:00');
   const [endTime, setEndTime] = useState('16:00');
+  const [pricingType, setPricingType] = useState('');
+  const [price, setPrice] = useState('');
+  const [packageLessons, setPackageLessons] = useState('');
+
+  const [startDateByGroup, setStartDateByGroup] = useState<Record<string, string>>({});
 
   const [selectedStudentByGroup, setSelectedStudentByGroup] = useState<
     Record<string, string>
@@ -153,6 +203,9 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           daysOfWeek,
           startTime,
           endTime,
+          pricingType: pricingType || null,
+          price: price || null,
+          packageLessons: pricingType === 'PACKAGE' ? packageLessons || null : null,
         }),
       });
       const data = await res.json();
@@ -163,6 +216,8 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
       }
       setGroups((prev) => [data.group, ...prev]);
       setName('');
+      setPrice('');
+      setPackageLessons('');
       setShowForm(false);
     } catch {
       setError('Server bilan aloqa uzildi');
@@ -178,25 +233,36 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     setActionError('');
     const { ok, error: err } = await sendJson(`/api/groups/${groupId}/students`, 'POST', {
       studentId,
+      startDate: startDateByGroup[groupId] || localDateString(),
     });
     if (ok) {
+      setSelectedStudentByGroup((prev) => ({ ...prev, [groupId]: '' }));
       await loadGroups();
     } else {
       setActionError(err);
     }
   }
 
-  async function handleRemoveStudent(groupId: string, studentId: string) {
-    setActionError('');
-    const { ok, error: err } = await sendJson(
-      `/api/groups/${groupId}/students?studentId=${studentId}`,
-      'DELETE'
-    );
-    if (ok) {
-      await loadGroups();
-    } else {
-      setActionError(err);
-    }
+  async function handleLeave(values: FormValues) {
+    if (!leaving) return;
+    const qs = new URLSearchParams({ studentId: leaving.studentId, lastDay: values.lastDay });
+    const { ok, error: err } = await sendJson(`/api/groups/${leaving.group.id}/students?${qs}`, 'DELETE');
+    if (!ok) return err;
+    setLeaving(null);
+    await loadGroups();
+  }
+
+  async function handleTransfer(values: FormValues) {
+    if (!transferring) return;
+    const { ok, error: err } = await sendJson(`/api/groups/${transferring.group.id}/students`, 'POST', {
+      action: 'transfer',
+      studentId: transferring.studentId,
+      toGroupId: values.toGroupId,
+      date: values.date,
+    });
+    if (!ok) return err;
+    setTransferring(null);
+    await loadGroups();
   }
 
   const archivedCount = groups.filter((g) => !g.isActive).length;
@@ -369,6 +435,53 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                 className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
               />
             </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                To&apos;lov turi
+              </label>
+              <select
+                value={pricingType}
+                onChange={(e) => setPricingType(e.target.value)}
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+              >
+                {PRICING_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Guruh narxi (so&apos;m)
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                placeholder="Bo'sh — kurs narxi"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+              />
+            </div>
+
+            {pricingType === 'PACKAGE' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Paketdagi darslar
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={packageLessons}
+                  onChange={(e) => setPackageLessons(e.target.value)}
+                  placeholder="Bo'sh — kursdagidek"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                />
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-3">
@@ -437,6 +550,15 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                     {g.startTime} - {g.endTime}
                   </p>
                   <p className="text-slate-400 mt-0.5">{g.daysOfWeek}</p>
+                  {(() => {
+                    const p = effectivePricing(g);
+                    return (
+                      <p className="text-slate-500 mt-0.5">
+                        {PRICING_LABELS[p.type]}: {p.price.toLocaleString('ru-RU')} so&apos;m
+                        {p.lessons ? ` / ${p.lessons} dars` : ''}
+                      </p>
+                    );
+                  })()}
                   {canManage && (
                     <div className="mt-1 -mr-2">
                       <RowActions onEdit={() => setEditing(g)} onDelete={() => setRemoving(g)}>
@@ -469,17 +591,41 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                         key={item.id}
                         className="flex items-center justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg"
                       >
-                        <span className="font-medium text-slate-800">
-                          {item.student.fullName}
-                        </span>
-                        {canManage && (
-                          <button
-                            onClick={() => handleRemoveStudent(g.id, item.student.id)}
-                            className="text-red-500 hover:text-red-700 cursor-pointer"
-                            title="Guruhdan chiqarish"
+                        {canManage ? (
+                          <Link
+                            href={`/dashboard/users/${item.student.id}`}
+                            className="font-medium text-slate-800 hover:text-blue-600 hover:underline"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            {item.student.fullName}
+                          </Link>
+                        ) : (
+                          <span className="font-medium text-slate-800">{item.student.fullName}</span>
+                        )}
+                        {canManage && (
+                          <span className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTransferring({ group: g, studentId: item.student.id, name: item.student.fullName })
+                              }
+                              className="text-slate-400 hover:text-blue-600 cursor-pointer"
+                              title="Boshqa guruhga ko'chirish"
+                              aria-label="Boshqa guruhga ko'chirish"
+                            >
+                              <ArrowRightLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLeaving({ group: g, studentId: item.student.id, name: item.student.fullName })
+                              }
+                              className="text-red-500 hover:text-red-700 cursor-pointer"
+                              title="Guruhdan chiqarish"
+                              aria-label="Guruhdan chiqarish"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </span>
                         )}
                       </div>
                     ))}
@@ -487,7 +633,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                 )}
 
                 {canManage && students.length > 0 && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <select
                       value={selectedStudentByGroup[g.id] || ''}
                       onChange={(e) =>
@@ -507,6 +653,14 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                           </option>
                         ))}
                     </select>
+                    <input
+                      type="date"
+                      value={startDateByGroup[g.id] || localDateString()}
+                      onChange={(e) => setStartDateByGroup((prev) => ({ ...prev, [g.id]: e.target.value }))}
+                      title="Boshlash sanasi (oylik narx shu kundan proporsional hisoblanadi)"
+                      aria-label="Boshlash sanasi"
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white outline-none"
+                    />
                     <button
                       type="button"
                       onClick={() => handleAddStudent(g.id)}
@@ -549,6 +703,9 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           daysOfWeek: editing?.daysOfWeek || '',
           startTime: editing?.startTime || '',
           endTime: editing?.endTime || '',
+          pricingType: editing?.pricingType || '',
+          price: editing?.price != null ? String(editing.price) : '',
+          packageLessons: editing?.packageLessons != null ? String(editing.packageLessons) : '',
         }}
         fields={[
           { name: 'name', label: 'Guruh nomi', required: true, full: true },
@@ -592,6 +749,76 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           },
           { name: 'startTime', label: 'Boshlanish', type: 'time', required: true },
           { name: 'endTime', label: 'Tugash', type: 'time', required: true },
+          { name: 'pricingType', label: "To'lov turi", type: 'select', options: PRICING_OPTIONS },
+          {
+            name: 'price',
+            label: "Guruh narxi (so'm)",
+            type: 'number',
+            min: 0,
+            placeholder: "Bo'sh — kurs narxi",
+          },
+          {
+            name: 'packageLessons',
+            label: 'Paketdagi darslar',
+            type: 'number',
+            min: 1,
+            placeholder: "Bo'sh — kursdagidek",
+            showIf: (v) => v.pricingType === 'PACKAGE',
+          },
+        ]}
+      />
+      <FormModal
+        open={!!leaving}
+        title="Guruhdan chiqarish"
+        submitLabel="Chiqarish"
+        onClose={() => setLeaving(null)}
+        onSubmit={handleLeave}
+        initial={{ lastDay: localDateString() }}
+        fields={[
+          {
+            name: 'lastDay',
+            label: `${leaving?.name || ''} — oxirgi dars kuni`,
+            type: 'date',
+            required: true,
+            full: true,
+            hint: "Shu kundan keyingi oldindan hisoblangan darslar uchun summa balansga qaytariladi.",
+          },
+        ]}
+      />
+      <FormModal
+        open={!!transferring}
+        title="Boshqa guruhga ko'chirish"
+        submitLabel="Ko'chirish"
+        onClose={() => setTransferring(null)}
+        onSubmit={handleTransfer}
+        initial={{ toGroupId: '', date: localDateString() }}
+        fields={[
+          {
+            name: 'toGroupId',
+            label: `${transferring?.name || ''} — yangi guruh`,
+            type: 'select',
+            required: true,
+            full: true,
+            options: [
+              { value: '', label: 'Guruhni tanlang...' },
+              ...groups
+                .filter(
+                  (x) =>
+                    x.isActive &&
+                    x.id !== transferring?.group.id &&
+                    !x.students.some((it) => it.student.id === transferring?.studentId)
+                )
+                .map((x) => ({ value: x.id, label: `${x.name} (${x.course.name})` })),
+            ],
+          },
+          {
+            name: 'date',
+            label: 'Yangi guruhdagi birinchi kun',
+            type: 'date',
+            required: true,
+            full: true,
+            hint: "Eski guruhda bir kun oldingacha hisoblanadi, qolgani balansga qaytadi.",
+          },
         ]}
       />
       <ConfirmDialog

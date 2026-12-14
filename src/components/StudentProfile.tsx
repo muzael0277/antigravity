@@ -1,0 +1,694 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import type { PaymentMethod } from '@prisma/client';
+import { ArrowLeft, Ban, MinusCircle, Phone, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
+import { fetchJson, sendJson } from '@/lib/fetch-json';
+import FormModal, { type FormValues } from '@/components/ui/FormModal';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { IconButton } from '@/components/ui/RowActions';
+import {
+  CHARGE_KIND_LABELS,
+  CHARGE_SOURCE_LABELS,
+  PRICING_LABELS,
+  REFUND_REASON_LABELS,
+  type PricingType,
+} from '@/lib/billing';
+import { localDateString } from '@/lib/dates';
+
+interface Ledger {
+  student: { id: string; fullName: string; phone: string | null; email: string | null; isActive: boolean };
+  balance: { paid: number; charged: number; refunded: number; balance: number };
+  billingStartedAt: string;
+  payments: {
+    id: string;
+    amount: number;
+    discount: number;
+    method: PaymentMethod;
+    forMonth: string;
+    paidAt: string;
+    notes: string | null;
+    refundedAmount: number;
+    refundedAt: string | null;
+    refundNote: string | null;
+    countsToBalance: boolean;
+  }[];
+  charges: {
+    id: string;
+    kind: string;
+    source: string;
+    period: string | null;
+    periodStart: string | null;
+    periodEnd: string | null;
+    endDate: string | null;
+    amount: number;
+    refunded: number;
+    status: string;
+    comment: string | null;
+    createdAt: string;
+    group: { id: string; name: string } | null;
+    refunds: { id: string; amount: number; reason: string; lessonsCount: number | null; createdAt: string }[];
+  }[];
+  enrollments: {
+    id: string;
+    joinedAt: string;
+    group: { id: string; name: string; isActive: boolean; daysOfWeek: string; teacher: string; courseName: string };
+    pricing: {
+      pricingType: PricingType;
+      basePrice: number;
+      unitPrice: number;
+      packageLessons: number | null;
+      source: 'PERSONAL' | 'GROUP' | 'COURSE';
+    };
+  }[];
+  freezes: {
+    id: string;
+    fromDate: string;
+    toDate: string;
+    reason: string | null;
+    cancelledAt: string | null;
+    group: { name: string };
+  }[];
+  prices: {
+    id: string;
+    price: number | null;
+    discountPercent: number | null;
+    discountAmount: number | null;
+    validFrom: string;
+    validTo: string | null;
+    note: string | null;
+    group: { name: string };
+  }[];
+}
+
+const METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Naqd',
+  CARD: 'Karta',
+  PAYME: 'Payme',
+  CLICK: 'Click',
+  TRANSFER: "O'tkazma",
+};
+
+const SOURCE_LABELS = { PERSONAL: 'shaxsiy', GROUP: 'guruh', COURSE: 'kurs' } as const;
+
+const fmt = (n: number) => n.toLocaleString('ru-RU');
+const date = (s: string) => new Date(s).toLocaleDateString('ru-RU');
+
+function periodLabel(c: Ledger['charges'][number]) {
+  if (c.kind === 'MONTHLY' && c.periodStart && c.periodEnd) {
+    return c.periodStart.endsWith('-01') ? c.period : `${c.periodStart} — ${c.periodEnd}`;
+  }
+  if (c.kind === 'PACKAGE') return c.period?.replace('PKG-', '') + '-paket';
+  return c.period || '—';
+}
+
+function priceLabel(p: Ledger['prices'][number]) {
+  if (p.price !== null) return `Narx: ${fmt(p.price)} so'm`;
+  if (p.discountPercent) return `Chegirma: ${p.discountPercent}%`;
+  if (p.discountAmount) return `Chegirma: ${fmt(p.discountAmount)} so'm`;
+  return '—';
+}
+
+type Dialog =
+  | { type: 'manual' }
+  | { type: 'freeze' }
+  | { type: 'price' }
+  | { type: 'refund'; payment: Ledger['payments'][number] }
+  | null;
+
+export default function StudentProfile({ studentId, canManage }: { studentId: string; canManage: boolean }) {
+  const [data, setData] = useState<Ledger | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [cancelling, setCancelling] = useState<Ledger['charges'][number] | null>(null);
+  const [unfreezing, setUnfreezing] = useState<Ledger['freezes'][number] | null>(null);
+  const [removingPrice, setRemovingPrice] = useState<Ledger['prices'][number] | null>(null);
+
+  const url = `/api/students/${encodeURIComponent(studentId)}/billing`;
+
+  function apply({ ok, data: d }: { ok: boolean; data: Ledger }) {
+    if (ok) setData(d);
+    else setNotFound(true);
+    setLoading(false);
+  }
+
+  async function reload() {
+    apply(await fetchJson<Ledger>(url));
+  }
+
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<Ledger>(url).then((r) => {
+      if (!ignore) apply(r);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [url]);
+
+  async function act(body: Record<string, unknown>) {
+    const { ok, error } = await sendJson(url, 'POST', body);
+    if (!ok) return error;
+    setDialog(null);
+    await reload();
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <div className="h-24 rounded-2xl skeleton-shimmer" />
+        <div className="h-48 rounded-2xl skeleton-shimmer" />
+      </div>
+    );
+  }
+  if (notFound || !data) {
+    return (
+      <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
+        O&apos;quvchi topilmadi.{' '}
+        <Link href="/dashboard/users" className="text-blue-600 hover:underline">
+          Ro&apos;yxatga qaytish
+        </Link>
+      </div>
+    );
+  }
+
+  const { student, balance } = data;
+  const negative = balance.balance < 0;
+  const groupOptions = data.enrollments.map((e) => ({ value: e.group.id, label: e.group.name }));
+  const today = localDateString();
+
+  return (
+    <div className="space-y-6 animate-fade-in-up">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div>
+          <Link
+            href="/dashboard/users"
+            className="text-xs font-medium text-slate-500 hover:text-slate-800 inline-flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Foydalanuvchilar
+          </Link>
+          <h1 className="text-2xl font-bold text-slate-900 mt-1">{student.fullName}</h1>
+          <p className="text-sm text-slate-500 mt-0.5 flex items-center gap-1.5">
+            <Phone className="w-3.5 h-3.5" />
+            {student.phone || '—'}
+            {!student.isActive && <span className="ml-2 text-xs text-slate-400">(faol emas)</span>}
+          </p>
+        </div>
+        {canManage && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setDialog({ type: 'manual' })}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <MinusCircle className="w-4 h-4" />
+              Balansdan yechish
+            </button>
+            <button
+              type="button"
+              disabled={groupOptions.length === 0}
+              onClick={() => setDialog({ type: 'freeze' })}
+              className="px-4 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 disabled:opacity-50 text-sky-700 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Snowflake className="w-4 h-4" />
+              Muzlatish
+            </button>
+            <button
+              type="button"
+              disabled={groupOptions.length === 0}
+              onClick={() => setDialog({ type: 'price' })}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Tag className="w-4 h-4" />
+              Shaxsiy narx / chegirma
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div
+          className={`p-5 rounded-2xl border shadow-sm ${
+            negative ? 'bg-rose-50 border-rose-200' : 'bg-white border-slate-200/80'
+          }`}
+        >
+          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
+            <Wallet className="w-4 h-4" />
+            Balans
+          </p>
+          <p className={`text-2xl font-bold mt-2 ${negative ? 'text-rose-600' : 'text-emerald-600'}`}>
+            {fmt(balance.balance)} so&apos;m
+          </p>
+          {negative && <p className="text-sm font-semibold text-rose-600 mt-1">Qarzi bor</p>}
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p className="text-xs font-medium text-slate-500">To&apos;langan (balansga kirgan)</p>
+          <p className="text-xl font-bold text-emerald-600 mt-2">{fmt(balance.paid)} so&apos;m</p>
+        </div>
+        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <p className="text-xs font-medium text-slate-500">Hisoblangan (qaytarilgandan keyin)</p>
+          <p className="text-xl font-bold text-slate-900 mt-2">
+            {fmt(balance.charged - balance.refunded)} so&apos;m
+          </p>
+          {balance.refunded > 0 && (
+            <p className="text-xs text-slate-400 mt-1">qaytarilgan: {fmt(balance.refunded)} so&apos;m</p>
+          )}
+        </div>
+      </div>
+
+      {/* Guruhlar va narxlar */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">Guruhlar</h2>
+        {data.enrollments.length === 0 ? (
+          <p className="p-5 text-sm text-slate-400">Guruhga biriktirilmagan.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {data.enrollments.map((e) => (
+              <div key={e.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    {e.group.name}
+                    {!e.group.isActive && <span className="ml-1.5 text-xs text-slate-400">(arxiv)</span>}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {e.group.courseName} • {e.group.teacher} • {e.group.daysOfWeek} • qo&apos;shilgan: {e.joinedAt}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-semibold text-slate-800">
+                    {fmt(e.pricing.unitPrice)} so&apos;m
+                    {e.pricing.unitPrice !== e.pricing.basePrice && (
+                      <span className="ml-1.5 text-xs text-slate-400 line-through">{fmt(e.pricing.basePrice)}</span>
+                    )}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {PRICING_LABELS[e.pricing.pricingType]}
+                    {e.pricing.packageLessons ? ` (${e.pricing.packageLessons} dars)` : ''} •{' '}
+                    {SOURCE_LABELS[e.pricing.source]} narxi
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* To'lovlar */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">
+          To&apos;lovlar va hisoblar
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th className="px-5 py-3 font-semibold">Sana</th>
+                <th className="px-5 py-3 font-semibold">Summa</th>
+                <th className="px-5 py-3 font-semibold">Usul</th>
+                <th className="px-5 py-3 font-semibold hidden sm:table-cell">Oy</th>
+                <th className="px-5 py-3 font-semibold hidden md:table-cell">Izoh</th>
+                {canManage && (
+                  <th className="px-3 py-3">
+                    <span className="sr-only">Amallar</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.payments.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-6 text-center text-slate-400">
+                    To&apos;lovlar yo&apos;q.
+                  </td>
+                </tr>
+              ) : (
+                data.payments.map((p) => (
+                  <tr key={p.id} className={p.countsToBalance ? '' : 'opacity-60'}>
+                    <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{date(p.paidAt)}</td>
+                    <td className="px-5 py-3 whitespace-nowrap">
+                      <span className="font-bold text-emerald-600">+{fmt(p.amount)} so&apos;m</span>
+                      {p.discount > 0 && (
+                        <span className="block text-[11px] text-slate-400">chegirma: {fmt(p.discount)}</span>
+                      )}
+                      {p.refundedAmount > 0 && (
+                        <span className="block text-[11px] font-semibold text-rose-600">
+                          qaytarilgan: -{fmt(p.refundedAmount)}
+                          {p.refundedAt ? ` (${date(p.refundedAt)})` : ''}
+                        </span>
+                      )}
+                      {!p.countsToBalance && (
+                        <span className="block text-[11px] text-slate-400">
+                          hisoblash boshlanishidan oldingi to&apos;lov (balansga kirmaydi)
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 py-3 text-slate-600">{METHOD_LABELS[p.method]}</td>
+                    <td className="px-5 py-3 text-slate-500 hidden sm:table-cell">{p.forMonth}</td>
+                    <td className="px-5 py-3 text-slate-500 text-xs hidden md:table-cell">
+                      {[p.notes, p.refundNote].filter(Boolean).join(' • ') || '—'}
+                    </td>
+                    {canManage && (
+                      <td className="px-3 py-1.5 text-right">
+                        {p.refundedAmount < p.amount && (
+                          <IconButton
+                            label="To'lovni qaytarish"
+                            tone="danger"
+                            onClick={() => setDialog({ type: 'refund', payment: p })}
+                          >
+                            <Undo2 className="w-4 h-4" />
+                          </IconButton>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Hisoblangan qarzdorliklar */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">
+          Hisoblangan qarzdorliklar
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <tr>
+                <th className="px-5 py-3 font-semibold">Davr</th>
+                <th className="px-5 py-3 font-semibold">Summa</th>
+                <th className="px-5 py-3 font-semibold">Qaytarilgan</th>
+                <th className="px-5 py-3 font-semibold hidden md:table-cell">Manba</th>
+                <th className="px-5 py-3 font-semibold hidden lg:table-cell">Izoh</th>
+                {canManage && (
+                  <th className="px-3 py-3">
+                    <span className="sr-only">Amallar</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.charges.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-6 text-center text-slate-400">
+                    Hisoblar yo&apos;q.
+                  </td>
+                </tr>
+              ) : (
+                data.charges.map((c) => {
+                  const cancelled = c.status !== 'ACTIVE';
+                  return (
+                    <tr key={c.id} className={cancelled ? 'opacity-50' : ''}>
+                      <td className="px-5 py-3">
+                        <p className="font-medium text-slate-900 whitespace-nowrap">{periodLabel(c)}</p>
+                        <p className="text-xs text-slate-500">
+                          {CHARGE_KIND_LABELS[c.kind] ?? c.kind}
+                          {c.group ? ` • ${c.group.name}` : ''}
+                        </p>
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap">
+                        <span className={`font-bold ${cancelled ? 'line-through text-slate-400' : 'text-rose-600'}`}>
+                          -{fmt(c.amount)} so&apos;m
+                        </span>
+                        {cancelled && <span className="block text-[11px] text-slate-500">bekor qilingan</span>}
+                      </td>
+                      <td className="px-5 py-3 text-xs whitespace-nowrap">
+                        {c.refunded !== 0 ? (
+                          <span className="font-semibold text-emerald-600">+{fmt(c.refunded)} so&apos;m</span>
+                        ) : (
+                          '—'
+                        )}
+                        {c.refunds.map((r) => (
+                          <span key={r.id} className="block text-[11px] text-slate-400">
+                            {REFUND_REASON_LABELS[r.reason] ?? r.reason}: {r.amount > 0 ? '+' : ''}
+                            {fmt(r.amount)}
+                          </span>
+                        ))}
+                      </td>
+                      <td className="px-5 py-3 text-xs text-slate-500 hidden md:table-cell">
+                        {CHARGE_SOURCE_LABELS[c.source] ?? c.source}
+                        <span className="block text-slate-400">{date(c.createdAt)}</span>
+                      </td>
+                      <td className="px-5 py-3 text-xs text-slate-500 hidden lg:table-cell max-w-xs">
+                        {c.comment || '—'}
+                        {c.endDate && <span className="block text-slate-400">chiqish: {c.endDate}</span>}
+                      </td>
+                      {canManage && (
+                        <td className="px-3 py-1.5 text-right">
+                          {!cancelled && (
+                            <IconButton label="Hisobni bekor qilish" tone="danger" onClick={() => setCancelling(c)}>
+                              <Ban className="w-4 h-4" />
+                            </IconButton>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {(data.freezes.length > 0 || data.prices.length > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">Muzlatishlar</h2>
+            {data.freezes.length === 0 ? (
+              <p className="p-5 text-sm text-slate-400">Yo&apos;q.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {data.freezes.map((f) => (
+                  <div
+                    key={f.id}
+                    className={`px-5 py-3 flex items-center justify-between gap-2 text-sm ${f.cancelledAt ? 'opacity-50' : ''}`}
+                  >
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        {f.group.name}: {f.fromDate} — {f.toDate}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {f.reason || '—'}
+                        {f.cancelledAt ? ' • bekor qilingan' : ''}
+                      </p>
+                    </div>
+                    {canManage && !f.cancelledAt && (
+                      <IconButton label="Muzlatishni bekor qilish" tone="danger" onClick={() => setUnfreezing(f)}>
+                        <Ban className="w-4 h-4" />
+                      </IconButton>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">
+              Shaxsiy narx va chegirmalar
+            </h2>
+            {data.prices.length === 0 ? (
+              <p className="p-5 text-sm text-slate-400">Yo&apos;q.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {data.prices.map((p) => (
+                  <div key={p.id} className="px-5 py-3 flex items-center justify-between gap-2 text-sm">
+                    <div>
+                      <p className="font-medium text-slate-900">
+                        {p.group.name}: {priceLabel(p)}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {p.validFrom} — {p.validTo || 'muddatsiz'}
+                        {p.note ? ` • ${p.note}` : ''}
+                      </p>
+                    </div>
+                    {canManage && (
+                      <IconButton label="O'chirish" tone="danger" onClick={() => setRemovingPrice(p)}>
+                        <Ban className="w-4 h-4" />
+                      </IconButton>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      <FormModal
+        open={dialog?.type === 'manual'}
+        title="Balansdan yechish"
+        submitLabel="Yechish"
+        onClose={() => setDialog(null)}
+        onSubmit={(v: FormValues) =>
+          act({ action: 'manualCharge', amount: v.amount, comment: v.comment, groupId: v.groupId || null })
+        }
+        initial={{ amount: '', comment: '', groupId: '' }}
+        fields={[
+          { name: 'amount', label: "Summa (so'm)", type: 'number', required: true, min: 1 },
+          {
+            name: 'groupId',
+            label: 'Guruh (ixtiyoriy)',
+            type: 'select',
+            options: [{ value: '', label: '— Guruhsiz —' }, ...groupOptions],
+          },
+          {
+            name: 'comment',
+            label: 'Izoh',
+            type: 'textarea',
+            required: true,
+            placeholder: "Masalan: kitob uchun, oldingi qarz",
+          },
+        ]}
+      />
+
+      <FormModal
+        open={dialog?.type === 'freeze'}
+        title="Guruhda muzlatish"
+        submitLabel="Muzlatish"
+        onClose={() => setDialog(null)}
+        onSubmit={(v: FormValues) =>
+          act({ action: 'freeze', groupId: v.groupId, fromDate: v.fromDate, toDate: v.toDate, reason: v.reason })
+        }
+        initial={{ groupId: groupOptions[0]?.value || '', fromDate: today, toDate: today, reason: '' }}
+        fields={[
+          { name: 'groupId', label: 'Guruh', type: 'select', required: true, full: true, options: groupOptions },
+          { name: 'fromDate', label: 'Boshlanish', type: 'date', required: true },
+          { name: 'toDate', label: 'Tugash', type: 'date', required: true },
+          {
+            name: 'reason',
+            label: 'Sabab',
+            type: 'textarea',
+            placeholder: 'Masalan: kasallik',
+          },
+        ]}
+      />
+
+      <FormModal
+        open={dialog?.type === 'price'}
+        title="Shaxsiy narx yoki chegirma"
+        onClose={() => setDialog(null)}
+        onSubmit={(v: FormValues) =>
+          act({
+            action: 'setPrice',
+            groupId: v.groupId,
+            mode: v.mode,
+            value: v.value,
+            validFrom: v.validFrom,
+            validTo: v.validTo || null,
+            note: v.note,
+          })
+        }
+        initial={{ groupId: groupOptions[0]?.value || '', mode: 'PERCENT', value: '', validFrom: today, validTo: '', note: '' }}
+        fields={[
+          { name: 'groupId', label: 'Guruh', type: 'select', required: true, full: true, options: groupOptions },
+          {
+            name: 'mode',
+            label: 'Turi',
+            type: 'select',
+            options: [
+              { value: 'PERCENT', label: 'Chegirma (%)' },
+              { value: 'AMOUNT', label: "Chegirma (so'm)" },
+              { value: 'PRICE', label: "Qat'iy shaxsiy narx (so'm)" },
+            ],
+          },
+          { name: 'value', label: 'Qiymat', type: 'number', required: true, min: 0 },
+          { name: 'validFrom', label: 'Boshlanish', type: 'date', required: true },
+          { name: 'validTo', label: 'Tugash (ixtiyoriy)', type: 'date' },
+          {
+            name: 'note',
+            label: 'Izoh',
+            type: 'textarea',
+            hint: "Faqat bundan keyingi hisoblarga ta'sir qiladi, oldingi hisoblar o'zgarmaydi.",
+          },
+        ]}
+      />
+
+      <FormModal
+        open={dialog?.type === 'refund'}
+        title="To'lovni qaytarish"
+        submitLabel="Qaytarish"
+        onClose={() => setDialog(null)}
+        onSubmit={(v: FormValues) =>
+          dialog?.type === 'refund'
+            ? act({ action: 'refundPayment', paymentId: dialog.payment.id, amount: v.amount, note: v.note })
+            : Promise.resolve()
+        }
+        initial={{
+          amount: dialog?.type === 'refund' ? String(dialog.payment.amount - dialog.payment.refundedAmount) : '',
+          note: '',
+        }}
+        fields={[
+          {
+            name: 'amount',
+            label: "Qaytariladigan summa (so'm)",
+            type: 'number',
+            required: true,
+            min: 1,
+            hint: "To'lov yozuvi o'chirilmaydi, qaytarilgan summa balansdan ayiriladi.",
+            full: true,
+          },
+          { name: 'note', label: 'Sabab', type: 'textarea' },
+        ]}
+      />
+
+      <ConfirmDialog
+        open={!!cancelling}
+        title="Hisobni bekor qilish"
+        confirmLabel="Bekor qilish"
+        onClose={() => setCancelling(null)}
+        onConfirm={async () => {
+          if (!cancelling) return;
+          const { ok, error } = await sendJson(url, 'POST', { action: 'cancelCharge', chargeId: cancelling.id });
+          if (!ok) return error;
+          await reload();
+        }}
+        message={
+          <>
+            <b className="text-slate-900">{cancelling ? periodLabel(cancelling) : ''}</b> uchun{' '}
+            <b className="text-slate-900">{fmt(cancelling?.amount ?? 0)} so&apos;m</b> hisob bekor qilinadi va
+            balansga qaytadi. Yozuv tarixda qoladi, avtomatik qayta hisoblanmaydi.
+          </>
+        }
+      />
+
+      <ConfirmDialog
+        open={!!unfreezing}
+        title="Muzlatishni bekor qilish"
+        confirmLabel="Bekor qilish"
+        danger={false}
+        onClose={() => setUnfreezing(null)}
+        onConfirm={async () => {
+          if (!unfreezing) return;
+          const { ok, error } = await sendJson(url, 'POST', { action: 'cancelFreeze', freezeId: unfreezing.id });
+          if (!ok) return error;
+          await reload();
+        }}
+        message={
+          <>
+            {unfreezing?.fromDate} — {unfreezing?.toDate} muzlatish bekor qilinadi. Shu kunlar uchun qaytarilgan
+            summa yana hisobga qo&apos;shiladi (tuzatish yozuvi bilan).
+          </>
+        }
+      />
+
+      <ConfirmDialog
+        open={!!removingPrice}
+        title="Shaxsiy narxni o'chirish"
+        onClose={() => setRemovingPrice(null)}
+        onConfirm={async () => {
+          if (!removingPrice) return;
+          const { ok, error } = await sendJson(url, 'POST', { action: 'removePrice', priceId: removingPrice.id });
+          if (!ok) return error;
+          await reload();
+        }}
+        message={<>Keyingi hisoblar guruh yoki kurs narxi bo&apos;yicha yoziladi. Oldingi hisoblar o&apos;zgarmaydi.</>}
+      />
+    </div>
+  );
+}

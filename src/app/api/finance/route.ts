@@ -7,6 +7,7 @@ import { hasPermission } from '@/lib/permissions';
 import { isMonthString, localMonthString, tashkentNow, todayRangeUtc } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
 import { MAX_MONEY, parseMoney } from '@/lib/validate';
+import { debtSummary } from '@/lib/billing-service';
 
 const EXPENSE_CATEGORIES = ['SALARY', 'RENT', 'MARKETING', 'OTHER'];
 
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
     : localMonthString(tashkentNow());
   const { start, end } = monthRangeUtc(currentMonth);
 
-  const [payments, expenses, incomeAgg, expenseAgg, students, teachers] =
+  const [payments, expenses, incomeAgg, expenseAgg, students, teachers, debt] =
     await Promise.all([
       prisma.payment.findMany({
         where: { centerId: user.centerId, forMonth: currentMonth },
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
       }),
       prisma.payment.aggregate({
         where: { centerId: user.centerId, forMonth: currentMonth },
-        _sum: { amount: true },
+        _sum: { amount: true, refundedAmount: true },
       }),
       prisma.expense.aggregate({
         where: {
@@ -69,58 +70,22 @@ export async function GET(req: NextRequest) {
       }),
       prisma.user.findMany({
         where: { centerId: user.centerId, role: 'STUDENT', isActive: true },
-        select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          enrollments: {
-            where: { group: { isActive: true } },
-            include: {
-              group: {
-                select: {
-                  name: true,
-                  course: { select: { name: true, monthlyFee: true } },
-                },
-              },
-            },
-          },
-          studentPayments: {
-            where: { forMonth: currentMonth },
-            select: { amount: true, discount: true },
-          },
-        },
+        select: { id: true, fullName: true },
+        orderBy: { fullName: 'asc' },
       }),
       prisma.user.findMany({
         where: { centerId: user.centerId, role: 'TEACHER', isActive: true },
         select: { id: true, fullName: true },
       }),
+      debtSummary(user.centerId, 100),
     ]);
 
-  const totalIncome = incomeAgg._sum.amount ?? 0;
+  // Qaytarilgan to'lovlar kirimdan ayriladi
+  const totalIncome = (incomeAgg._sum.amount ?? 0) - (incomeAgg._sum.refundedAmount ?? 0);
   const totalExpense = expenseAgg._sum.amount ?? 0;
 
-  // Joriy oy uchun qarzdorlarni hisoblash
-  const debtors = students
-    .map((s) => {
-      const expectedFee = s.enrollments.reduce(
-        (sum, en) => sum + en.group.course.monthlyFee,
-        0
-      );
-      const paidPlusDiscount = s.studentPayments.reduce(
-        (sum, p) => sum + p.amount + p.discount,
-        0
-      );
-      const debt = Math.max(0, expectedFee - paidPlusDiscount);
-      return {
-        id: s.id,
-        fullName: s.fullName,
-        phone: s.phone,
-        expectedFee,
-        paid: paidPlusDiscount,
-        debt,
-      };
-    })
-    .filter((d) => d.debt > 0);
+  // Qarzdorlar endi balans bo'yicha: balans = to'lovlar - hisoblangan qarzdorliklar (manfiy = qarz)
+  const debtors = debt.top;
 
   return NextResponse.json({
     month: currentMonth,
@@ -128,12 +93,13 @@ export async function GET(req: NextRequest) {
       totalIncome,
       totalExpense,
       netProfit: totalIncome - totalExpense,
-      debtorsCount: debtors.length,
+      debtorsCount: debt.count,
+      totalDebt: debt.total,
     },
     payments,
     expenses,
     debtors,
-    students: students.map((s) => ({ id: s.id, fullName: s.fullName })),
+    students,
     teachers,
   });
 }
@@ -391,6 +357,15 @@ export async function PATCH(req: NextRequest) {
       if (amount === null || discount === null || !forMonth) {
         return NextResponse.json(
           { error: `Summa, chegirma va oyni to'g'ri kiriting (${MAX_MONEY.toLocaleString('ru-RU')} dan oshmasin)` },
+          { status: 400 }
+        );
+      }
+      if (current.refundedAmount > 0 && (amount < current.refundedAmount || studentId !== current.studentId)) {
+        return NextResponse.json(
+          {
+            error:
+              "Qaytarilgan to'lovning summasini qaytarilgandan kam qilib yoki boshqa o'quvchiga o'zgartirib bo'lmaydi",
+          },
           { status: 400 }
         );
       }

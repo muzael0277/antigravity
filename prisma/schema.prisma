@@ -9,34 +9,34 @@ datasource db {
 
 // Platformadagi 8 ta asosiy rol
 enum Role {
-  ADMIN       // Markaz egasi / Bosh admin
-  MANAGER     // Filial menejeri
-  RECEPTION   // Qabulxona / Operator
-  MARKETER    // Marketolog
-  ACCOUNTANT  // Buxgalter / Kassir
-  TEACHER     // O'qituvchi
-  STUDENT     // O'quvchi
-  PARENT      // Ota-ona
+  ADMIN // Markaz egasi / Bosh admin
+  MANAGER // Filial menejeri
+  RECEPTION // Qabulxona / Operator
+  MARKETER // Marketolog
+  ACCOUNTANT // Buxgalter / Kassir
+  TEACHER // O'qituvchi
+  STUDENT // O'quvchi
+  PARENT // Ota-ona
 }
 
 enum AttendanceStatus {
   PRESENT // Keldi
-  ABSENT  // Kelmadi
-  LATE    // Kechikdi
+  ABSENT // Kelmadi
+  LATE // Kechikdi
 }
 
 enum HomeworkGrade {
-  EXCELLENT      // A'lo
-  GOOD           // Yaxshi
+  EXCELLENT // A'lo
+  GOOD // Yaxshi
   UNSATISFACTORY // Qoniqarsiz
 }
 
 enum LeadStatus {
-  NEW       // Yangi so'rov
+  NEW // Yangi so'rov
   CONTACTED // Bog'lanildi
-  TRIAL     // Sinov darsiga yozildi
-  ENROLLED  // O'quvchi bo'ldi
-  LOST      // Rad etildi
+  TRIAL // Sinov darsiga yozildi
+  ENROLLED // O'quvchi bo'ldi
+  LOST // Rad etildi
 }
 
 enum LeadSource {
@@ -60,6 +60,13 @@ enum AssignmentType {
   QUIZ
 }
 
+// Narx turi (kurs darajasida, guruhda qayta belgilash mumkin)
+enum PricingType {
+  MONTHLY // Oylik to'lov
+  PER_LESSON // Har bir o'tilgan dars uchun
+  PACKAGE // Paket: N ta dars uchun narx
+}
+
 // O'quv markazi (Asosiy tenant)
 model Center {
   id        String   @id @default(cuid())
@@ -74,8 +81,12 @@ model Center {
   telegramBotToken      String? @map("telegram_bot_token") // shifrlangan
   telegramBotUsername   String? @map("telegram_bot_username")
   telegramWebhookSecret String? @map("telegram_webhook_secret")
-  aiReplyTelegram      Boolean @default(false) @map("ai_reply_telegram") // mijozlarga AI javob (Telegram markaz boti)
-  telegramChannelId    String? @map("telegram_channel_id") // AI chat: post yuboriladigan kanal (@kanal yoki -100...)
+  aiReplyTelegram       Boolean @default(false) @map("ai_reply_telegram") // mijozlarga AI javob (Telegram markaz boti)
+  telegramChannelId     String? @map("telegram_channel_id") // AI chat: post yuboriladigan kanal (@kanal yoki -100...)
+
+  // Hisob-kitob (balans) sozlamalari
+  billAbsentLessons Boolean   @default(true) @map("bill_absent_lessons") // darsbay/paket: kelmagan darslar ham hisoblanadi
+  billingStartedAt  DateTime? @map("billing_started_at") // avtomatik hisoblash birinchi marta ishlagan vaqt
 
   branches              Branch[]
   users                 User[]
@@ -103,6 +114,11 @@ model Center {
   socialLinkCodes       SocialLinkCode[]
   contentPosts          ContentPost[]
   contentImages         ContentImage[]
+  charges               Charge[]
+  chargeRefunds         ChargeRefund[]
+  studentPrices         StudentPrice[]
+  groupFreezes          GroupFreeze[]
+  debtorNotes           DebtorNote[]
 
   @@map("centers")
 }
@@ -133,16 +149,16 @@ model Branch {
 
 // Foydalanuvchilar (Email, Telefon, Google, Telegram va center_id)
 model User {
-  id           String   @id @default(cuid())
-  centerId     String?  @map("center_id")
-  branchId     String?  @map("branch_id")
-  fullName     String   @map("full_name")
-  age          Int?
-  email        String?  @unique
-  phone        String?  @unique
-  passwordHash String?  @map("password_hash")
-  googleId     String?  @unique @map("google_id")
-  telegramId   String?  @unique @map("telegram_id")
+  id             String   @id @default(cuid())
+  centerId       String?  @map("center_id")
+  branchId       String?  @map("branch_id")
+  fullName       String   @map("full_name")
+  age            Int?
+  email          String?  @unique
+  phone          String?  @unique
+  passwordHash   String?  @map("password_hash")
+  googleId       String?  @unique @map("google_id")
+  telegramId     String?  @unique @map("telegram_id")
   role           Role     @default(ADMIN)
   isActive       Boolean  @default(true) @map("is_active")
   sessionVersion Int?     @map("session_version")
@@ -152,18 +168,18 @@ model User {
   center Center? @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  parentLinks     ParentStudent[] @relation("ParentRelation")
-  studentLinks    ParentStudent[] @relation("StudentRelation")
-  teachingGroups  Group[]         @relation("TeacherGroups")
-  enrollments     GroupStudent[]
-  attendances     Attendance[]
-  studentPayments Payment[]       @relation("StudentPayments")
-  teacherSalaries Expense[]       @relation("TeacherSalaries")
-  kpiRecords      KpiRecord[]     @relation("KpiUser")
-  kpiCreated      KpiRecord[]     @relation("KpiCreator")
-  ordersCreated   DirectorOrder[] @relation("OrderCreator")
-  ordersTargeted  DirectorOrder[] @relation("OrderTargetUser")
-  orderAcks       OrderAck[]
+  parentLinks           ParentStudent[]        @relation("ParentRelation")
+  studentLinks          ParentStudent[]        @relation("StudentRelation")
+  teachingGroups        Group[]                @relation("TeacherGroups")
+  enrollments           GroupStudent[]
+  attendances           Attendance[]
+  studentPayments       Payment[]              @relation("StudentPayments")
+  teacherSalaries       Expense[]              @relation("TeacherSalaries")
+  kpiRecords            KpiRecord[]            @relation("KpiUser")
+  kpiCreated            KpiRecord[]            @relation("KpiCreator")
+  ordersCreated         DirectorOrder[]        @relation("OrderCreator")
+  ordersTargeted        DirectorOrder[]        @relation("OrderTargetUser")
+  orderAcks             OrderAck[]
   sentChats             ChatMessage[]          @relation("ChatSender")
   receivedChats         ChatMessage[]          @relation("ChatRecipient")
   createdAssignments    Assignment[]           @relation("TeacherAssignments")
@@ -171,6 +187,10 @@ model User {
   socialIdentities      SocialIdentity[]
   socialLinkCodes       SocialLinkCode[]
   passwordResetTokens   PasswordResetToken[]
+  charges               Charge[]               @relation("StudentCharges")
+  studentPrices         StudentPrice[]
+  groupFreezes          GroupFreeze[]
+  debtorNotes           DebtorNote[]
 
   @@index([centerId])
   @@index([branchId])
@@ -196,15 +216,19 @@ model ParentStudent {
 
 // Kurslar (center_id majburiy)
 model Course {
-  id             String   @id @default(cuid())
-  centerId       String   @map("center_id")
-  branchId       String?  @map("branch_id")
+  id             String      @id @default(cuid())
+  centerId       String      @map("center_id")
+  branchId       String?     @map("branch_id")
   name           String
   description    String?
-  monthlyFee     Int      @map("monthly_fee")
-  durationMonths Int      @default(3) @map("duration_months")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  monthlyFee     Int         @map("monthly_fee")
+  durationMonths Int         @default(3) @map("duration_months")
+  pricingType    PricingType @default(MONTHLY) @map("pricing_type")
+  lessonPrice    Int?        @map("lesson_price") // PER_LESSON: bitta dars narxi
+  packagePrice   Int?        @map("package_price") // PACKAGE: paket narxi
+  packageLessons Int?        @map("package_lessons") // PACKAGE: paketdagi darslar soni
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -234,19 +258,23 @@ model Room {
 
 // Guruhlar va dars jadvali (center_id majburiy)
 model Group {
-  id           String   @id @default(cuid())
-  centerId     String   @map("center_id")
-  branchId     String   @map("branch_id")
-  courseId     String   @map("course_id")
-  teacherId    String   @map("teacher_id")
-  roomId       String?  @map("room_id")
-  name         String
-  daysOfWeek   String   @map("days_of_week")
-  startTime    String   @map("start_time")
-  endTime      String   @map("end_time")
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String       @id @default(cuid())
+  centerId       String       @map("center_id")
+  branchId       String       @map("branch_id")
+  courseId       String       @map("course_id")
+  teacherId      String       @map("teacher_id")
+  roomId         String?      @map("room_id")
+  name           String
+  daysOfWeek     String       @map("days_of_week")
+  startTime      String       @map("start_time")
+  endTime        String       @map("end_time")
+  isActive       Boolean      @default(true) @map("is_active")
+  // Kurs narxini guruhda qayta belgilash (bo'sh = kurs narxi)
+  pricingType    PricingType? @map("pricing_type")
+  price          Int?         @map("price") // narx turiga qarab: oy / dars / paket narxi
+  packageLessons Int?         @map("package_lessons")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   center         Center          @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
@@ -256,6 +284,9 @@ model Group {
   students       GroupStudent[]
   lessonSessions LessonSession[]
   assignments    Assignment[]
+  charges        Charge[]
+  studentPrices  StudentPrice[]
+  freezes        GroupFreeze[]
 
   @@index([centerId])
   @@index([branchId])
@@ -307,7 +338,7 @@ model Attendance {
   lessonId      String           @map("lesson_id")
   studentId     String           @map("student_id")
   status        AttendanceStatus @default(PRESENT)
-  score         Int?             // 1 dan 10 ballgacha
+  score         Int? // 1 dan 10 ballgacha
   homeworkGrade HomeworkGrade?   @map("homework_grade") // EXCELLENT (A'lo), GOOD (Yaxshi), UNSATISFACTORY (Qoniqarsiz)
   comment       String?
   createdAt     DateTime         @default(now())
@@ -346,16 +377,20 @@ model Lead {
 
 // O'quvchi to'lovlari (Kirim — center_id majburiy)
 model Payment {
-  id          String        @id @default(cuid())
-  centerId    String        @map("center_id")
-  branchId    String?       @map("branch_id")
-  studentId   String        @map("student_id")
-  amount      Int
-  discount    Int           @default(0)
-  method      PaymentMethod @default(CASH)
-  forMonth    String        @map("for_month") // YYYY-MM
-  notes       String?
-  paidAt      DateTime      @default(now()) @map("paid_at")
+  id             String        @id @default(cuid())
+  centerId       String        @map("center_id")
+  branchId       String?       @map("branch_id")
+  studentId      String        @map("student_id")
+  amount         Int
+  discount       Int           @default(0)
+  method         PaymentMethod @default(CASH)
+  forMonth       String        @map("for_month") // YYYY-MM
+  notes          String?
+  paidAt         DateTime      @default(now()) @map("paid_at")
+  // To'lovni qaytarish (tarix o'chirilmaydi): qaytarilgan summa balansdan ayiriladi
+  refundedAmount Int           @default(0) @map("refunded_amount")
+  refundedAt     DateTime?     @map("refunded_at")
+  refundNote     String?       @map("refund_note")
 
   center  Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -368,14 +403,14 @@ model Payment {
 
 // Markaz xarajatlari va o'qituvchi oyliklari (Chiqim — center_id majburiy)
 model Expense {
-  id         String   @id @default(cuid())
-  centerId   String   @map("center_id")
-  branchId   String?  @map("branch_id")
-  teacherId  String?  @map("teacher_id")
-  title      String
-  category   String   @default("SALARY") // SALARY, RENT, MARKETING, OTHER
-  amount     Int
-  spentAt    DateTime @default(now()) @map("spent_at")
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  branchId  String?  @map("branch_id")
+  teacherId String?  @map("teacher_id")
+  title     String
+  category  String   @default("SALARY") // SALARY, RENT, MARKETING, OTHER
+  amount    Int
+  spentAt   DateTime @default(now()) @map("spent_at")
 
   center  Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -391,7 +426,7 @@ model KpiRecord {
   centerId    String   @map("center_id")
   userId      String   @map("user_id")
   createdById String   @map("created_by_id")
-  month       String   // YYYY-MM
+  month       String // YYYY-MM
   score       Int      @default(0) // 0 - 100
   bonusAmount Int      @default(0) @map("bonus_amount")
   targetNote  String?  @map("target_note")
@@ -450,16 +485,16 @@ model OrderAck {
 
 // Ichki xodimlar chati (center_id majburiy, 5 MB gacha fayl)
 model ChatMessage {
-  id          String   @id @default(cuid())
-  centerId    String   @map("center_id")
-  senderId    String   @map("sender_id")
-  recipientId String?  @map("recipient_id") // null = umumiy xodimlar chati
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  senderId    String    @map("sender_id")
+  recipientId String?   @map("recipient_id") // null = umumiy xodimlar chati
   body        String?
-  fileName    String?  @map("file_name")
-  filePath    String?  @map("file_path")
-  fileSize    Int?     @map("file_size")
-  mimeType    String?  @map("mime_type")
-  createdAt   DateTime @default(now())
+  fileName    String?   @map("file_name")
+  filePath    String?   @map("file_path")
+  fileSize    Int?      @map("file_size")
+  mimeType    String?   @map("mime_type")
+  createdAt   DateTime  @default(now())
   editedAt    DateTime? @map("edited_at")
 
   center    Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
@@ -536,7 +571,7 @@ model AssignmentSubmission {
   quizAnswersJson  String?        @map("quiz_answers_json")
   quizCorrectCount Int?           @map("quiz_correct_count")
   quizTotalCount   Int?           @map("quiz_total_count")
-  score            Int?           // 1 - 10 ball
+  score            Int? // 1 - 10 ball
   homeworkGrade    HomeworkGrade? @map("homework_grade") // A'lo / Yaxshi / Qoniqarsiz
   teacherComment   String?        @map("teacher_comment")
   submittedAt      DateTime       @default(now()) @map("submitted_at")
@@ -590,14 +625,14 @@ model TelegramLoginRequest {
 model SocialChannel {
   id            String   @id @default(cuid())
   centerId      String   @map("center_id")
-  channel       String   // INSTAGRAM | FACEBOOK | WHATSAPP
+  channel       String // INSTAGRAM | FACEBOOK | WHATSAPP
   externalId    String   @map("external_id") // Page / Instagram hisob / WhatsApp phone_number_id
   secretsSealed String   @map("secrets_sealed") // shifrlangan JSON: accessToken, appSecret
   verifyToken   String   @map("verify_token")
   enabled       Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
-  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  center        Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@unique([centerId, channel])
   @@map("social_channels")
@@ -608,11 +643,11 @@ model SocialMessage {
   centerId          String   @map("center_id")
   channel           String
   contactId         String   @map("contact_id")
-  direction         String   // IN | OUT
+  direction         String // IN | OUT
   body              String
   externalMessageId String?  @map("external_message_id")
   createdAt         DateTime @default(now()) @map("created_at")
-  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  center            Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@unique([centerId, channel, externalMessageId])
   @@index([centerId, channel, contactId, createdAt])
@@ -627,8 +662,8 @@ model SocialIdentity {
   contactId String   @map("contact_id")
   userId    String   @map("user_id")
   linkedAt  DateTime @default(now()) @map("linked_at")
-  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  center    Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([centerId, channel, contactId])
   @@index([userId])
@@ -644,8 +679,8 @@ model SocialLinkCode {
   expiresAt DateTime  @map("expires_at")
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
-  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  center    Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
   @@map("social_link_codes")
@@ -658,7 +693,7 @@ model ContentPost {
   id          String    @id @default(cuid())
   centerId    String    @map("center_id")
   createdById String    @map("created_by_id")
-  kind        String    // TELEGRAM | INSTAGRAM_POST | INSTAGRAM_STORY
+  kind        String // TELEGRAM | INSTAGRAM_POST | INSTAGRAM_STORY
   brief       String    @db.Text
   text        String    @db.Text
   imageId     String?   @map("image_id")
@@ -669,7 +704,7 @@ model ContentPost {
   error       String?   @db.Text
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
-  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  center      Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@index([centerId, status, scheduledAt])
   @@index([centerId, createdAt])
@@ -684,7 +719,7 @@ model ContentImage {
   data      Bytes
   token     String   @unique
   createdAt DateTime @default(now()) @map("created_at")
-  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  center    Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@map("content_images")
 }
@@ -717,3 +752,124 @@ model RateLimitBucket {
   @@map("rate_limit_buckets")
 }
 
+/// Hisoblangan qarzdorlik (o'quvchi balansidan yechiladigan summa).
+/// Balans = to'lovlar - (faol hisoblar - qaytarilganlar). Hech qachon o'chirilmaydi:
+/// bekor qilinsa status CANCELLED bo'ladi, qaytarish ChargeRefund yozuvi bilan.
+model Charge {
+  id            String    @id @default(cuid())
+  centerId      String    @map("center_id")
+  studentId     String    @map("student_id")
+  groupId       String?   @map("group_id")
+  enrollmentId  String?   @map("enrollment_id") // GroupStudent.id (guruhdan chiqqanda qator o'chadi, shuning uchun FK emas)
+  kind          String // MONTHLY | LESSON | PACKAGE | MANUAL
+  source        String    @default("CRON") // ENROLL | CRON | BUTTON | ATTENDANCE | MANUAL
+  period        String? // YYYY-MM (oy) | YYYY-MM-DD (dars) | PKG-n (paket)
+  periodStart   String?   @map("period_start") // YYYY-MM-DD
+  periodEnd     String?   @map("period_end") // YYYY-MM-DD
+  endDate       String?   @map("end_date") // guruhdan chiqish sanasi: undan keyingi darslar qaytariladi
+  unitPrice     Int?      @map("unit_price") // hisoblashda ishlatilgan narx (oy / dars / paket)
+  unitCount     Int?      @map("unit_count") // oy: oydagi dars kunlari; paket: darslar soni
+  lessonsCount  Int?      @map("lessons_count") // hisob qamragan dars kunlari
+  priceSource   String?   @map("price_source") // PERSONAL | GROUP | COURSE
+  amount        Int
+  status        String    @default("ACTIVE") // ACTIVE | CANCELLED
+  comment       String?
+  uniqueKey     String?   @unique @map("unique_key") // takror hisoblashdan himoya (avtomatik hisoblar)
+  createdById   String?   @map("created_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  cancelledAt   DateTime? @map("cancelled_at")
+  cancelledById String?   @map("cancelled_by_id")
+
+  center  Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User           @relation("StudentCharges", fields: [studentId], references: [id], onDelete: Cascade)
+  group   Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  refunds ChargeRefund[]
+
+  @@index([centerId, studentId])
+  @@index([centerId, groupId])
+  @@index([enrollmentId])
+  @@map("charges")
+}
+
+/// Hisobdan qaytarish (muzlatish, guruhdan chiqish, ko'chirish). Manfiy summa = oldingi qaytarishni bekor qilish.
+model ChargeRefund {
+  id           String   @id @default(cuid())
+  centerId     String   @map("center_id")
+  chargeId     String   @map("charge_id")
+  studentId    String   @map("student_id")
+  amount       Int
+  reason       String // FREEZE | LEAVE
+  lessonsCount Int?     @map("lessons_count")
+  comment      String?
+  createdById  String?  @map("created_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  charge Charge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId])
+  @@index([chargeId])
+  @@map("charge_refunds")
+}
+
+/// O'quvchining guruhdagi shaxsiy narxi yoki chegirmasi (faqat keyingi hisoblarga ta'sir qiladi)
+model StudentPrice {
+  id              String   @id @default(cuid())
+  centerId        String   @map("center_id")
+  studentId       String   @map("student_id")
+  groupId         String   @map("group_id")
+  price           Int? // qat'iy shaxsiy narx
+  discountPercent Int?     @map("discount_percent") // 1-100
+  discountAmount  Int?     @map("discount_amount") // so'mda
+  validFrom       String   @map("valid_from") // YYYY-MM-DD
+  validTo         String?  @map("valid_to") // YYYY-MM-DD, bo'sh = muddatsiz
+  note            String?
+  createdById     String?  @map("created_by_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId, groupId])
+  @@map("student_prices")
+}
+
+/// O'quvchini guruhda muzlatish: shu oraliqdagi dars kunlari qaytariladi
+model GroupFreeze {
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  groupId     String    @map("group_id")
+  studentId   String    @map("student_id")
+  fromDate    String    @map("from_date") // YYYY-MM-DD
+  toDate      String    @map("to_date") // YYYY-MM-DD
+  reason      String?
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  cancelledAt DateTime? @map("cancelled_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId, groupId])
+  @@map("group_freezes")
+}
+
+/// Qarzdor bilan bog'lanish holati va izoh (Qarzdorlar sahifasi)
+model DebtorNote {
+  id            String   @id @default(cuid())
+  centerId      String   @map("center_id")
+  studentId     String   @map("student_id")
+  contactStatus String   @default("NONE") @map("contact_status") // NONE | CALLED | PROMISED | NO_ANSWER | REFUSED
+  note          String?
+  updatedById   String?  @map("updated_by_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, studentId])
+  @@map("debtor_notes")
+}

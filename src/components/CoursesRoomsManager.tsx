@@ -6,6 +6,19 @@ import { sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions from '@/components/ui/RowActions';
+import { PRICING_LABELS, type PricingType } from '@/lib/billing';
+
+const PRICING_OPTIONS = (['MONTHLY', 'PER_LESSON', 'PACKAGE'] as const).map((v) => ({
+  value: v,
+  label: PRICING_LABELS[v],
+}));
+
+function coursePriceLabel(c: CourseRow): string {
+  const fmt = (n: number | null) => (n ?? 0).toLocaleString('ru-RU');
+  if (c.pricingType === 'PER_LESSON') return `${fmt(c.lessonPrice)} so'm / dars`;
+  if (c.pricingType === 'PACKAGE') return `${fmt(c.packagePrice)} so'm / ${c.packageLessons ?? 0} dars`;
+  return `${fmt(c.monthlyFee)} so'm / oy`;
+}
 
 interface CourseRow {
   id: string;
@@ -13,6 +26,10 @@ interface CourseRow {
   description: string | null;
   monthlyFee: number;
   durationMonths: number;
+  pricingType: PricingType;
+  lessonPrice: number | null;
+  packagePrice: number | null;
+  packageLessons: number | null;
   _count: { groups: number };
 }
 
@@ -77,6 +94,11 @@ export default function CoursesRoomsManager() {
   const [courseName, setCourseName] = useState('');
   const [monthlyFee, setMonthlyFee] = useState('');
   const [durationMonths, setDurationMonths] = useState('');
+  const [pricingType, setPricingType] = useState<PricingType>('MONTHLY');
+  const [lessonPrice, setLessonPrice] = useState('');
+  const [packagePrice, setPackagePrice] = useState('');
+  const [packageLessons, setPackageLessons] = useState('');
+  const [courseError, setCourseError] = useState('');
   const [savingCourse, setSavingCourse] = useState(false);
 
   const [roomName, setRoomName] = useState('');
@@ -114,22 +136,31 @@ export default function CoursesRoomsManager() {
   async function handleCreateCourse(e: React.FormEvent) {
     e.preventDefault();
     setSavingCourse(true);
+    setCourseError('');
     try {
       const res = await fetch('/api/courses', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: courseName,
-          monthlyFee: Number(monthlyFee),
+          monthlyFee: Number(monthlyFee || 0),
           durationMonths: Number(durationMonths),
           branchId: branchId || null,
+          pricingType,
+          lessonPrice: lessonPrice || null,
+          packagePrice: packagePrice || null,
+          packageLessons: packageLessons || null,
         }),
       });
       const data = await res.json();
       if (res.ok) {
         setCourses((prev) => [data.course, ...prev]);
         setCourseName('');
+      } else {
+        setCourseError(data.error || "Kursni saqlab bo'lmadi");
       }
+    } catch {
+      setCourseError('Server bilan aloqa uzildi');
     } finally {
       setSavingCourse(false);
     }
@@ -184,10 +215,55 @@ export default function CoursesRoomsManager() {
               placeholder="Kurs nomi (IELTS)"
               className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
             />
+            <select
+              value={pricingType}
+              onChange={(e) => setPricingType(e.target.value as PricingType)}
+              aria-label="To'lov turi"
+              className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-blue-500"
+            >
+              {PRICING_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            {pricingType === 'PER_LESSON' && (
+              <input
+                type="number"
+                required
+                min={1}
+                value={lessonPrice}
+                onChange={(e) => setLessonPrice(e.target.value)}
+                placeholder="Bitta dars narxi (so'm)"
+                className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              />
+            )}
+            {pricingType === 'PACKAGE' && (
+              <>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={packagePrice}
+                  onChange={(e) => setPackagePrice(e.target.value)}
+                  placeholder="Paket narxi (so'm)"
+                  className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                />
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={packageLessons}
+                  onChange={(e) => setPackageLessons(e.target.value)}
+                  placeholder="Darslar soni"
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                />
+              </>
+            )}
             <input
               type="number"
               onFocus={(e) => e.currentTarget.select()}
-              required
+              required={pricingType === 'MONTHLY'}
               min={0}
               value={monthlyFee}
               onChange={(e) => setMonthlyFee(e.target.value)}
@@ -213,6 +289,11 @@ export default function CoursesRoomsManager() {
               Qo&apos;shish
             </button>
           </form>
+          {courseError && (
+            <p role="alert" className="text-sm text-red-600">
+              {courseError}
+            </p>
+          )}
 
           {loading ? (
             <div className="space-y-2">
@@ -232,8 +313,11 @@ export default function CoursesRoomsManager() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-bold text-blue-600 whitespace-nowrap">
-                      {c.monthlyFee.toLocaleString('ru-RU')} so&apos;m
+                    <span className="text-sm font-bold text-blue-600 whitespace-nowrap text-right">
+                      {coursePriceLabel(c)}
+                      <span className="block text-[11px] font-medium text-slate-400">
+                        {PRICING_LABELS[c.pricingType]}
+                      </span>
                     </span>
                     <RowActions
                       onEdit={() => setEditCourse(c)}
@@ -331,10 +415,36 @@ export default function CoursesRoomsManager() {
           monthlyFee: String(editCourse?.monthlyFee ?? ''),
           durationMonths: String(editCourse?.durationMonths ?? ''),
           description: editCourse?.description || '',
+          pricingType: editCourse?.pricingType || 'MONTHLY',
+          lessonPrice: editCourse?.lessonPrice != null ? String(editCourse.lessonPrice) : '',
+          packagePrice: editCourse?.packagePrice != null ? String(editCourse.packagePrice) : '',
+          packageLessons: editCourse?.packageLessons != null ? String(editCourse.packageLessons) : '',
         }}
         fields={[
           { name: 'name', label: 'Kurs nomi', required: true, full: true },
+          { name: 'pricingType', label: "To'lov turi", type: 'select', options: PRICING_OPTIONS },
           { name: 'monthlyFee', label: "Oylik narx (so'm)", type: 'number', required: true, min: 0 },
+          {
+            name: 'lessonPrice',
+            label: "Bitta dars narxi (so'm)",
+            type: 'number',
+            min: 1,
+            showIf: (v) => v.pricingType === 'PER_LESSON',
+          },
+          {
+            name: 'packagePrice',
+            label: "Paket narxi (so'm)",
+            type: 'number',
+            min: 1,
+            showIf: (v) => v.pricingType === 'PACKAGE',
+          },
+          {
+            name: 'packageLessons',
+            label: 'Paketdagi darslar soni',
+            type: 'number',
+            min: 1,
+            showIf: (v) => v.pricingType === 'PACKAGE',
+          },
           { name: 'durationMonths', label: 'Davomiyligi (oy)', type: 'number', required: true, min: 1 },
           { name: 'description', label: 'Tavsif', type: 'textarea' },
         ]}
