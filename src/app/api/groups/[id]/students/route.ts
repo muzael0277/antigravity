@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
+import { onGroupJoined } from '@/lib/messages';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
@@ -82,6 +83,20 @@ export async function POST(
         date,
         actorId: user.id,
       });
+      const toGroup = await prisma.group.findFirst({
+        where: { id: toGroupId, centerId: user.centerId },
+        select: { name: true },
+      });
+      const centerId = user.centerId;
+      after(() =>
+        onGroupJoined({
+          centerId,
+          enrollmentId: enrollment.id,
+          groupName: toGroup?.name ?? '',
+          studentId,
+          startDate: date,
+        })
+      );
       return NextResponse.json({ enrollment, charged }, { status: 201 });
     }
 
@@ -103,6 +118,12 @@ export async function POST(
       startDate,
       actorId: user.id,
     });
+
+    // Avtomatik SMS/Telegram ("Guruhga qo'shildi" qoidasi yoqilgan bo'lsa), javobni kechiktirmaydi
+    const centerId = user.centerId;
+    after(() =>
+      onGroupJoined({ centerId, enrollmentId: enrollment.id, groupName: group.name, studentId, startDate })
+    );
 
     return NextResponse.json({ enrollment, charged }, { status: 201 });
   } catch (error) {

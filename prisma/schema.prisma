@@ -120,6 +120,10 @@ model Center {
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
   salaryRates           SalaryRate[]
+  messageSettings       MessageSettings?
+  messageTemplates      MessageTemplate[]
+  messageRules          MessageRule[]
+  messageLogs           MessageLog[]
 
   @@map("centers")
 }
@@ -193,6 +197,7 @@ model User {
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
   salaryRates           SalaryRate[]           @relation("StaffSalaryRates")
+  birthDate             String?                @map("birth_date") // YYYY-MM-DD (tug'ilgan kun tabrigi uchun)
 
   @@index([centerId])
   @@index([branchId])
@@ -911,4 +916,94 @@ model SalaryRate {
 
   @@index([centerId, userId])
   @@map("salary_rates")
+}
+
+/// SMS provayder sozlamalari (markaz admini Sozlamalar sahifasida kiritadi). Parol va token shifrlangan.
+model MessageSettings {
+  id                  String    @id @default(cuid())
+  centerId            String    @unique @map("center_id")
+  provider            String    @default("ESKIZ") // hozircha faqat ESKIZ
+  eskizEmail          String?   @map("eskiz_email")
+  eskizPasswordSealed String?   @map("eskiz_password_sealed") // sealSecret
+  eskizFrom           String?   @map("eskiz_from") // jo'natuvchi nomi (nick), standart "4546"
+  eskizTokenSealed    String?   @map("eskiz_token_sealed") // sealSecret, keshlangan token
+  eskizTokenAt        DateTime? @map("eskiz_token_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@map("message_settings")
+}
+
+/// SMS / Telegram xabar shabloni. O'zgaruvchilar: {student} {group} {date} {balance} {debt} {amount} {school}
+model MessageTemplate {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  name        String
+  text        String   @db.Text
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId])
+  @@map("message_templates")
+}
+
+/// Avtomatik xabar qoidasi (markaz bo'yicha bitta hodisaga bitta qoida)
+model MessageRule {
+  id           String   @id @default(cuid())
+  centerId     String   @map("center_id")
+  event        String // PAYMENT | GROUP_ADD | DEBT | ABSENT | BIRTHDAY
+  enabled      Boolean  @default(false)
+  sendSms      Boolean  @default(true) @map("send_sms")
+  sendTelegram Boolean  @default(false) @map("send_telegram")
+  toStudent    Boolean  @default(true) @map("to_student")
+  toParent     Boolean  @default(true) @map("to_parent")
+  studentText  String?  @map("student_text") @db.Text
+  parentText   String?  @map("parent_text") @db.Text
+  daysOfMonth  String?  @map("days_of_month") // DEBT: "5,20" (bo'sh = har kuni)
+  minDebt      Int?     @map("min_debt") // DEBT: shu summadan katta qarz bo'lsa
+  updatedById  String?  @map("updated_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, event])
+  @@map("message_rules")
+}
+
+/// Har bir yuborilgan (yoki sinov rejimida yozilgan) xabar: SMS va Telegram
+model MessageLog {
+  id            String    @id @default(cuid())
+  centerId      String    @map("center_id")
+  channel       String // SMS | TELEGRAM
+  kind          String // AUTO | BULK
+  event         String? // AUTO: PAYMENT | GROUP_ADD | DEBT | ABSENT | BIRTHDAY
+  batchId       String?   @map("batch_id") // BULK: bitta yuborish
+  recipientType String    @map("recipient_type") // STUDENT | PARENT | LEAD
+  userId        String?   @map("user_id") // qabul qiluvchi foydalanuvchi (FK emas: tarix saqlanadi)
+  studentId     String?   @map("student_id") // xabar kim haqida
+  leadId        String?   @map("lead_id")
+  recipientName String?   @map("recipient_name")
+  phone         String?
+  telegramId    String?   @map("telegram_id")
+  text          String    @db.Text
+  parts         Int       @default(1)
+  status        String    @default("PENDING") // PENDING | SENT | DRY_RUN | FAILED | SKIPPED
+  error         String?
+  providerId    String?   @map("provider_id")
+  dedupeKey     String?   @unique @map("dedupe_key") // takror yubormaslik (AUTO)
+  sentById      String?   @map("sent_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  sentAt        DateTime? @map("sent_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, createdAt])
+  @@index([centerId, batchId])
+  @@map("message_logs")
 }

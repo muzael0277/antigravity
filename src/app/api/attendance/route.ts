@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { notifyAbsences } from '@/lib/notify';
+import { onAbsences } from '@/lib/messages';
 import { AttendanceStatus, HomeworkGrade } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -207,7 +207,9 @@ export async function POST(req: NextRequest) {
     });
 
     if (toNotify.length > 0) {
-      after(() => notifyAbsences(group.name, lessonDate, toNotify));
+      after(() =>
+        onAbsences({ centerId, groupId, groupName: group.name, lessonDate, items: toNotify })
+      );
     }
 
     // Darsbay / paket narxli guruhlarda hisob yoziladi (xato davomatni saqlashga to'sqinlik qilmaydi,

@@ -28,6 +28,7 @@ interface UserRow {
   role: Role;
   isActive: boolean;
   branch: { id: string; name: string } | null;
+  birthDate?: string | null;
 }
 
 interface BranchOption {
@@ -96,6 +97,7 @@ export default function UsersManager({
       phone: values.phone || null,
       email: values.email || null,
       branchId: values.branchId || null,
+      birthDate: values.birthDate || null,
     };
     if (values.role && values.role !== editing.role) payload.role = values.role;
     if (values.password) payload.password = values.password;
@@ -522,6 +524,7 @@ export default function UsersManager({
           role: editing?.role || '',
           branchId: editing?.branch?.id || '',
           password: '',
+          birthDate: editing?.birthDate || '',
         }}
         fields={[
           { name: 'fullName', label: 'Ism va familiya', required: true, full: true },
@@ -548,6 +551,12 @@ export default function UsersManager({
               { value: '', label: '— Tanlanmagan —' },
               ...branches.map((b) => ({ value: b.id, label: b.name })),
             ],
+          },
+          {
+            name: 'birthDate',
+            label: "Tug'ilgan sana",
+            type: 'date',
+            hint: "Ixtiyoriy. Tug'ilgan kun tabrigi (Xabarlar → Avtomatik) uchun.",
           },
           {
             name: 'password',
