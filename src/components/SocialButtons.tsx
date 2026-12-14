@@ -21,7 +21,7 @@ export function SocialErrorBanner() {
   const message = code ? SOCIAL_ERRORS[code] : null;
   if (!message) return null;
   return (
-    <div role="alert" className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+    <div role="alert" className="mb-4 p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
       {message}
     </div>
   );
@@ -135,13 +135,13 @@ function TelegramFlowBody({
   }, [purpose]);
 
   return (
-    <div className="space-y-4 text-sm text-slate-600">
+    <div className="space-y-4 text-sm text-fg-2">
       {error ? (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700">
+        <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink">
           {error}
         </div>
       ) : starting ? (
-        <div className="flex items-center gap-2 text-slate-500">
+        <div className="flex items-center gap-2 text-muted">
           <Loader2 className="w-4 h-4 animate-spin" /> Tayyorlanmoqda…
         </div>
       ) : (
@@ -160,13 +160,13 @@ function TelegramFlowBody({
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold transition"
+            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-info hover:bg-info-hover text-white font-semibold transition"
           >
             <Send className="w-4 h-4" />
             Telegram botni ochish
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
-          <p className="flex items-center justify-center gap-2 text-xs text-slate-400">
+          <p className="flex items-center justify-center gap-2 text-xs text-muted">
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
             Tasdiqlash kutilmoqda…
           </p>
@@ -186,7 +186,7 @@ export default function SocialButtons() {
       <div className="grid grid-cols-2 gap-3">
         <a
           href="/api/auth/google"
-          className="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-center gap-2 transition"
+          className="py-2.5 px-3 rounded-xl border border-border hover:bg-surface-2 text-xs font-medium text-fg-2 flex items-center justify-center gap-2 transition"
         >
           <GoogleIcon />
           Google
@@ -194,9 +194,9 @@ export default function SocialButtons() {
         <button
           type="button"
           onClick={() => setTgOpen(true)}
-          className="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 flex items-center justify-center gap-2 transition cursor-pointer"
+          className="py-2.5 px-3 rounded-xl border border-border hover:bg-surface-2 text-xs font-medium text-fg-2 flex items-center justify-center gap-2 transition cursor-pointer"
         >
-          <Send className="w-3.5 h-3.5 text-sky-500" />
+          <Send className="w-3.5 h-3.5 text-info-ink" />
           Telegram
         </button>
       </div>

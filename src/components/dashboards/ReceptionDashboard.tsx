@@ -8,6 +8,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import StatCard from '@/components/ui/StatCard';
+import EmptyState from '@/components/ui/EmptyState';
 
 export interface ReceptionDashboardProps {
   centerName: string;
@@ -37,7 +39,7 @@ export interface ReceptionDashboardProps {
 export default function ReceptionDashboard(props: ReceptionDashboardProps) {
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div className="bg-gradient-to-r from-cyan-600 to-blue-600 rounded-2xl p-6 sm:p-7 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-cyan-700 to-blue-700 rounded-2xl p-6 sm:p-7 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <p className="text-cyan-100 text-xs sm:text-sm font-medium">
             {props.centerName} &bull; Qabulxona (Reception)
@@ -52,7 +54,7 @@ export default function ReceptionDashboard(props: ReceptionDashboardProps) {
         <div className="flex flex-wrap gap-2.5">
           <Link
             href="/dashboard/users"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-cyan-700 hover:bg-cyan-50 text-sm font-semibold transition"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface text-info-ink hover:bg-info-soft text-sm font-semibold transition"
           >
             <UserPlus className="w-4 h-4" />
             O&apos;quvchi qo&apos;shish
@@ -67,62 +69,58 @@ export default function ReceptionDashboard(props: ReceptionDashboardProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Aktiv o&apos;quvchilar</span>
-          <p className="text-2xl font-bold text-slate-900 mt-2 flex items-center gap-2">
-            <Users className="w-5 h-5 text-blue-600" />
-            {props.studentsCount}
-          </p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Faol guruhlar</span>
-          <p className="text-2xl font-bold text-slate-900 mt-2 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-indigo-600" />
-            {props.groupsCount}
-          </p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Yangi lidlar</span>
-          <p className="text-2xl font-bold text-cyan-600 mt-2 flex items-center gap-2">
-            <Megaphone className="w-5 h-5" />
-            {props.newLeadsCount}
-          </p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">
-            Qarzdorlar ({props.debtorsCount} ta)
-          </span>
-          <p className="text-xl font-bold text-amber-600 mt-2 flex items-center gap-1.5">
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            {props.totalDebt.toLocaleString('ru-RU')} so&apos;m
-          </p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          label={<>Aktiv o&apos;quvchilar</>}
+          value={props.studentsCount}
+          icon={<Users />}
+          tone="primary"
+        />
+        <StatCard
+          label={<>Faol guruhlar</>}
+          value={props.groupsCount}
+          icon={<GraduationCap />}
+          tone="primary"
+        />
+        <StatCard
+          label={<>Yangi lidlar</>}
+          value={props.newLeadsCount}
+          icon={<Megaphone />}
+          tone="info"
+          colorValue
+        />
+        <StatCard
+          label={<>Qarzdorlar ({props.debtorsCount} ta)</>}
+          value={<>{props.totalDebt.toLocaleString('ru-RU')} so&apos;m</>}
+          icon={<AlertCircle />}
+          tone="warning"
+          colorValue
+        />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">Guruhlar jadvali</h2>
-            <Link href="/dashboard/groups" className="text-xs font-semibold text-blue-600 hover:underline">
+        <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+            <h2 className="font-bold text-fg">Guruhlar jadvali</h2>
+            <Link href="/dashboard/groups" className="text-xs font-semibold text-primary-ink hover:underline">
               Hammasi
             </Link>
           </div>
           {props.todayGroups.length === 0 ? (
-            <p className="p-6 text-sm text-slate-400 text-center">Hali guruhlar yo&apos;q.</p>
+            <EmptyState compact title={<>Hali guruhlar yo&apos;q.</>} />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border-subtle">
               {props.todayGroups.map((g) => (
                 <div key={g.id} className="px-5 py-3 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-slate-800">
-                      {g.name} &bull; <span className="text-slate-500 font-normal">{g.courseName}</span>
+                    <p className="text-sm font-semibold text-fg">
+                      {g.name} &bull; <span className="text-muted font-normal">{g.courseName}</span>
                     </p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-muted">
                       Ustoz: {g.teacherName} {g.roomName ? `• ${g.roomName}` : ''}
                     </p>
                   </div>
-                  <span className="text-xs font-medium text-slate-600 flex items-center gap-1">
+                  <span className="text-xs font-medium text-fg-2 flex items-center gap-1">
                     <Clock className="w-3.5 h-3.5" />
                     {g.startTime}–{g.endTime}
                   </span>
@@ -132,24 +130,24 @@ export default function ReceptionDashboard(props: ReceptionDashboardProps) {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="font-bold text-slate-900">Bog&apos;lanish kerak bo&apos;lgan yangi lidlar</h2>
-            <Link href="/dashboard/leads" className="text-xs font-semibold text-blue-600 hover:underline">
+        <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+            <h2 className="font-bold text-fg">Bog&apos;lanish kerak bo&apos;lgan yangi lidlar</h2>
+            <Link href="/dashboard/leads" className="text-xs font-semibold text-primary-ink hover:underline">
               Lidlar bo&apos;limi
             </Link>
           </div>
           {props.newLeads.length === 0 ? (
-            <p className="p-6 text-sm text-slate-400 text-center">Yangi lidlar yo&apos;q.</p>
+            <EmptyState compact title={<>Yangi lidlar yo&apos;q.</>} />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border-subtle">
               {props.newLeads.map((l) => (
                 <div key={l.id} className="px-5 py-3 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-slate-800">{l.fullName}</p>
-                    <p className="text-xs text-slate-400">{l.courseName || 'Kurs ko\'rsatilmagan'}</p>
+                    <p className="text-sm font-semibold text-fg">{l.fullName}</p>
+                    <p className="text-xs text-muted">{l.courseName || 'Kurs ko\'rsatilmagan'}</p>
                   </div>
-                  <span className="text-xs font-semibold text-blue-600">{l.phone}</span>
+                  <span className="text-xs font-semibold text-primary-ink">{l.phone}</span>
                 </div>
               ))}
             </div>

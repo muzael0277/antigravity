@@ -7,6 +7,7 @@ import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions from '@/components/ui/RowActions';
 import { PRICING_LABELS, type PricingType } from '@/lib/billing';
+import { PageTitle } from '@/components/ui/PageHeader';
 
 const PRICING_OPTIONS = (['MONTHLY', 'PER_LESSON', 'PACKAGE'] as const).map((v) => ({
   value: v,
@@ -191,35 +192,34 @@ export default function CoursesRoomsManager() {
 
   return (
     <div className="space-y-8 animate-fade-in-up">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Kurslar va Xonalar</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          O&apos;quv yo&apos;nalishlari, oylik narxlar va dars o&apos;tiladigan xonalarni sozlang.
-        </p>
-      </div>
+      <PageTitle
+        icon={<BookOpen />}
+        title="Kurslar va Xonalar"
+        description={<>O&apos;quv yo&apos;nalishlari, oylik narxlar va dars o&apos;tiladigan xonalarni sozlang.</>}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Kurslar bo'limi */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-blue-600" />
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-5">
+          <h2 className="text-lg font-bold text-fg flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-primary-ink" />
             Kurslar
           </h2>
 
           <form onSubmit={handleCreateCourse} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
+            <input aria-label="Kurs nomi (IELTS)"
               type="text"
               required
               value={courseName}
               onChange={(e) => setCourseName(e.target.value)}
               placeholder="Kurs nomi (IELTS)"
-              className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <select
               value={pricingType}
               onChange={(e) => setPricingType(e.target.value as PricingType)}
               aria-label="To'lov turi"
-              className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-blue-500"
+              className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               {PRICING_OPTIONS.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -228,39 +228,39 @@ export default function CoursesRoomsManager() {
               ))}
             </select>
             {pricingType === 'PER_LESSON' && (
-              <input
+              <input aria-label="Bitta dars narxi (so'm)"
                 type="number"
                 required
                 min={1}
                 value={lessonPrice}
                 onChange={(e) => setLessonPrice(e.target.value)}
                 placeholder="Bitta dars narxi (so'm)"
-                className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             )}
             {pricingType === 'PACKAGE' && (
               <>
-                <input
+                <input aria-label="Paket narxi (so'm)"
                   type="number"
                   required
                   min={1}
                   value={packagePrice}
                   onChange={(e) => setPackagePrice(e.target.value)}
                   placeholder="Paket narxi (so'm)"
-                  className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                  className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
-                <input
+                <input aria-label="Darslar soni"
                   type="number"
                   required
                   min={1}
                   value={packageLessons}
                   onChange={(e) => setPackageLessons(e.target.value)}
                   placeholder="Darslar soni"
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                  className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </>
             )}
-            <input
+            <input aria-label="Oylik narx (so'm)"
               type="number"
               onFocus={(e) => e.currentTarget.select()}
               required={pricingType === 'MONTHLY'}
@@ -268,9 +268,9 @@ export default function CoursesRoomsManager() {
               value={monthlyFee}
               onChange={(e) => setMonthlyFee(e.target.value)}
               placeholder="Oylik narx (so'm)"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <input
+            <input aria-label="Oy"
               type="number"
               onFocus={(e) => e.currentTarget.select()}
               required
@@ -278,19 +278,19 @@ export default function CoursesRoomsManager() {
               value={durationMonths}
               onChange={(e) => setDurationMonths(e.target.value)}
               placeholder="Oy"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <button
               type="submit"
               disabled={savingCourse}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {savingCourse ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               Qo&apos;shish
             </button>
           </form>
           {courseError && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger-ink">
               {courseError}
             </p>
           )}
@@ -301,21 +301,21 @@ export default function CoursesRoomsManager() {
               <div className="h-12 rounded-xl skeleton-shimmer" />
             </div>
           ) : courses.length === 0 ? (
-            <p className="text-sm text-slate-400">Hozircha kurslar yo&apos;q.</p>
+            <p className="text-sm text-muted">Hozircha kurslar yo&apos;q.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border-subtle">
               {courses.map((c) => (
                 <div key={c.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 text-sm truncate">{c.name}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="font-semibold text-fg text-sm truncate">{c.name}</p>
+                    <p className="text-xs text-muted">
                       {c.durationMonths} oy &bull; {c._count.groups} ta guruh
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-bold text-blue-600 whitespace-nowrap text-right">
+                    <span className="text-sm font-bold text-primary-ink whitespace-nowrap text-right">
                       {coursePriceLabel(c)}
-                      <span className="block text-[11px] font-medium text-slate-400">
+                      <span className="block text-[11px] font-medium text-muted">
                         {PRICING_LABELS[c.pricingType]}
                       </span>
                     </span>
@@ -331,22 +331,22 @@ export default function CoursesRoomsManager() {
         </div>
 
         {/* Xonalar bo'limi */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
-          <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <DoorOpen className="w-5 h-5 text-indigo-600" />
+        <div className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-5">
+          <h2 className="text-lg font-bold text-fg flex items-center gap-2">
+            <DoorOpen className="w-5 h-5 text-primary-ink" />
             Xonalar
           </h2>
 
           <form onSubmit={handleCreateRoom} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
+            <input aria-label="Xona (101-xona)"
               type="text"
               required
               value={roomName}
               onChange={(e) => setRoomName(e.target.value)}
               placeholder="Xona (101-xona)"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <input
+            <input aria-label="Sig'imi"
               type="number"
               onFocus={(e) => e.currentTarget.select()}
               required
@@ -354,12 +354,12 @@ export default function CoursesRoomsManager() {
               value={capacity}
               onChange={(e) => setCapacity(e.target.value)}
               placeholder="Sig'imi"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <select
+            <select aria-label="Filial"
               value={branchId}
               onChange={(e) => setBranchId(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-blue-500"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -370,7 +370,7 @@ export default function CoursesRoomsManager() {
             <button
               type="submit"
               disabled={savingRoom}
-              className="sm:col-span-3 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              className="sm:col-span-3 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               {savingRoom ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
               Xona qo&apos;shish
@@ -383,17 +383,17 @@ export default function CoursesRoomsManager() {
               <div className="h-12 rounded-xl skeleton-shimmer" />
             </div>
           ) : rooms.length === 0 ? (
-            <p className="text-sm text-slate-400">Hozircha xonalar yo&apos;q.</p>
+            <p className="text-sm text-muted">Hozircha xonalar yo&apos;q.</p>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border-subtle">
               {rooms.map((r) => (
                 <div key={r.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 text-sm truncate">{r.name}</p>
-                    <p className="text-xs text-slate-500">{r.branch.name}</p>
+                    <p className="font-semibold text-fg text-sm truncate">{r.name}</p>
+                    <p className="text-xs text-muted">{r.branch.name}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 whitespace-nowrap">
+                    <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-primary-soft text-primary-ink whitespace-nowrap">
                       {r.capacity} o&apos;rin
                     </span>
                     <RowActions onEdit={() => setEditRoom(r)} onDelete={() => setRemoveRoom(r)} />
@@ -456,7 +456,7 @@ export default function CoursesRoomsManager() {
         onConfirm={confirmRemoveCourse}
         message={
           <>
-            <b className="text-slate-900">{removeCourse?.name}</b> kursi o&apos;chiriladi. Kursda
+            <b className="text-fg">{removeCourse?.name}</b> kursi o&apos;chiriladi. Kursda
             guruhlar bo&apos;lsa, avval ularni o&apos;chirish kerak.
           </>
         }
@@ -479,7 +479,7 @@ export default function CoursesRoomsManager() {
         onConfirm={confirmRemoveRoom}
         message={
           <>
-            <b className="text-slate-900">{removeRoom?.name}</b> o&apos;chiriladi. Shu xonadagi
+            <b className="text-fg">{removeRoom?.name}</b> o&apos;chiriladi. Shu xonadagi
             guruhlar xonasiz qoladi.
           </>
         }

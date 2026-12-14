@@ -38,12 +38,12 @@ export default function RunChargesButton({ onDone }: { onDone?: () => void }) {
         type="button"
         onClick={run}
         disabled={busy}
-        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
       >
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Calculator className="w-4 h-4" />}
         Muddati kelganlarni hisoblash
       </button>
-      {message && <p className="text-xs text-slate-500 max-w-xs text-right">{message}</p>}
+      {message && <p className="text-xs text-muted max-w-xs text-right">{message}</p>}
     </div>
   );
 }

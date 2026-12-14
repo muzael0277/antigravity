@@ -19,6 +19,8 @@ import { sendJson } from '@/lib/fetch-json';
 import { uz } from '@/i18n/uz';
 import { fetchJson } from '@/lib/fetch-json';
 import ExcelTools from '@/components/ExcelTools';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface UserRow {
   id: string;
@@ -190,20 +192,16 @@ export default function UsersManager({
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <UsersIcon className="w-6 h-6 text-blue-600" />
-            {uz.nav.users}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Markazingizdagi barcha xodimlar, o&apos;qituvchilar, o&apos;quvchilar va ota-onalar.
-          </p>
-        </div>
+        <PageTitle
+          icon={<UsersIcon />}
+          title={uz.nav.users}
+          description={<>Markazingizdagi barcha xodimlar, o&apos;qituvchilar, o&apos;quvchilar va ota-onalar.</>}
+        />
 
         {creatableRoles.length > 0 && (
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Yangi foydalanuvchi
@@ -256,68 +254,68 @@ export default function UsersManager({
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-fade-in-up"
+          className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-4 animate-fade-in-up"
         >
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <UserPlus className="w-4 h-4 text-blue-600" />
+          <h2 className="text-base font-bold text-fg flex items-center gap-2">
+            <UserPlus className="w-4 h-4 text-primary-ink" />
             Markazga yangi a&apos;zo qo&apos;shish
           </h2>
 
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Ism va familiya *
               </label>
-              <input
+              <input aria-label="Ism va familiya"
                 type="text"
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Karimov Sardor"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Telefon raqam
               </label>
-              <input
+              <input aria-label="Telefon raqam"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+998901234567"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Email (ixtiyoriy)
               </label>
-              <input
+              <input aria-label="Email (ixtiyoriy)"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="user@markaz.uz"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Rol *
               </label>
-              <select
+              <select aria-label="Rol"
                 value={role}
                 onChange={(e) => setRole(e.target.value as Role)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 bg-white"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary bg-surface focus:ring-2 focus:ring-primary/20"
               >
                 {creatableRoles.map((r) => (
                   <option key={r} value={r}>
@@ -328,13 +326,13 @@ export default function UsersManager({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Filial
               </label>
-              <select
+              <select aria-label="Filial"
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 bg-white"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary bg-surface focus:ring-2 focus:ring-primary/20"
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -345,17 +343,17 @@ export default function UsersManager({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Parol *
               </label>
-              <input
+              <input aria-label="Parol"
                 type="password"
                 required
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Kamida 6 ta belgi"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
           </div>
@@ -364,14 +362,14 @@ export default function UsersManager({
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-fg-2 hover:bg-surface-2 cursor-pointer"
             >
               Bekor qilish
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Saqlash
@@ -382,21 +380,21 @@ export default function UsersManager({
 
       <div className="flex flex-col md:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ism, telefon yoki email bo'yicha qidirish..."
             aria-label="Foydalanuvchilarni qidirish"
-            className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+            className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
         </div>
         <select
           value={roleFilter}
           onChange={(e) => setRoleFilter(e.target.value as 'ALL' | Role)}
           aria-label="Rol bo'yicha filtr"
-          className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-blue-500"
+          className="px-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
         >
           <option value="ALL">Barcha rollar</option>
           {presentRoles.map((r) => (
@@ -409,7 +407,7 @@ export default function UsersManager({
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')}
           aria-label="Holat bo'yicha filtr"
-          className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-blue-500"
+          className="px-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
         >
           <option value="ALL">Barcha holatlar</option>
           <option value="ACTIVE">Faol</option>
@@ -417,7 +415,7 @@ export default function UsersManager({
         </select>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
         {loading ? (
           <div className="p-6 space-y-3">
             <div className="h-10 rounded-xl skeleton-shimmer" />
@@ -425,68 +423,66 @@ export default function UsersManager({
             <div className="h-10 rounded-xl skeleton-shimmer" />
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            {users.length === 0
+          <EmptyState compact title={users.length === 0
               ? "Hozircha foydalanuvchilar yo'q."
-              : "Qidiruv bo'yicha hech narsa topilmadi."}
-          </div>
+              : "Qidiruv bo'yicha hech narsa topilmadi."} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>
-                  <th className="px-5 py-3.5 font-semibold">Ism familiya</th>
-                  <th className="px-5 py-3.5 font-semibold">Rol</th>
-                  <th className="px-5 py-3.5 font-semibold hidden sm:table-cell">Telefon / Email</th>
-                  <th className="px-5 py-3.5 font-semibold hidden md:table-cell">Filial</th>
-                  <th className="px-5 py-3.5 font-semibold">Holat</th>
-                  <th className="px-3 py-3.5 font-semibold text-right relative">
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Ism familiya</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Rol</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold hidden sm:table-cell">Telefon / Email</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold hidden md:table-cell">Filial</th>
+                  <th scope="col" className="px-5 py-3.5 font-semibold">Holat</th>
+                  <th scope="col" className="px-3 py-3.5 font-semibold text-right relative">
                     <span className="sr-only">Amallar</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {filtered.map((u) => (
                   <tr
                     key={u.id}
-                    className={`hover:bg-slate-50/70 transition ${u.isActive ? '' : 'opacity-60'}`}
+                    className={`hover:bg-surface-2/70 transition ${u.isActive ? '' : 'opacity-60'}`}
                   >
-                    <td className="px-5 py-3.5 font-medium text-slate-900">
+                    <td className="px-5 py-3.5 font-medium text-fg">
                       {u.role === 'STUDENT' ? (
-                        <Link href={`/dashboard/users/${u.id}`} className="hover:text-blue-600 hover:underline">
+                        <Link href={`/dashboard/users/${u.id}`} className="hover:text-primary-ink hover:underline">
                           {u.fullName}
                         </Link>
                       ) : (
                         u.fullName
                       )}
                       {u.id === currentUserId && (
-                        <span className="ml-1.5 text-[11px] font-normal text-slate-400">(siz)</span>
+                        <span className="ml-1.5 text-[11px] font-normal text-muted">(siz)</span>
                       )}
-                      <div className="sm:hidden text-xs font-normal text-slate-500 mt-0.5">
+                      <div className="sm:hidden text-xs font-normal text-muted mt-0.5">
                         {u.phone || u.email || '—'}
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 whitespace-nowrap">
+                      <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-soft text-primary-ink whitespace-nowrap">
                         {uz.roles[u.role]}
                         {u.customRole && !u.customRole.archivedAt && ` · ${u.customRole.name}`}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600 hidden sm:table-cell">
+                    <td className="px-5 py-3.5 text-fg-2 hidden sm:table-cell">
                       {u.phone || u.email || '—'}
                     </td>
-                    <td className="px-5 py-3.5 text-slate-500 hidden md:table-cell">
+                    <td className="px-5 py-3.5 text-muted hidden md:table-cell">
                       {u.branch?.name || '—'}
                     </td>
                     <td className="px-5 py-3.5">
                       {u.isActive ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success-ink">
+                          <span className="w-1.5 h-1.5 rounded-full bg-success" />
                           Faol
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                          <span className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted">
+                          <span className="w-1.5 h-1.5 rounded-full bg-muted" />
                           Faol emas
                         </span>
                       )}
@@ -519,7 +515,7 @@ export default function UsersManager({
                 ))}
               </tbody>
             </table>
-            <div className="px-5 py-3 border-t border-slate-100 text-xs text-slate-500">
+            <div className="px-5 py-3 border-t border-border-subtle text-xs text-muted">
               {filtered.length} / {users.length} ta foydalanuvchi
             </div>
           </div>
@@ -609,13 +605,13 @@ export default function UsersManager({
         message={
           toggling?.isActive ? (
             <>
-              <b className="text-slate-900">{toggling.fullName}</b> tizimga kira olmaydi va
+              <b className="text-fg">{toggling.fullName}</b> tizimga kira olmaydi va
               ro&apos;yxatlarda ko&apos;rinmaydi. Ma&apos;lumotlari (to&apos;lovlar, davomat)
               saqlanib qoladi va istalgan vaqtda qayta faollashtirish mumkin.
             </>
           ) : (
             <>
-              <b className="text-slate-900">{toggling?.fullName}</b> qayta tizimga kira oladi.
+              <b className="text-fg">{toggling?.fullName}</b> qayta tizimga kira oladi.
             </>
           )
         }

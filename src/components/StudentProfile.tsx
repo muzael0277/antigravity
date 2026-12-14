@@ -16,6 +16,8 @@ import {
   type PricingType,
 } from '@/lib/billing';
 import { localDateString } from '@/lib/dates';
+import { TableEmpty } from '@/components/ui/Table';
+import { StatusPill } from '@/components/ui/Badge';
 
 interface Ledger {
   student: { id: string; fullName: string; phone: string | null; email: string | null; isActive: boolean };
@@ -165,9 +167,9 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
   }
   if (notFound || !data) {
     return (
-      <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
+      <div className="bg-surface p-10 rounded-2xl border border-border text-center text-sm text-muted">
         O&apos;quvchi topilmadi.{' '}
-        <Link href="/dashboard/users" className="text-blue-600 hover:underline">
+        <Link href="/dashboard/users" className="text-primary-ink hover:underline">
           Ro&apos;yxatga qaytish
         </Link>
       </div>
@@ -185,16 +187,23 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
         <div>
           <Link
             href="/dashboard/users"
-            className="text-xs font-medium text-slate-500 hover:text-slate-800 inline-flex items-center gap-1"
+            className="text-xs font-medium text-muted hover:text-fg inline-flex items-center gap-1"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
             Foydalanuvchilar
           </Link>
-          <h1 className="text-2xl font-bold text-slate-900 mt-1">{student.fullName}</h1>
-          <p className="text-sm text-slate-500 mt-0.5 flex items-center gap-1.5">
+          <h1 className="text-xl sm:text-2xl font-bold text-fg mt-1 flex flex-wrap items-center gap-2">
+            {student.fullName}
+            {negative ? (
+              <StatusPill tone="danger">Qarzdor</StatusPill>
+            ) : (
+              <StatusPill tone="success">Qarzi yo&apos;q</StatusPill>
+            )}
+          </h1>
+          <p className="text-sm text-muted mt-0.5 flex items-center gap-1.5">
             <Phone className="w-3.5 h-3.5" />
             {student.phone || '—'}
-            {!student.isActive && <span className="ml-2 text-xs text-slate-400">(faol emas)</span>}
+            {!student.isActive && <span className="ml-2 text-xs text-muted">(faol emas)</span>}
           </p>
         </div>
         {canManage && (
@@ -202,7 +211,7 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
             <button
               type="button"
               onClick={() => setDialog({ type: 'manual' })}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-danger hover:bg-danger-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <MinusCircle className="w-4 h-4" />
               Balansdan yechish
@@ -211,7 +220,7 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
               type="button"
               disabled={groupOptions.length === 0}
               onClick={() => setDialog({ type: 'freeze' })}
-              className="px-4 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 disabled:opacity-50 text-sky-700 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-info-line bg-info-soft hover:bg-info-soft disabled:opacity-50 text-info-ink text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Snowflake className="w-4 h-4" />
               Muzlatish
@@ -220,7 +229,7 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
               type="button"
               disabled={groupOptions.length === 0}
               onClick={() => setDialog({ type: 'price' })}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 text-slate-700 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-2 disabled:opacity-50 text-fg-2 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Tag className="w-4 h-4" />
               Shaxsiy narx / chegirma
@@ -232,59 +241,59 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div
           className={`p-5 rounded-2xl border shadow-sm ${
-            negative ? 'bg-rose-50 border-rose-200' : 'bg-white border-slate-200/80'
+            negative ? 'bg-danger-soft border-danger-line' : 'bg-surface border-border'
           }`}
         >
-          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
+          <p className="text-xs font-medium text-muted flex items-center gap-1">
             <Wallet className="w-4 h-4" />
             Balans
           </p>
-          <p className={`text-2xl font-bold mt-2 ${negative ? 'text-rose-600' : 'text-emerald-600'}`}>
+          <p className={`text-2xl font-bold mt-2 ${negative ? 'text-danger-ink' : 'text-success-ink'}`}>
             {fmt(balance.balance)} so&apos;m
           </p>
-          {negative && <p className="text-sm font-semibold text-rose-600 mt-1">Qarzi bor</p>}
+          {negative && <p className="text-sm font-semibold text-danger-ink mt-1">Qarzi bor</p>}
         </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">To&apos;langan (balansga kirgan)</p>
-          <p className="text-xl font-bold text-emerald-600 mt-2">{fmt(balance.paid)} so&apos;m</p>
+        <div className="bg-surface p-5 rounded-2xl border border-border shadow-sm">
+          <p className="text-xs font-medium text-muted">To&apos;langan (balansga kirgan)</p>
+          <p className="text-xl font-bold text-success-ink mt-2">{fmt(balance.paid)} so&apos;m</p>
         </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Hisoblangan (qaytarilgandan keyin)</p>
-          <p className="text-xl font-bold text-slate-900 mt-2">
+        <div className="bg-surface p-5 rounded-2xl border border-border shadow-sm">
+          <p className="text-xs font-medium text-muted">Hisoblangan (qaytarilgandan keyin)</p>
+          <p className="text-xl font-bold text-fg mt-2">
             {fmt(balance.charged - balance.refunded)} so&apos;m
           </p>
           {balance.refunded > 0 && (
-            <p className="text-xs text-slate-400 mt-1">qaytarilgan: {fmt(balance.refunded)} so&apos;m</p>
+            <p className="text-xs text-muted mt-1">qaytarilgan: {fmt(balance.refunded)} so&apos;m</p>
           )}
         </div>
       </div>
 
       {/* Guruhlar va narxlar */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">Guruhlar</h2>
+      <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+        <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">Guruhlar</h2>
         {data.enrollments.length === 0 ? (
-          <p className="p-5 text-sm text-slate-400">Guruhga biriktirilmagan.</p>
+          <p className="p-5 text-sm text-muted">Guruhga biriktirilmagan.</p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border-subtle">
             {data.enrollments.map((e) => (
               <div key={e.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <div>
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-fg">
                     {e.group.name}
-                    {!e.group.isActive && <span className="ml-1.5 text-xs text-slate-400">(arxiv)</span>}
+                    {!e.group.isActive && <span className="ml-1.5 text-xs text-muted">(arxiv)</span>}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     {e.group.courseName} • {e.group.teacher} • {e.group.daysOfWeek} • qo&apos;shilgan: {e.joinedAt}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="font-semibold text-slate-800">
+                  <p className="font-semibold text-fg">
                     {fmt(e.pricing.unitPrice)} so&apos;m
                     {e.pricing.unitPrice !== e.pricing.basePrice && (
-                      <span className="ml-1.5 text-xs text-slate-400 line-through">{fmt(e.pricing.basePrice)}</span>
+                      <span className="ml-1.5 text-xs text-muted line-through">{fmt(e.pricing.basePrice)}</span>
                     )}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted">
                     {PRICING_LABELS[e.pricing.pricingType]}
                     {e.pricing.packageLessons ? ` (${e.pricing.packageLessons} dars)` : ''} •{' '}
                     {SOURCE_LABELS[e.pricing.source]} narxi
@@ -297,57 +306,53 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
       </section>
 
       {/* To'lovlar */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">
+      <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+        <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">
           To&apos;lovlar va hisoblar
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
-                <th className="px-5 py-3 font-semibold">Sana</th>
-                <th className="px-5 py-3 font-semibold">Summa</th>
-                <th className="px-5 py-3 font-semibold">Usul</th>
-                <th className="px-5 py-3 font-semibold hidden sm:table-cell">Oy</th>
-                <th className="px-5 py-3 font-semibold hidden md:table-cell">Izoh</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Sana</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Summa</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Usul</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden sm:table-cell">Oy</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Izoh</th>
                 {canManage && (
-                  <th className="px-3 py-3">
+                  <th scope="col" className="px-3 py-3">
                     <span className="sr-only">Amallar</span>
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-subtle">
               {data.payments.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-6 text-center text-slate-400">
-                    To&apos;lovlar yo&apos;q.
-                  </td>
-                </tr>
+                <TableEmpty colSpan={6} title={<>To&apos;lovlar yo&apos;q.</>} />
               ) : (
                 data.payments.map((p) => (
                   <tr key={p.id} className={p.countsToBalance ? '' : 'opacity-60'}>
-                    <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{date(p.paidAt)}</td>
+                    <td className="px-5 py-3 text-fg-2 whitespace-nowrap">{date(p.paidAt)}</td>
                     <td className="px-5 py-3 whitespace-nowrap">
-                      <span className="font-bold text-emerald-600">+{fmt(p.amount)} so&apos;m</span>
+                      <span className="font-bold text-success-ink">+{fmt(p.amount)} so&apos;m</span>
                       {p.discount > 0 && (
-                        <span className="block text-[11px] text-slate-400">chegirma: {fmt(p.discount)}</span>
+                        <span className="block text-[11px] text-muted">chegirma: {fmt(p.discount)}</span>
                       )}
                       {p.refundedAmount > 0 && (
-                        <span className="block text-[11px] font-semibold text-rose-600">
+                        <span className="block text-[11px] font-semibold text-danger-ink">
                           qaytarilgan: -{fmt(p.refundedAmount)}
                           {p.refundedAt ? ` (${date(p.refundedAt)})` : ''}
                         </span>
                       )}
                       {!p.countsToBalance && (
-                        <span className="block text-[11px] text-slate-400">
+                        <span className="block text-[11px] text-muted">
                           hisoblash boshlanishidan oldingi to&apos;lov (balansga kirmaydi)
                         </span>
                       )}
                     </td>
-                    <td className="px-5 py-3 text-slate-600">{METHOD_LABELS[p.method]}</td>
-                    <td className="px-5 py-3 text-slate-500 hidden sm:table-cell">{p.forMonth}</td>
-                    <td className="px-5 py-3 text-slate-500 text-xs hidden md:table-cell">
+                    <td className="px-5 py-3 text-fg-2">{METHOD_LABELS[p.method]}</td>
+                    <td className="px-5 py-3 text-muted hidden sm:table-cell">{p.forMonth}</td>
+                    <td className="px-5 py-3 text-muted text-xs hidden md:table-cell">
                       {[p.notes, p.refundNote].filter(Boolean).join(' • ') || '—'}
                     </td>
                     {canManage && (
@@ -372,71 +377,67 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
       </section>
 
       {/* Hisoblangan qarzdorliklar */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">
+      <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+        <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">
           Hisoblangan qarzdorliklar
         </h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
-                <th className="px-5 py-3 font-semibold">Davr</th>
-                <th className="px-5 py-3 font-semibold">Summa</th>
-                <th className="px-5 py-3 font-semibold">Qaytarilgan</th>
-                <th className="px-5 py-3 font-semibold hidden md:table-cell">Manba</th>
-                <th className="px-5 py-3 font-semibold hidden lg:table-cell">Izoh</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Davr</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Summa</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Qaytarilgan</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Manba</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden lg:table-cell">Izoh</th>
                 {canManage && (
-                  <th className="px-3 py-3">
+                  <th scope="col" className="px-3 py-3">
                     <span className="sr-only">Amallar</span>
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-subtle">
               {data.charges.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-5 py-6 text-center text-slate-400">
-                    Hisoblar yo&apos;q.
-                  </td>
-                </tr>
+                <TableEmpty colSpan={6} title={<>Hisoblar yo&apos;q.</>} />
               ) : (
                 data.charges.map((c) => {
                   const cancelled = c.status !== 'ACTIVE';
                   return (
                     <tr key={c.id} className={cancelled ? 'opacity-50' : ''}>
                       <td className="px-5 py-3">
-                        <p className="font-medium text-slate-900 whitespace-nowrap">{periodLabel(c)}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-medium text-fg whitespace-nowrap">{periodLabel(c)}</p>
+                        <p className="text-xs text-muted">
                           {CHARGE_KIND_LABELS[c.kind] ?? c.kind}
                           {c.group ? ` • ${c.group.name}` : ''}
                         </p>
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
-                        <span className={`font-bold ${cancelled ? 'line-through text-slate-400' : 'text-rose-600'}`}>
+                        <span className={`font-bold ${cancelled ? 'line-through text-muted' : 'text-danger-ink'}`}>
                           -{fmt(c.amount)} so&apos;m
                         </span>
-                        {cancelled && <span className="block text-[11px] text-slate-500">bekor qilingan</span>}
+                        {cancelled && <span className="block text-[11px] text-muted">bekor qilingan</span>}
                       </td>
                       <td className="px-5 py-3 text-xs whitespace-nowrap">
                         {c.refunded !== 0 ? (
-                          <span className="font-semibold text-emerald-600">+{fmt(c.refunded)} so&apos;m</span>
+                          <span className="font-semibold text-success-ink">+{fmt(c.refunded)} so&apos;m</span>
                         ) : (
                           '—'
                         )}
                         {c.refunds.map((r) => (
-                          <span key={r.id} className="block text-[11px] text-slate-400">
+                          <span key={r.id} className="block text-[11px] text-muted">
                             {REFUND_REASON_LABELS[r.reason] ?? r.reason}: {r.amount > 0 ? '+' : ''}
                             {fmt(r.amount)}
                           </span>
                         ))}
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-500 hidden md:table-cell">
+                      <td className="px-5 py-3 text-xs text-muted hidden md:table-cell">
                         {CHARGE_SOURCE_LABELS[c.source] ?? c.source}
-                        <span className="block text-slate-400">{date(c.createdAt)}</span>
+                        <span className="block text-muted">{date(c.createdAt)}</span>
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-500 hidden lg:table-cell max-w-xs">
+                      <td className="px-5 py-3 text-xs text-muted hidden lg:table-cell max-w-xs">
                         {c.comment || '—'}
-                        {c.endDate && <span className="block text-slate-400">chiqish: {c.endDate}</span>}
+                        {c.endDate && <span className="block text-muted">chiqish: {c.endDate}</span>}
                       </td>
                       {canManage && (
                         <td className="px-3 py-1.5 text-right">
@@ -458,22 +459,22 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
 
       {(data.freezes.length > 0 || data.prices.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">Muzlatishlar</h2>
+          <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+            <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">Muzlatishlar</h2>
             {data.freezes.length === 0 ? (
-              <p className="p-5 text-sm text-slate-400">Yo&apos;q.</p>
+              <p className="p-5 text-sm text-muted">Yo&apos;q.</p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-border-subtle">
                 {data.freezes.map((f) => (
                   <div
                     key={f.id}
                     className={`px-5 py-3 flex items-center justify-between gap-2 text-sm ${f.cancelledAt ? 'opacity-50' : ''}`}
                   >
                     <div>
-                      <p className="font-medium text-slate-900">
+                      <p className="font-medium text-fg">
                         {f.group.name}: {f.fromDate} — {f.toDate}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted">
                         {f.reason || '—'}
                         {f.cancelledAt ? ' • bekor qilingan' : ''}
                       </p>
@@ -488,21 +489,21 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
               </div>
             )}
           </section>
-          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <h2 className="px-5 py-3.5 border-b border-slate-100 font-bold text-slate-900 text-sm">
+          <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+            <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">
               Shaxsiy narx va chegirmalar
             </h2>
             {data.prices.length === 0 ? (
-              <p className="p-5 text-sm text-slate-400">Yo&apos;q.</p>
+              <p className="p-5 text-sm text-muted">Yo&apos;q.</p>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-border-subtle">
                 {data.prices.map((p) => (
                   <div key={p.id} className="px-5 py-3 flex items-center justify-between gap-2 text-sm">
                     <div>
-                      <p className="font-medium text-slate-900">
+                      <p className="font-medium text-fg">
                         {p.group.name}: {priceLabel(p)}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted">
                         {p.validFrom} — {p.validTo || 'muddatsiz'}
                         {p.note ? ` • ${p.note}` : ''}
                       </p>
@@ -650,8 +651,8 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
         }}
         message={
           <>
-            <b className="text-slate-900">{cancelling ? periodLabel(cancelling) : ''}</b> uchun{' '}
-            <b className="text-slate-900">{fmt(cancelling?.amount ?? 0)} so&apos;m</b> hisob bekor qilinadi va
+            <b className="text-fg">{cancelling ? periodLabel(cancelling) : ''}</b> uchun{' '}
+            <b className="text-fg">{fmt(cancelling?.amount ?? 0)} so&apos;m</b> hisob bekor qilinadi va
             balansga qaytadi. Yozuv tarixda qoladi, avtomatik qayta hisoblanmaydi.
           </>
         }

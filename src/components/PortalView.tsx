@@ -11,6 +11,8 @@ import {
   HeartHandshake,
   Star,
 } from 'lucide-react';
+import EmptyState from '@/components/ui/EmptyState';
+import { PageTitle } from '@/components/ui/PageHeader';
 
 interface GroupInfo {
   id: string;
@@ -43,15 +45,15 @@ interface ChildItem {
 }
 
 const STATUS_BADGE: Record<AttendanceStatus, { label: string; cls: string }> = {
-  PRESENT: { label: 'Keldi', cls: 'bg-emerald-50 text-emerald-700' },
-  LATE: { label: 'Kechikdi', cls: 'bg-amber-50 text-amber-700' },
-  ABSENT: { label: 'Kelmadi', cls: 'bg-rose-50 text-rose-700' },
+  PRESENT: { label: 'Keldi', cls: 'bg-success-soft text-success-ink' },
+  LATE: { label: 'Kechikdi', cls: 'bg-warning-soft text-warning-ink' },
+  ABSENT: { label: 'Kelmadi', cls: 'bg-danger-soft text-danger-ink' },
 };
 
 const HW_BADGE: Record<HomeworkGrade, { label: string; cls: string }> = {
-  EXCELLENT: { label: "A'lo", cls: 'bg-emerald-600 text-white' },
-  GOOD: { label: 'Yaxshi', cls: 'bg-blue-600 text-white' },
-  UNSATISFACTORY: { label: 'Qoniqarsiz', cls: 'bg-rose-600 text-white' },
+  EXCELLENT: { label: "A'lo", cls: 'bg-success text-white' },
+  GOOD: { label: 'Yaxshi', cls: 'bg-primary text-white' },
+  UNSATISFACTORY: { label: 'Qoniqarsiz', cls: 'bg-danger text-white' },
 };
 
 export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
@@ -102,30 +104,24 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            {mode === 'parent' ? (
-              <HeartHandshake className="w-6 h-6 text-indigo-600" />
-            ) : (
-              <GraduationCap className="w-6 h-6 text-blue-600" />
-            )}
-            {mode === 'parent' ? 'Farzandim nazorati' : 'Mening darslarim'}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {mode === 'parent'
+        <PageTitle
+          icon={mode === 'parent' ? <HeartHandshake /> : <GraduationCap />}
+          title={mode === 'parent' ? 'Farzandim nazorati' : 'Mening darslarim'}
+          description={
+            mode === 'parent'
               ? "Farzandingizning dars jadvali, davomati, baholari (1–10) va uy vazifasi natijalari."
-              : "Dars jadvalingiz, davomatingiz, baholaringiz (1–10) va uy vazifalaringiz."}
-          </p>
-        </div>
+              : "Dars jadvalingiz, davomatingiz, baholaringiz (1–10) va uy vazifalaringiz."
+          }
+        />
 
         {mode === 'parent' && children.length > 0 && (
-          <select
+          <select aria-label="Farzandni tanlang"
             value={activeStudentId}
             onChange={(e) => {
               setActiveStudentId(e.target.value);
               loadPortal(e.target.value);
             }}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 outline-none focus:border-blue-500"
+            className="px-4 py-2.5 rounded-xl border border-border bg-surface text-sm font-semibold text-fg outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           >
             {children.map((c) => (
               <option key={c.id} value={c.id}>
@@ -146,43 +142,41 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
           <div className="h-48 rounded-2xl skeleton-shimmer" />
         </div>
       ) : mode === 'parent' && children.length === 0 ? (
-        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 text-sm">
-          Sizga hali farzandingiz profili bog&apos;lanmagan. Markaz adminiga murojaat qiling.
-        </div>
+        <EmptyState className="bg-surface border border-border rounded-2xl shadow-card" title={<>Sizga hali farzandingiz profili bog&apos;lanmagan. Markaz adminiga murojaat qiling.</>} />
       ) : (
         <>
           {/* Qisqa statistika */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <p className="text-xs font-medium text-slate-500">Balans</p>
+            <div className="bg-surface p-5 rounded-2xl border border-border shadow-sm">
+              <p className="text-xs font-medium text-muted">Balans</p>
               <p
                 className={`text-2xl font-bold mt-1 ${
-                  balance !== null && balance < 0 ? 'text-rose-600' : 'text-emerald-600'
+                  balance !== null && balance < 0 ? 'text-danger-ink' : 'text-success-ink'
                 }`}
               >
                 {balance === null ? '—' : `${balance.toLocaleString('ru-RU')} so'm`}
               </p>
               {balance !== null && balance < 0 && (
-                <p className="text-xs font-semibold text-rose-500 mt-0.5">Qarzi bor</p>
+                <p className="text-xs font-semibold text-danger-ink mt-0.5">Qarzi bor</p>
               )}
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <p className="text-xs font-medium text-slate-500">Faol guruhlar</p>
-              <p className="text-2xl font-bold text-slate-900 mt-1 flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-blue-600" />
+            <div className="bg-surface p-5 rounded-2xl border border-border shadow-sm">
+              <p className="text-xs font-medium text-muted">Faol guruhlar</p>
+              <p className="text-2xl font-bold text-fg mt-1 flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-primary-ink" />
                 {groups.length}
               </p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <p className="text-xs font-medium text-slate-500">Qatnashgan darslar</p>
-              <p className="text-2xl font-bold text-emerald-600 mt-1 flex items-center gap-2">
+            <div className="bg-surface p-5 rounded-2xl border border-border shadow-sm">
+              <p className="text-xs font-medium text-muted">Qatnashgan darslar</p>
+              <p className="text-2xl font-bold text-success-ink mt-1 flex items-center gap-2">
                 <CalendarCheck className="w-5 h-5" />
                 {presentCount} / {attendances.length}
               </p>
             </div>
-            <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-              <p className="text-xs font-medium text-slate-500">O&apos;rtacha baho (1–10)</p>
-              <p className="text-2xl font-bold text-indigo-600 mt-1 flex items-center gap-2">
+            <div className="bg-surface p-5 rounded-2xl border border-border shadow-sm">
+              <p className="text-xs font-medium text-muted">O&apos;rtacha baho (1–10)</p>
+              <p className="text-2xl font-bold text-primary-ink mt-1 flex items-center gap-2">
                 <Star className="w-5 h-5" />
                 {avgScore}
               </p>
@@ -191,9 +185,9 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
 
           {/* Guruhlar va Dars jadvali */}
           <div className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">Dars jadvali</h2>
+            <h2 className="text-base font-bold text-fg">Dars jadvali</h2>
             {groups.length === 0 ? (
-              <p className="text-sm text-slate-500 bg-white p-5 rounded-2xl border border-slate-200">
+              <p className="text-sm text-muted bg-surface p-5 rounded-2xl border border-border">
                 Hozircha guruhlarga biriktirilmagan.
               </p>
             ) : (
@@ -201,24 +195,24 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
                 {groups.map((g) => (
                   <div
                     key={g.id}
-                    className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-start justify-between"
+                    className="bg-surface p-5 rounded-2xl border border-border shadow-sm flex items-start justify-between"
                   >
                     <div>
-                      <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-primary-ink bg-primary-soft px-2.5 py-0.5 rounded-full">
                         {g.course.name}
                       </span>
-                      <h3 className="font-bold text-slate-900 mt-1.5">{g.name}</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <h3 className="font-bold text-fg mt-1.5">{g.name}</h3>
+                      <p className="text-xs text-muted mt-0.5">
                         O&apos;qituvchi: {g.teacher.fullName}
                         {g.room ? ` • ${g.room.name}` : ''}
                       </p>
                     </div>
-                    <div className="text-right text-xs text-slate-600">
+                    <div className="text-right text-xs text-fg-2">
                       <p className="font-semibold flex items-center justify-end gap-1">
-                        <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                        <Clock className="w-3.5 h-3.5 text-primary-ink" />
                         {g.startTime} - {g.endTime}
                       </p>
-                      <p className="text-slate-400 mt-0.5">{g.daysOfWeek}</p>
+                      <p className="text-muted mt-0.5">{g.daysOfWeek}</p>
                     </div>
                   </div>
                 ))}
@@ -228,11 +222,11 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
 
           {/* Oxirgi darslar, baholar va uy vazifasi */}
           <div className="space-y-3">
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-bold text-fg">
               Davomat, Baholar va Uy vazifasi
             </h2>
             {attendances.length === 0 ? (
-              <p className="text-sm text-slate-500 bg-white p-5 rounded-2xl border border-slate-200">
+              <p className="text-sm text-muted bg-surface p-5 rounded-2xl border border-border">
                 Hali dars natijalari kiritilmagan.
               </p>
             ) : (
@@ -240,11 +234,11 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
                 {attendances.map((a) => (
                   <div
                     key={a.id}
-                    className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="bg-surface p-4 sm:p-5 rounded-2xl border border-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div>
-                      <div className="flex items-center gap-2 text-xs text-slate-400">
-                        <span className="font-semibold text-slate-700">
+                      <div className="flex items-center gap-2 text-xs text-muted">
+                        <span className="font-semibold text-fg-2">
                           {a.lesson.lessonDate}
                         </span>
                         <span>&bull;</span>
@@ -252,11 +246,11 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
                           {a.lesson.group.name} ({a.lesson.group.course.name})
                         </span>
                       </div>
-                      <p className="text-sm font-semibold text-slate-900 mt-1">
+                      <p className="text-sm font-semibold text-fg mt-1">
                         {a.lesson.topic || 'Mavzu kiritilmagan'}
                       </p>
                       {a.lesson.homeworkText && (
-                        <p className="text-xs text-slate-500 mt-1">
+                        <p className="text-xs text-muted mt-1">
                           Uy vazifasi: {a.lesson.homeworkText}
                         </p>
                       )}
@@ -272,7 +266,7 @@ export default function PortalView({ mode }: { mode: 'student' | 'parent' }) {
                       </span>
 
                       {a.score !== null && (
-                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold bg-primary-soft text-primary-ink">
                           Baho: {a.score}/10
                         </span>
                       )}

@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import Modal from './Modal';
+import Button from './Button';
 
 /** O'chirish kabi qaytarib bo'lmaydigan amallar uchun tasdiqlash oynasi */
 export default function ConfirmDialog({
@@ -46,38 +47,31 @@ export default function ConfirmDialog({
         <div className="flex gap-3">
           <div
             className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
-              danger ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-600'
+              danger ? 'bg-danger-soft text-danger-ink' : 'bg-warning-soft text-warning-ink'
             }`}
           >
             <AlertTriangle className="w-5 h-5" />
           </div>
-          <div className="text-sm text-slate-600 leading-relaxed pt-1">{message}</div>
+          <div className="text-sm text-fg-2 leading-relaxed pt-1">{message}</div>
         </div>
         {error && (
-          <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+          <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
             {error}
           </div>
         )}
         <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
-          <button
-            type="button"
-            data-autofocus
-            onClick={close}
-            className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
-          >
+          <Button type="button" variant="secondary" data-autofocus onClick={close}>
             Bekor qilish
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            disabled={busy}
+            variant={danger ? 'danger' : 'primary'}
+            loading={busy}
             onClick={confirm}
-            className={`px-5 py-2.5 rounded-xl text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer ${
-              danger ? 'bg-red-600 hover:bg-red-700' : 'bg-amber-600 hover:bg-amber-700'
-            }`}
+            className="px-5"
           >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

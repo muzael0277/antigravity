@@ -12,6 +12,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import StatCard from '@/components/ui/StatCard';
+import EmptyState from '@/components/ui/EmptyState';
 
 export interface FinanceDashboardProps {
   centerName: string;
@@ -77,7 +79,7 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
         <div className="flex flex-wrap gap-2.5">
           <Link
             href="/dashboard/finance"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold transition shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold transition shadow-sm"
           >
             <Wallet className="w-4 h-4" />
             Moliya bo&apos;limi
@@ -93,98 +95,67 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
       </div>
 
       {/* 4 ta asosiy moliyaviy KPI karta */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Oylik kirim ({props.month})
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <ArrowDownLeft className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-emerald-600 mt-3">
-            {fmt(props.totalIncome)} <span className="text-sm font-medium">so&apos;m</span>
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Joriy oyda tushgan to&apos;lovlar</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Oylik chiqim ({props.month})
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <ArrowUpRight className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-rose-600 mt-3">
-            {fmt(props.totalExpense)} <span className="text-sm font-medium">so&apos;m</span>
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Ish haqi, ijara va boshqa xarajatlar</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Sof foyda
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-          </div>
-          <p
-            className={`text-2xl sm:text-3xl font-bold mt-3 ${
-              props.netProfit >= 0 ? 'text-blue-600' : 'text-rose-600'
-            }`}
-          >
-            {fmt(props.netProfit)} <span className="text-sm font-medium">so&apos;m</span>
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Kirim minus chiqim</p>
-        </div>
-
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Qarzdorlik ({props.debtorsCount} ta)
-            </span>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <AlertCircle className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-amber-600 mt-3">
-            {fmt(props.totalDebt)} <span className="text-sm font-medium">so&apos;m</span>
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Manfiy balansli o&apos;quvchilar jami qarzi</p>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          label={`Oylik kirim (${props.month})`}
+          value={<>{fmt(props.totalIncome)} <span className="text-sm font-medium">so&apos;m</span></>}
+          icon={<ArrowDownLeft />}
+          tone="success"
+          colorValue
+          hint="Joriy oyda tushgan to'lovlar"
+        />
+        <StatCard
+          label={`Oylik chiqim (${props.month})`}
+          value={<>{fmt(props.totalExpense)} <span className="text-sm font-medium">so&apos;m</span></>}
+          icon={<ArrowUpRight />}
+          tone="danger"
+          colorValue
+          hint="Ish haqi, ijara va boshqa xarajatlar"
+        />
+        <StatCard
+          label="Sof foyda"
+          value={<>{fmt(props.netProfit)} <span className="text-sm font-medium">so&apos;m</span></>}
+          icon={<TrendingUp />}
+          tone={props.netProfit >= 0 ? 'primary' : 'danger'}
+          colorValue={props.netProfit < 0}
+          hint="Kirim minus chiqim"
+        />
+        <StatCard
+          label={`Qarzdorlik (${props.debtorsCount} ta)`}
+          value={<>{fmt(props.totalDebt)} <span className="text-sm font-medium">so&apos;m</span></>}
+          icon={<AlertCircle />}
+          tone="warning"
+          colorValue
+          hint="Manfiy balansli o'quvchilar jami qarzi"
+        />
       </div>
 
       {/* 6 oylik moliyaviy dinamika + Markaz qisqacha statistikasi */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+        <div className="lg:col-span-2 bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-sm">
           <div className="flex items-center justify-between mb-5">
             <div>
-              <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-blue-600" />
+              <h2 className="text-base font-bold text-fg flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-primary-ink" />
                 Oxirgi 6 oylik moliyaviy dinamika
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 Kirim va chiqimlar taqqoslanishi
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs font-medium">
-              <span className="flex items-center gap-1.5 text-emerald-700">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
+              <span className="flex items-center gap-1.5 text-success-ink">
+                <span className="w-2.5 h-2.5 rounded-sm bg-success" />
                 Kirim
               </span>
-              <span className="flex items-center gap-1.5 text-rose-700">
-                <span className="w-2.5 h-2.5 rounded-sm bg-rose-400" />
+              <span className="flex items-center gap-1.5 text-danger-ink">
+                <span className="w-2.5 h-2.5 rounded-sm bg-danger" />
                 Chiqim
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-6 gap-3 items-end h-44 pt-4 border-b border-slate-100 pb-2">
+          <div className="grid grid-cols-6 gap-3 items-end h-44 pt-4 border-b border-border-subtle pb-2">
             {props.monthlySeries.map((m) => {
               const incH = Math.max(6, Math.round((m.income / maxBar) * 100));
               const expH = Math.max(6, Math.round((m.expense / maxBar) * 100));
@@ -194,15 +165,15 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
                     <div
                       title={`Kirim: ${fmt(m.income)} so'm`}
                       style={{ height: `${m.income === 0 ? 4 : incH}%` }}
-                      className="w-4 sm:w-5 rounded-t-md bg-emerald-500/90 group-hover:bg-emerald-600 transition-all"
+                      className="w-4 sm:w-5 rounded-t-md bg-success/90 group-hover:bg-success transition-all"
                     />
                     <div
                       title={`Chiqim: ${fmt(m.expense)} so'm`}
                       style={{ height: `${m.expense === 0 ? 4 : expH}%` }}
-                      className="w-4 sm:w-5 rounded-t-md bg-rose-400/90 group-hover:bg-rose-500 transition-all"
+                      className="w-4 sm:w-5 rounded-t-md bg-danger/90 group-hover:bg-danger transition-all"
                     />
                   </div>
-                  <span className="text-[11px] font-medium text-slate-500 mt-2">
+                  <span className="text-[11px] font-medium text-muted mt-2">
                     {m.label}
                   </span>
                 </div>
@@ -212,57 +183,57 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
         </div>
 
         {/* Markaz operatsion ko'rsatkichlari */}
-        <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col justify-between">
+        <div className="bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-sm flex flex-col justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900 mb-4">
+            <h2 className="text-base font-bold text-fg mb-4">
               Markaz ko&apos;rsatkichlari
             </h2>
             <div className="space-y-3">
               <Link
                 href="/dashboard/users"
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 transition"
+                className="flex items-center justify-between p-3 rounded-xl bg-surface-2 hover:bg-primary-soft/70 transition"
               >
-                <span className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
-                  <Users className="w-4 h-4 text-blue-600" />
+                <span className="flex items-center gap-2.5 text-sm font-medium text-fg-2">
+                  <Users className="w-4 h-4 text-primary-ink" />
                   Aktiv o&apos;quvchilar
                 </span>
-                <span className="text-base font-bold text-slate-900">
+                <span className="text-base font-bold text-fg">
                   {props.counts.students}
                 </span>
               </Link>
               <Link
                 href="/dashboard/groups"
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 transition"
+                className="flex items-center justify-between p-3 rounded-xl bg-surface-2 hover:bg-primary-soft/70 transition"
               >
-                <span className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
-                  <GraduationCap className="w-4 h-4 text-indigo-600" />
+                <span className="flex items-center gap-2.5 text-sm font-medium text-fg-2">
+                  <GraduationCap className="w-4 h-4 text-primary-ink" />
                   Faol guruhlar
                 </span>
-                <span className="text-base font-bold text-slate-900">
+                <span className="text-base font-bold text-fg">
                   {props.counts.groups}
                 </span>
               </Link>
               <Link
                 href="/dashboard/users"
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 transition"
+                className="flex items-center justify-between p-3 rounded-xl bg-surface-2 hover:bg-primary-soft/70 transition"
               >
-                <span className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
-                  <Users className="w-4 h-4 text-emerald-600" />
+                <span className="flex items-center gap-2.5 text-sm font-medium text-fg-2">
+                  <Users className="w-4 h-4 text-success-ink" />
                   O&apos;qituvchilar
                 </span>
-                <span className="text-base font-bold text-slate-900">
+                <span className="text-base font-bold text-fg">
                   {props.counts.teachers}
                 </span>
               </Link>
               <Link
                 href="/dashboard/leads"
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 transition"
+                className="flex items-center justify-between p-3 rounded-xl bg-surface-2 hover:bg-primary-soft/70 transition"
               >
-                <span className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
-                  <Megaphone className="w-4 h-4 text-amber-600" />
+                <span className="flex items-center gap-2.5 text-sm font-medium text-fg-2">
+                  <Megaphone className="w-4 h-4 text-warning-ink" />
                   Yangi lidlar
                 </span>
-                <span className="text-base font-bold text-slate-900">
+                <span className="text-base font-bold text-fg">
                   {props.counts.newLeads}
                 </span>
               </Link>
@@ -270,7 +241,7 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
           </div>
           <Link
             href="/dashboard/finance"
-            className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700"
+            className="mt-4 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-primary-ink hover:text-primary-ink"
           >
             Barcha moliyaviy hisobotlar <ArrowRight className="w-4 h-4" />
           </Link>
@@ -279,31 +250,29 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
 
       {/* Qarzdorlar va oxirgi to'lovlar */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+        <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+            <h3 className="font-bold text-fg text-sm sm:text-base">
               Top qarzdor o&apos;quvchilar (balans bo&apos;yicha)
             </h3>
             <Link
               href="/dashboard/debtors"
-              className="text-xs font-semibold text-blue-600 hover:underline"
+              className="text-xs font-semibold text-primary-ink hover:underline"
             >
               Hammasi
             </Link>
           </div>
           {props.topDebtors.length === 0 ? (
-            <p className="p-6 text-sm text-slate-400 text-center">
-              Qarzdor o&apos;quvchilar yo&apos;q.
-            </p>
+            <EmptyState compact title={<>Qarzdor o&apos;quvchilar yo&apos;q.</>} />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border-subtle">
               {props.topDebtors.map((d) => (
                 <div key={d.id} className="px-5 py-3 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-slate-800">{d.fullName}</p>
-                    <p className="text-xs text-slate-400">{d.phone || 'Telefon yo\'q'}</p>
+                    <p className="text-sm font-semibold text-fg">{d.fullName}</p>
+                    <p className="text-xs text-muted">{d.phone || 'Telefon yo\'q'}</p>
                   </div>
-                  <span className="text-sm font-bold text-rose-600">
+                  <span className="text-sm font-bold text-danger-ink">
                     -{fmt(d.debt)} so&apos;m
                   </span>
                 </div>
@@ -312,33 +281,31 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
           )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="font-bold text-slate-900 text-sm sm:text-base">
+        <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+          <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+            <h3 className="font-bold text-fg text-sm sm:text-base">
               Oxirgi tushgan to&apos;lovlar
             </h3>
             <Link
               href="/dashboard/finance"
-              className="text-xs font-semibold text-blue-600 hover:underline"
+              className="text-xs font-semibold text-primary-ink hover:underline"
             >
               To&apos;lov qo&apos;shish
             </Link>
           </div>
           {props.recentPayments.length === 0 ? (
-            <p className="p-6 text-sm text-slate-400 text-center">
-              Hali to&apos;lovlar kiritilmagan.
-            </p>
+            <EmptyState compact title={<>Hali to&apos;lovlar kiritilmagan.</>} />
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-border-subtle">
               {props.recentPayments.map((p) => (
                 <div key={p.id} className="px-5 py-3 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-semibold text-slate-800">{p.studentName}</p>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-sm font-semibold text-fg">{p.studentName}</p>
+                    <p className="text-xs text-muted">
                       {METHOD_LABELS[p.method]} &bull; {p.paidAt}
                     </p>
                   </div>
-                  <span className="text-sm font-bold text-emerald-600">
+                  <span className="text-sm font-bold text-success-ink">
                     +{fmt(p.amount)} so&apos;m
                   </span>
                 </div>

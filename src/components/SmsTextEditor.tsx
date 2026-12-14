@@ -60,7 +60,7 @@ export default function SmsTextEditor({
 
   return (
     <div className="space-y-2">
-      {label && <label className="block text-xs font-semibold text-slate-600">{label}</label>}
+      {label && <label className="block text-xs font-semibold text-fg-2">{label}</label>}
       <textarea
         ref={ref}
         value={value}
@@ -69,7 +69,7 @@ export default function SmsTextEditor({
         rows={rows}
         maxLength={1000}
         aria-label={label || 'Xabar matni'}
-        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 bg-white disabled:bg-slate-50 disabled:text-slate-500"
+        className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 bg-surface disabled:bg-surface-2 disabled:text-muted"
       />
       {!disabled && (
         <div className="flex flex-wrap gap-1.5">
@@ -79,17 +79,17 @@ export default function SmsTextEditor({
               type="button"
               onClick={() => insert(v)}
               title={TEMPLATE_VAR_LABELS[v]}
-              className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-xs font-mono text-slate-600 cursor-pointer"
+              className="px-2 py-1 rounded-lg bg-surface-3 hover:bg-primary-soft hover:text-primary-ink text-xs font-mono text-fg-2 cursor-pointer"
             >
               {`{${v}}`}
             </button>
           ))}
         </div>
       )}
-      <p className="text-xs text-slate-500">
-        {info.chars} belgi · <b className={info.parts > 1 ? 'text-amber-700' : 'text-slate-700'}>{info.parts} SMS</b> ·{' '}
+      <p className="text-xs text-muted">
+        {info.chars} belgi · <b className={info.parts > 1 ? 'text-warning-ink' : 'text-fg-2'}>{info.parts} SMS</b> ·{' '}
         {info.encoding === 'GSM7' ? 'Lotin (160 / 153)' : 'Kirill / Unicode (70 / 67)'} · qolgan {info.remaining}
-        <span className="block text-slate-400">
+        <span className="block text-muted">
           O&apos;zgaruvchilar namuna qiymat bilan hisoblangan; haqiqiy uzunlik qabul qiluvchiga qarab farq qiladi.
           SMS&apos;da ʻ ʼ belgilari oddiy &apos; ga almashtiriladi.
         </span>

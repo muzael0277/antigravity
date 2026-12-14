@@ -21,6 +21,8 @@ import RowActions, { IconButton } from '@/components/ui/RowActions';
 import { DAY_OPTIONS } from '@/lib/schedule';
 import { PRICING_LABELS, type PricingType } from '@/lib/billing';
 import { localDateString } from '@/lib/dates';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 const PRICING_OPTIONS = [
   { value: '', label: "Kurs bo'yicha" },
@@ -271,20 +273,16 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <GraduationCap className="w-6 h-6 text-blue-600" />
-            Guruhlar va Dars jadvali
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Guruhlarni boshqaring, dars vaqtini belgilang va o&apos;quvchilarni biriktiring.
-          </p>
-        </div>
+        <PageTitle
+          icon={<GraduationCap />}
+          title="Guruhlar va Dars jadvali"
+          description={<>Guruhlarni boshqaring, dars vaqtini belgilang va o&apos;quvchilarni biriktiring.</>}
+        />
 
         {canManage && (
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Yangi guruh
@@ -295,17 +293,17 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
       {showForm && canManage && (
         <form
           onSubmit={handleCreateGroup}
-          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-fade-in-up"
+          className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-4 animate-fade-in-up"
         >
-          <h2 className="text-base font-bold text-slate-900">Yangi guruh ochish</h2>
+          <h2 className="text-base font-bold text-fg">Yangi guruh ochish</h2>
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
               {error}
             </div>
           )}
 
           {courses.length === 0 || teachers.length === 0 ? (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+            <div className="p-3 rounded-xl bg-warning-soft border border-warning-line text-warning-ink text-sm">
               Guruh ochishdan oldin kamida bitta <strong>Kurs</strong> va bitta{' '}
               <strong>O&apos;qituvchi</strong> qo&apos;shilgan bo&apos;lishi kerak.
             </div>
@@ -313,27 +311,27 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Guruh nomi *
               </label>
-              <input
+              <input aria-label="Guruh nomi"
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="GE-78"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Kurs *
               </label>
-              <select
+              <select aria-label="Kurs"
                 value={courseId}
                 onChange={(e) => setCourseId(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -344,13 +342,13 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 O&apos;qituvchi *
               </label>
-              <select
+              <select aria-label="O'qituvchi"
                 value={teacherId}
                 onChange={(e) => setTeacherId(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 {teachers.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -361,13 +359,13 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Filial *
               </label>
-              <select
+              <select aria-label="Filial"
                 value={branchId}
                 onChange={(e) => setBranchId(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -378,13 +376,13 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Xona
               </label>
-              <select
+              <select aria-label="Xona"
                 value={roomId}
                 onChange={(e) => setRoomId(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 <option value="">Tanlanmagan</option>
                 {rooms.map((r) => (
@@ -396,13 +394,13 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Dars kunlari *
               </label>
-              <select
+              <select aria-label="Dars kunlari"
                 value={daysOfWeek}
                 onChange={(e) => setDaysOfWeek(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 {DAY_OPTIONS.map((d) => (
                   <option key={d.value} value={d.value}>
@@ -413,37 +411,37 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Boshlanish vaqti
               </label>
-              <input
+              <input aria-label="Boshlanish vaqti"
                 type="time"
                 value={startTime}
                 onChange={(e) => setStartTime(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Tugash vaqti
               </label>
-              <input
+              <input aria-label="Tugash vaqti"
                 type="time"
                 value={endTime}
                 onChange={(e) => setEndTime(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 To&apos;lov turi
               </label>
-              <select
+              <select aria-label="To'lov turi"
                 value={pricingType}
                 onChange={(e) => setPricingType(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 {PRICING_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -454,31 +452,31 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Guruh narxi (so&apos;m)
               </label>
-              <input
+              <input aria-label="Guruh narxi (so'm)"
                 type="number"
                 min={0}
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="Bo'sh — kurs narxi"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             {pricingType === 'PACKAGE' && (
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-medium text-fg-2 mb-1">
                   Paketdagi darslar
                 </label>
-                <input
+                <input aria-label="Paketdagi darslar"
                   type="number"
                   min={1}
                   value={packageLessons}
                   onChange={(e) => setPackageLessons(e.target.value)}
                   placeholder="Bo'sh — kursdagidek"
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                  className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             )}
@@ -488,14 +486,14 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-fg-2 cursor-pointer"
             >
               Bekor qilish
             </button>
             <button
               type="submit"
               disabled={submitting || courses.length === 0 || teachers.length === 0}
-              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Guruh yaratish
@@ -505,7 +503,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
       )}
 
       {actionError && (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
           {actionError}
         </div>
       )}
@@ -516,44 +514,42 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           <div className="h-48 rounded-2xl skeleton-shimmer" />
         </div>
       ) : visibleGroups.length === 0 ? (
-        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 text-sm">
-          Hozircha guruhlar mavjud emas. Yangi guruh oching!
-        </div>
+        <EmptyState className="bg-surface border border-border rounded-2xl shadow-card" title={<>Hozircha guruhlar mavjud emas. Yangi guruh oching!</>} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {visibleGroups.map((g) => (
             <div
               key={g.id}
-              className={`bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 ${
+              className={`bg-surface p-5 rounded-2xl border border-border shadow-sm space-y-4 ${
                 g.isActive ? '' : 'opacity-70'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full">
+                  <span className="text-xs font-semibold text-primary-ink bg-primary-soft px-2.5 py-0.5 rounded-full">
                     {g.course.name}
                   </span>
                   {!g.isActive && (
-                    <span className="ml-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">
+                    <span className="ml-1.5 text-xs font-semibold text-fg-2 bg-surface-3 px-2.5 py-0.5 rounded-full">
                       Arxivda
                     </span>
                   )}
-                  <h3 className="text-lg font-bold text-slate-900 mt-1.5">{g.name}</h3>
-                  <p className="text-xs text-slate-500">
+                  <h3 className="text-lg font-bold text-fg mt-1.5">{g.name}</h3>
+                  <p className="text-xs text-muted">
                     O&apos;qituvchi: <strong>{g.teacher.fullName}</strong> &bull;{' '}
                     {g.branch.name} {g.room ? `• ${g.room.name}` : ''}
                   </p>
                 </div>
-                <div className="text-right text-xs text-slate-600 shrink-0">
+                <div className="text-right text-xs text-fg-2 shrink-0">
                   <p className="font-semibold flex items-center justify-end gap-1">
-                    <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                    <Clock className="w-3.5 h-3.5 text-primary-ink" />
                     {g.startTime} - {g.endTime}
                   </p>
-                  <p className="text-slate-400 mt-0.5">{g.daysOfWeek}</p>
+                  <p className="text-muted mt-0.5">{g.daysOfWeek}</p>
                   {(() => {
                     const p = effectivePricing(g);
                     return (
-                      <p className="text-slate-500 mt-0.5">
+                      <p className="text-muted mt-0.5">
                         {PRICING_LABELS[p.type]}: {p.price.toLocaleString('ru-RU')} so&apos;m
                         {p.lessons ? ` / ${p.lessons} dars` : ''}
                       </p>
@@ -578,9 +574,9 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-blue-600" />
+              <div className="pt-3 border-t border-border-subtle">
+                <p className="text-xs font-semibold text-fg-2 mb-2 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-primary-ink" />
                   O&apos;quvchilar ({g.students.length})
                 </p>
 
@@ -589,17 +585,17 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                     {g.students.map((item) => (
                       <div
                         key={item.id}
-                        className="flex items-center justify-between text-xs bg-slate-50 px-3 py-1.5 rounded-lg"
+                        className="flex items-center justify-between text-xs bg-surface-2 px-3 py-1.5 rounded-lg"
                       >
                         {canManage ? (
                           <Link
                             href={`/dashboard/users/${item.student.id}`}
-                            className="font-medium text-slate-800 hover:text-blue-600 hover:underline"
+                            className="font-medium text-fg hover:text-primary-ink hover:underline"
                           >
                             {item.student.fullName}
                           </Link>
                         ) : (
-                          <span className="font-medium text-slate-800">{item.student.fullName}</span>
+                          <span className="font-medium text-fg">{item.student.fullName}</span>
                         )}
                         {canManage && (
                           <span className="flex items-center gap-2">
@@ -608,7 +604,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                               onClick={() =>
                                 setTransferring({ group: g, studentId: item.student.id, name: item.student.fullName })
                               }
-                              className="text-slate-400 hover:text-blue-600 cursor-pointer"
+                              className="text-muted hover:text-primary-ink cursor-pointer"
                               title="Boshqa guruhga ko'chirish"
                               aria-label="Boshqa guruhga ko'chirish"
                             >
@@ -619,7 +615,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                               onClick={() =>
                                 setLeaving({ group: g, studentId: item.student.id, name: item.student.fullName })
                               }
-                              className="text-red-500 hover:text-red-700 cursor-pointer"
+                              className="text-danger-ink hover:text-danger-ink cursor-pointer"
                               title="Guruhdan chiqarish"
                               aria-label="Guruhdan chiqarish"
                             >
@@ -634,7 +630,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
 
                 {canManage && students.length > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    <select
+                    <select aria-label="Guruhga qo'shiladigan o'quvchi"
                       value={selectedStudentByGroup[g.id] || ''}
                       onChange={(e) =>
                         setSelectedStudentByGroup((prev) => ({
@@ -642,7 +638,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                           [g.id]: e.target.value,
                         }))
                       }
-                      className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white outline-none"
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-border text-xs bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                     >
                       <option value="">O&apos;quvchi tanlang...</option>
                       {students
@@ -659,12 +655,12 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                       onChange={(e) => setStartDateByGroup((prev) => ({ ...prev, [g.id]: e.target.value }))}
                       title="Boshlash sanasi (oylik narx shu kundan proporsional hisoblanadi)"
                       aria-label="Boshlash sanasi"
-                      className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white outline-none"
+                      className="px-2.5 py-1.5 rounded-xl border border-border text-xs bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                     />
                     <button
                       type="button"
                       onClick={() => handleAddStudent(g.id)}
-                      className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-medium flex items-center gap-1 cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       Qo&apos;shish
@@ -681,7 +677,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           <button
             type="button"
             onClick={() => setShowArchived((v) => !v)}
-            className="text-sm font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+            className="text-sm font-medium text-muted hover:text-fg cursor-pointer"
           >
             {showArchived
               ? 'Arxivdagi guruhlarni yashirish'
@@ -831,12 +827,12 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
         message={
           archiving?.isActive ? (
             <>
-              <b className="text-slate-900">{archiving.name}</b> guruhi arxivga o&apos;tadi.
+              <b className="text-fg">{archiving.name}</b> guruhi arxivga o&apos;tadi.
               Davomat, baholar va vazifalar saqlanib qoladi.
             </>
           ) : (
             <>
-              <b className="text-slate-900">{archiving?.name}</b> guruhi qayta faol bo&apos;ladi.
+              <b className="text-fg">{archiving?.name}</b> guruhi qayta faol bo&apos;ladi.
             </>
           )
         }
@@ -848,7 +844,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
         onConfirm={confirmRemove}
         message={
           <>
-            <b className="text-slate-900">{removing?.name}</b> guruhi butunlay o&apos;chiriladi:
+            <b className="text-fg">{removing?.name}</b> guruhi butunlay o&apos;chiriladi:
             barcha davomat, baholar va vazifalar ham o&apos;chadi. Ma&apos;lumotlarni saqlash
             uchun o&apos;rniga <b>arxivlash</b>ni tanlang.
           </>

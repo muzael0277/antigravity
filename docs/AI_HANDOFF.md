@@ -356,6 +356,60 @@ every deploy.
 - **Ochiq nuqtalar:** xonalar, davomat, vazifa baholash, buyruq/KPI va Excel importi hali audit
   qilinmaydi. Huquq o'zgarishi joriy sahifada emas, keyingi so'rovda kuchga kiradi. Audit jadvalini
   tozalash (saqlash muddati) yo'q.
+### 12. Dizayn tizimi (6-bosqich, `stage6`)
+
+To'liq ko'rik, topilgan muammolar va kontrast jadvali: `docs/design-review.md`.
+
+**Tokenlar.** Hammasi `src/app/globals.css` da: `:root` (yorug') va `[data-theme="dark"]` (qorong'i)
+CSS o'zgaruvchilari, `@theme inline` ularni Tailwind ranglariga aylantiradi.
+- Sirtlar: `bg-canvas` (sahifa foni), `bg-surface` (kartochka), `bg-surface-2` (jadval sarlavhasi,
+  hover), `bg-surface-3`/`bg-surface-4` (kulrang bloklar, chiziqlar).
+- Matn: `text-fg` (asosiy), `text-fg-2` (ikkinchi darajali), `text-muted` (izoh; oq fonda 5.7:1).
+  `text-slate-400` kabi xom kulranglarni ishlatmang.
+- Chegaralar: `border-border`, `border-border-subtle`, `border-border-strong`. Maydonlarda
+  `border-border` avtomatik `--input-border` ga (≥3:1) almashadi.
+- Rang oilalari: `primary`, `success`, `warning`, `danger`, `info`. Har birida `bg-X` (to'q, ustida
+  `text-white`), `bg-X-hover`, `text-X-ink` (oq/soft fonda matn), `bg-X-soft` (och fon),
+  `border-X-line`. Masalan, xato bloki: `bg-danger-soft text-danger-ink border-danger-line`.
+- Boshqa: `ring` (fokus), `bg-overlay` (modal orqasi), `shadow-card`, `shadow-pop`,
+  `rounded-control` (0.75rem), `rounded-card` (1rem).
+- Yangi rang kerak bo'lsa, ikkala blokka ham qiymat qo'shing va `docs/design-review.md` dagi
+  jadval uchun kontrastni tekshiring (matn ≥4.5:1, chegara/halqa ≥3:1).
+
+**Komponentlar** (`src/components/ui/`):
+- `Button` (`primary | secondary | ghost | danger | success | soft`, `sm | md | icon`, `loading`,
+  `icon`); `<Link>` uchun `buttonClass({ variant, size })`. Faqat ikonkali tugmaga `aria-label` majburiy.
+- `Card`, `CardHeader`; `PageHeader` / `PageTitle` (sahifa sarlavhasi, ikonka, `tone`).
+- `StatCard` + `StatGrid` (KPI), `Badge` / `StatusPill` (`tone`: neutral, primary, success,
+  warning, danger, info).
+- `Field` (yorliq + hint + xato, `id` avtomatik), `Input`, `Select`, `Textarea`, `inputClass`;
+  `SearchInput` (`label` majburiy) va `FilterBar`.
+- `Table`, `THead`, `TH` (`scope="col"`), `TD`, `TableEmpty`, `TableLoading`; `EmptyState`
+  (standart matn: "Hozircha ma'lumot yo'q"); `Skeleton`, `PageSkeleton` (`loading.tsx` uchun).
+- `Tabs` (`role="tab"`, ←/→/Home/End), `Modal` (Esc, fokus tuzog'i, fokusni qaytaradi),
+  `FormModal`, `ConfirmDialog`, `RowActions`.
+
+**Mavzu.** `ThemeToggle` header'da (va kirish sahifalarida): yorug' → qorong'i → tizim.
+Tanlov `localStorage` dagi `lxcrm-theme` kalitida; `system` bo'lsa `prefers-color-scheme` ishlaydi.
+`src/app/layout.tsx` `<head>` dagi kichik skript (`themeInitScript`, `src/components/ui/theme.ts`)
+birinchi chizishdan oldin `<html data-theme>` ni qo'yadi, shuning uchun miltillash bo'lmaydi.
+Qorong'i rejim uchun alohida `dark:` klass yozish shart emas: tokenlar o'zi almashadi.
+Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
+
+**Yangi sahifa qo'shish.**
+1. `src/app/dashboard/<bo'lim>/page.tsx` (ruxsat tekshiruvi boshqa sahifalardagidek) va client
+   komponent `src/components/<Nom>Manager.tsx`.
+2. Tepada `<PageTitle title="..." description="..." icon={...} />` (amallar bilan bo'lsa
+   `PageHeader actions={...}`), keyin kerak bo'lsa `StatGrid` + `StatCard`, so'ng `FilterBar`
+   ichida `SearchInput`/`Select`.
+3. Ro'yxat: `Card` ichida `Table` yoki kartochkalar; bo'sh bo'lsa `EmptyState`/`TableEmpty`
+   (o'zbekcha matn), yuklanayotganda `TableLoading` yoki `Skeleton`.
+4. `loading.tsx`: `export default function Loading() { return <PageSkeleton stats={0} /> }`.
+5. Har bir maydonda yorliq (`Field` yoki `aria-label`), xato blokida `role="alert"`.
+6. Menyuga qo'shish `src/components/DashboardShell.tsx` dagi `navItems` massivi orqali (ruxsat
+   shartlari o'sha yerda).
+7. Faqat tokenlar: `bg-white`, `text-slate-*`, `bg-blue-*` kabi xom ranglar yozmang (dashboard
+   banner gradientlari bundan mustasno).
 
 ## Environment variables (Vercel)
 - `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish`, `/api/cron/charges`, `/api/cron/messages`).

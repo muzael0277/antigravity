@@ -6,6 +6,7 @@ import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions from '@/components/ui/RowActions';
+import { PageTitle } from '@/components/ui/PageHeader';
 
 interface BranchRow {
   id: string;
@@ -90,19 +91,15 @@ export default function BranchesManager() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <Building2 className="w-6 h-6 text-blue-600" />
-            Filiallar
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Markazingizning barcha filiallari va ularning statistikasi.
-          </p>
-        </div>
+        <PageTitle
+          icon={<Building2 />}
+          title="Filiallar"
+          description="Markazingizning barcha filiallari va ularning statistikasi."
+        />
 
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-sm transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           Yangi filial
@@ -112,51 +109,51 @@ export default function BranchesManager() {
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-fade-in-up"
+          className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-4 animate-fade-in-up"
         >
-          <h2 className="text-base font-bold text-slate-900">Yangi filial qo&apos;shish</h2>
+          <h2 className="text-base font-bold text-fg">Yangi filial qo&apos;shish</h2>
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
               {error}
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Filial nomi *
               </label>
-              <input
+              <input aria-label="Filial nomi"
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Chilonzor filiali"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Telefon raqam
               </label>
-              <input
+              <input aria-label="Telefon raqam"
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+998901234567"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Manzil
               </label>
-              <input
+              <input aria-label="Manzil"
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Bunyodkor ko'chasi, 12"
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
           </div>
@@ -165,14 +162,14 @@ export default function BranchesManager() {
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-fg-2 cursor-pointer"
             >
               Bekor qilish
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Saqlash
@@ -191,13 +188,13 @@ export default function BranchesManager() {
           {branches.map((b) => (
             <div
               key={b.id}
-              className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition"
+              className="bg-surface p-5 rounded-2xl border border-border shadow-sm hover:shadow-md transition"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0 pt-1.5">
-                  <h3 className="font-bold text-slate-900 truncate">{b.name}</h3>
+                  <h3 className="font-bold text-fg truncate">{b.name}</h3>
                   {b.isMain && (
-                    <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                    <span className="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-soft text-primary-ink">
                       Asosiy
                     </span>
                   )}
@@ -209,7 +206,7 @@ export default function BranchesManager() {
                   />
                 </div>
               </div>
-              <div className="mt-3 space-y-1.5 text-xs text-slate-500">
+              <div className="mt-3 space-y-1.5 text-xs text-muted">
                 <p className="flex items-center gap-1.5">
                   <Phone className="w-3.5 h-3.5" />
                   {b.phone || 'Telefon kiritilmagan'}
@@ -219,9 +216,9 @@ export default function BranchesManager() {
                   {b.address || 'Manzil kiritilmagan'}
                 </p>
               </div>
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-4 text-xs font-medium text-slate-600">
+              <div className="mt-4 pt-3 border-t border-border-subtle flex items-center gap-4 text-xs font-medium text-fg-2">
                 <span className="flex items-center gap-1">
-                  <Users className="w-3.5 h-3.5 text-blue-600" />
+                  <Users className="w-3.5 h-3.5 text-primary-ink" />
                   {b._count.users} ta a&apos;zo
                 </span>
                 <span>{b._count.groups} ta guruh</span>
@@ -254,7 +251,7 @@ export default function BranchesManager() {
         onConfirm={confirmRemove}
         message={
           <>
-            <b className="text-slate-900">{removing?.name}</b> filiali o&apos;chiriladi. Unga
+            <b className="text-fg">{removing?.name}</b> filiali o&apos;chiriladi. Unga
             biriktirilgan xodimlar filialsiz qoladi.
           </>
         }

@@ -16,6 +16,10 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import RowActions, { IconButton } from '@/components/ui/RowActions';
 import { uz } from '@/i18n/uz';
 import type { Role } from '@prisma/client';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
+import Tabs from '@/components/ui/Tabs';
+import StatCard from '@/components/ui/StatCard';
 
 interface GroupLine {
   id: string;
@@ -99,9 +103,9 @@ const fmt = (n: number) => n.toLocaleString('ru-RU');
 const money = (n: number) => `${fmt(n)} so'm`;
 
 function remainderCls(n: number) {
-  if (n > 0) return 'text-amber-600';
-  if (n < 0) return 'text-rose-600';
-  return 'text-emerald-600';
+  if (n > 0) return 'text-warning-ink';
+  if (n < 0) return 'text-danger-ink';
+  return 'text-success-ink';
 }
 
 export default function SalariesManager({
@@ -301,23 +305,20 @@ export default function SalariesManager({
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <Banknote className="w-6 h-6 text-emerald-600" />
-            Ish haqi
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {ownOnly
+        <PageTitle
+          icon={<Banknote />}
+          tone="success"
+          title="Ish haqi"
+          description={ownOnly
               ? "Sizning oylik hisobingiz: guruhlar, stavkalar, hisoblangan va to'langan summa."
               : "O'qituvchilar va xodimlar oylik vedomosti: stavkalar bo'yicha hisoblangan, to'langan va qoldiq."}
-          </p>
-        </div>
+        />
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => changeMonth(shiftMonth(month, -1))}
             aria-label="Oldingi oy"
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+            className="p-2 rounded-xl border border-border bg-surface hover:bg-surface-2 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -326,41 +327,32 @@ export default function SalariesManager({
             value={month}
             onChange={(e) => changeMonth(e.target.value)}
             aria-label="Oy"
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none"
+            className="px-3.5 py-2 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <button
             type="button"
             onClick={() => changeMonth(shiftMonth(month, 1))}
             aria-label="Keyingi oy"
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer"
+            className="p-2 rounded-xl border border-border bg-surface hover:bg-surface-2 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-200">
-        {[
-          { key: 'sheet' as const, label: `Vedomost: ${monthLabel(month)}` },
-          { key: 'rates' as const, label: 'Stavkalar' },
-        ].map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 -mb-px cursor-pointer ${
-              tab === t.key
-                ? 'border-blue-600 text-blue-700'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Ish haqi bo'limlari"
+        idPrefix="salaries"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'sheet', label: `Vedomost: ${monthLabel(month)}` },
+          { value: 'rates', label: 'Stavkalar' },
+        ]}
+      />
 
       {error && (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
           {error}
         </div>
       )}
@@ -368,19 +360,14 @@ export default function SalariesManager({
       {tab === 'sheet' && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-            {[
-              { label: 'Hisoblangan', value: totals.accrued, cls: 'text-slate-900' },
-              { label: "To'langan", value: totals.paid, cls: 'text-emerald-600' },
-              { label: 'Qoldiq', value: totals.remainder, cls: remainderCls(totals.remainder) },
-            ].map((c) => (
-              <div key={c.label} className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-                <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
-                  <Wallet className="w-4 h-4 text-slate-400" />
-                  {c.label}
-                </p>
-                <p className={`text-lg sm:text-2xl font-bold mt-2 break-words ${c.cls}`}>{money(c.value)}</p>
-              </div>
-            ))}
+            <StatCard label="Hisoblangan" value={money(totals.accrued)} icon={<Wallet />} tone="neutral" />
+            <StatCard label="To'langan" value={money(totals.paid)} icon={<Wallet />} tone="success" colorValue />
+            <StatCard
+              label="Qoldiq"
+              value={<span className={remainderCls(totals.remainder)}>{money(totals.remainder)}</span>}
+              icon={<Wallet />}
+              tone={totals.remainder > 0 ? 'warning' : 'neutral'}
+            />
           </div>
 
           <PayrollTable
@@ -407,7 +394,7 @@ export default function SalariesManager({
             />
           )}
 
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted">
             Tushum = guruh bo&apos;yicha shu oy hisoblangan summa (qaytarilgani ayirilgan). Davomat = &quot;Keldi&quot; va
             &quot;Kechikdi&quot; belgilari. To&apos;langan = shu oy uchun kiritilgan ish haqi xarajatlari.
           </p>
@@ -425,7 +412,7 @@ export default function SalariesManager({
                   loadRates(e.target.value, showArchived);
                 }}
                 aria-label="Xodim bo'yicha filtr"
-                className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none"
+                className="px-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 <option value="">Barcha xodimlar</option>
                 {(options?.staff ?? uniqueStaff(rates)).map((s) => (
@@ -435,7 +422,7 @@ export default function SalariesManager({
                 ))}
               </select>
             )}
-            <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+            <label className="inline-flex items-center gap-2 text-sm text-fg-2">
               <input
                 type="checkbox"
                 checked={showArchived}
@@ -451,7 +438,7 @@ export default function SalariesManager({
               <button
                 type="button"
                 onClick={() => setRateForm({ mode: 'create' })}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Stavka qo&apos;shish
@@ -536,7 +523,7 @@ export default function SalariesManager({
           <>
             {overpay?.message}
             <br />
-            <span className="text-slate-500">
+            <span className="text-muted">
               Ortiqcha summa keyingi hisob-kitobda inobatga olinishi uchun qoldiq manfiy bo&apos;lib ko&apos;rinadi.
             </span>
           </>
@@ -705,11 +692,11 @@ function PayrollTable({
   onPay: (r: PayrollRow) => void;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2">
-        <Users className="w-4 h-4 text-slate-400" />
-        <h2 className="text-sm font-bold text-slate-900">{title}</h2>
-        {!loading && <span className="text-xs text-slate-400">({rows.length})</span>}
+    <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+      <div className="px-5 py-3.5 border-b border-border-subtle flex items-center gap-2">
+        <Users className="w-4 h-4 text-muted" />
+        <h2 className="text-sm font-bold text-fg">{title}</h2>
+        {!loading && <span className="text-xs text-muted">({rows.length})</span>}
       </div>
       {loading ? (
         <div className="p-6 space-y-3">
@@ -717,50 +704,50 @@ function PayrollTable({
           <div className="h-10 rounded-xl skeleton-shimmer" />
         </div>
       ) : rows.length === 0 ? (
-        <div className="p-8 text-center text-sm text-slate-500">{empty}</div>
+        <EmptyState compact title={empty} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
-                <th className="px-5 py-3 font-semibold">Xodim</th>
-                <th className="px-5 py-3 font-semibold hidden md:table-cell">
+                <th scope="col" className="px-5 py-3 font-semibold">Xodim</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">
                   {withGroups ? 'Guruhlar va stavkalar' : "Qat'iy oylik"}
                 </th>
-                <th className="px-5 py-3 font-semibold text-right">Hisoblangan</th>
-                <th className="px-5 py-3 font-semibold text-right hidden sm:table-cell">To&apos;langan</th>
-                <th className="px-5 py-3 font-semibold text-right">Qoldiq</th>
-                <th className="px-3 py-3">
+                <th scope="col" className="px-5 py-3 font-semibold text-right">Hisoblangan</th>
+                <th scope="col" className="px-5 py-3 font-semibold text-right hidden sm:table-cell">To&apos;langan</th>
+                <th scope="col" className="px-5 py-3 font-semibold text-right">Qoldiq</th>
+                <th scope="col" className="px-3 py-3">
                   <span className="sr-only">Amallar</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-subtle">
               {rows.map((r) => (
                 <tr key={r.userId} className={r.isActive ? '' : 'opacity-60'}>
-                  <td className="px-5 py-3 font-medium text-slate-900">
+                  <td className="px-5 py-3 font-medium text-fg">
                     {r.fullName}
-                    <div className="text-xs text-slate-500 font-normal">{uz.roles[r.role]}</div>
+                    <div className="text-xs text-muted font-normal">{uz.roles[r.role]}</div>
                   </td>
-                  <td className="px-5 py-3 text-slate-600 hidden md:table-cell">
+                  <td className="px-5 py-3 text-fg-2 hidden md:table-cell">
                     {withGroups ? (
                       <div className="space-y-0.5">
-                        {r.groups.length === 0 && !r.fixed && <span className="text-slate-400">—</span>}
+                        {r.groups.length === 0 && !r.fixed && <span className="text-muted">—</span>}
                         {r.groups.map((g) => (
                           <div key={g.id} className="text-xs">
-                            <span className="font-medium text-slate-700">{g.name}</span>{' '}
+                            <span className="font-medium text-fg-2">{g.name}</span>{' '}
                             {g.rate ? (
-                              <span className="text-slate-500">
+                              <span className="text-muted">
                                 · {g.rate.summary}
                                 {g.rate.range ? ` (${g.rate.range})` : ''}
                               </span>
                             ) : (
-                              <span className="text-amber-600">· stavka yo&apos;q</span>
+                              <span className="text-warning-ink">· stavka yo&apos;q</span>
                             )}
                           </div>
                         ))}
                         {r.fixed && (
-                          <div className="text-xs text-slate-500">Qat&apos;iy oylik: {r.fixed.summary}</div>
+                          <div className="text-xs text-muted">Qat&apos;iy oylik: {r.fixed.summary}</div>
                         )}
                       </div>
                     ) : (
@@ -768,7 +755,7 @@ function PayrollTable({
                     )}
                   </td>
                   <td className="px-5 py-3 text-right font-semibold whitespace-nowrap">{money(r.accrued)}</td>
-                  <td className="px-5 py-3 text-right text-emerald-600 whitespace-nowrap hidden sm:table-cell">
+                  <td className="px-5 py-3 text-right text-success-ink whitespace-nowrap hidden sm:table-cell">
                     {money(r.paid)}
                   </td>
                   <td className={`px-5 py-3 text-right font-bold whitespace-nowrap ${remainderCls(r.remainder)}`}>
@@ -812,49 +799,49 @@ function RatesTable({
   onArchive: (r: RateRow) => void;
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
       {loading ? (
         <div className="p-6 space-y-3">
           <div className="h-10 rounded-xl skeleton-shimmer" />
           <div className="h-10 rounded-xl skeleton-shimmer" />
         </div>
       ) : rates.length === 0 ? (
-        <div className="p-8 text-center text-sm text-slate-500">Stavkalar yo&apos;q.</div>
+        <EmptyState compact title={<>Stavkalar yo&apos;q.</>} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
-                {showUser && <th className="px-5 py-3 font-semibold">Xodim</th>}
-                <th className="px-5 py-3 font-semibold">Turi</th>
-                <th className="px-5 py-3 font-semibold">Stavka</th>
-                <th className="px-5 py-3 font-semibold hidden md:table-cell">Doira</th>
-                <th className="px-5 py-3 font-semibold hidden md:table-cell">Guruh hajmi</th>
-                <th className="px-5 py-3 font-semibold hidden sm:table-cell">Amal qiladi</th>
+                {showUser && <th scope="col" className="px-5 py-3 font-semibold">Xodim</th>}
+                <th scope="col" className="px-5 py-3 font-semibold">Turi</th>
+                <th scope="col" className="px-5 py-3 font-semibold">Stavka</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Doira</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Guruh hajmi</th>
+                <th scope="col" className="px-5 py-3 font-semibold hidden sm:table-cell">Amal qiladi</th>
                 {canManage && (
-                  <th className="px-3 py-3">
+                  <th scope="col" className="px-3 py-3">
                     <span className="sr-only">Amallar</span>
                   </th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-subtle">
               {rates.map((r) => (
                 <tr key={r.id} className={r.archivedAt ? 'opacity-60' : ''}>
-                  {showUser && <td className="px-5 py-3 font-medium text-slate-900">{r.user.fullName}</td>}
-                  <td className="px-5 py-3 text-slate-700">
+                  {showUser && <td className="px-5 py-3 font-medium text-fg">{r.user.fullName}</td>}
+                  <td className="px-5 py-3 text-fg-2">
                     {r.typeLabel}
                     {r.archivedAt && (
-                      <span className="ml-2 inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+                      <span className="ml-2 inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-surface-3 text-fg-2">
                         Arxiv
                       </span>
                     )}
-                    {r.note && <div className="text-xs text-slate-400">{r.note}</div>}
+                    {r.note && <div className="text-xs text-muted">{r.note}</div>}
                   </td>
                   <td className="px-5 py-3 font-semibold whitespace-nowrap">{r.summary}</td>
-                  <td className="px-5 py-3 text-slate-600 hidden md:table-cell">{r.scope}</td>
-                  <td className="px-5 py-3 text-slate-600 hidden md:table-cell">{r.range || '—'}</td>
-                  <td className="px-5 py-3 text-slate-600 hidden sm:table-cell whitespace-nowrap">
+                  <td className="px-5 py-3 text-fg-2 hidden md:table-cell">{r.scope}</td>
+                  <td className="px-5 py-3 text-fg-2 hidden md:table-cell">{r.range || '—'}</td>
+                  <td className="px-5 py-3 text-fg-2 hidden sm:table-cell whitespace-nowrap">
                     {monthLabel(r.validFrom)} — {r.validTo ? monthLabel(r.validTo) : 'muddatsiz'}
                   </td>
                   {canManage && (
@@ -895,44 +882,44 @@ function DetailBody({
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="p-3 rounded-xl bg-slate-50">
-          <p className="text-[11px] text-slate-500">Hisoblangan</p>
-          <p className="text-sm font-bold text-slate-900">{money(row.accrued)}</p>
+        <div className="p-3 rounded-xl bg-surface-2">
+          <p className="text-[11px] text-muted">Hisoblangan</p>
+          <p className="text-sm font-bold text-fg">{money(row.accrued)}</p>
         </div>
-        <div className="p-3 rounded-xl bg-emerald-50">
-          <p className="text-[11px] text-slate-500">To&apos;langan</p>
-          <p className="text-sm font-bold text-emerald-700">{money(row.paid)}</p>
+        <div className="p-3 rounded-xl bg-success-soft">
+          <p className="text-[11px] text-muted">To&apos;langan</p>
+          <p className="text-sm font-bold text-success-ink">{money(row.paid)}</p>
         </div>
-        <div className="p-3 rounded-xl bg-amber-50">
-          <p className="text-[11px] text-slate-500">Qoldiq</p>
+        <div className="p-3 rounded-xl bg-warning-soft">
+          <p className="text-[11px] text-muted">Qoldiq</p>
           <p className={`text-sm font-bold ${remainderCls(row.remainder)}`}>{money(row.remainder)}</p>
         </div>
       </div>
 
       {(row.groups.length > 0 || detail.staff.role === 'TEACHER') && (
         <section>
-          <h3 className="text-sm font-bold text-slate-900 mb-2">Guruhlar bo&apos;yicha hisob</h3>
+          <h3 className="text-sm font-bold text-fg mb-2">Guruhlar bo&apos;yicha hisob</h3>
           {row.groups.length === 0 ? (
-            <p className="text-sm text-slate-500">Bu oyda guruhlar yo&apos;q.</p>
+            <p className="text-sm text-muted">Bu oyda guruhlar yo&apos;q.</p>
           ) : (
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+            <div className="overflow-x-auto border border-border rounded-xl">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-600">
+                <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                   <tr>
-                    <th className="px-3 py-2 font-semibold">Guruh</th>
-                    <th className="px-3 py-2 font-semibold text-right">O&apos;quvchilar</th>
-                    <th className="px-3 py-2 font-semibold text-right">Tushum</th>
-                    <th className="px-3 py-2 font-semibold text-right">Davomat</th>
-                    <th className="px-3 py-2 font-semibold">Stavka</th>
-                    <th className="px-3 py-2 font-semibold text-right">Summa</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Guruh</th>
+                    <th scope="col" className="px-3 py-2 font-semibold text-right">O&apos;quvchilar</th>
+                    <th scope="col" className="px-3 py-2 font-semibold text-right">Tushum</th>
+                    <th scope="col" className="px-3 py-2 font-semibold text-right">Davomat</th>
+                    <th scope="col" className="px-3 py-2 font-semibold">Stavka</th>
+                    <th scope="col" className="px-3 py-2 font-semibold text-right">Summa</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-border-subtle">
                   {row.groups.map((g) => (
                     <tr key={g.id}>
                       <td className="px-3 py-2">
-                        <div className="font-medium text-slate-800">{g.name}</div>
-                        <div className="text-slate-400">
+                        <div className="font-medium text-fg">{g.name}</div>
+                        <div className="text-muted">
                           {g.courseName || ''} · {g.lessons} ta dars
                         </div>
                       </td>
@@ -943,10 +930,10 @@ function DetailBody({
                         {g.rate ? (
                           <>
                             {g.rate.summary}
-                            {g.rate.range && <div className="text-slate-400">{g.rate.range}</div>}
+                            {g.rate.range && <div className="text-muted">{g.rate.range}</div>}
                           </>
                         ) : (
-                          <span className="text-amber-600">stavka yo&apos;q</span>
+                          <span className="text-warning-ink">stavka yo&apos;q</span>
                         )}
                       </td>
                       <td className="px-3 py-2 text-right font-semibold whitespace-nowrap">{fmt(g.sum)}</td>
@@ -960,18 +947,18 @@ function DetailBody({
       )}
 
       <section>
-        <h3 className="text-sm font-bold text-slate-900 mb-2">Qat&apos;iy oylik</h3>
-        <p className="text-sm text-slate-600">{row.fixed ? `${row.fixed.summary}` : "Qat'iy oylik belgilanmagan."}</p>
+        <h3 className="text-sm font-bold text-fg mb-2">Qat&apos;iy oylik</h3>
+        <p className="text-sm text-fg-2">{row.fixed ? `${row.fixed.summary}` : "Qat'iy oylik belgilanmagan."}</p>
       </section>
 
       <section>
         <div className="flex items-center justify-between mb-2">
-          <h3 className="text-sm font-bold text-slate-900">To&apos;lovlar</h3>
+          <h3 className="text-sm font-bold text-fg">To&apos;lovlar</h3>
           {canManage && (
             <button
               type="button"
               onClick={onPay}
-              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-success hover:bg-success-hover text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
             >
               <Wallet className="w-3.5 h-3.5" />
               To&apos;lash
@@ -979,17 +966,17 @@ function DetailBody({
           )}
         </div>
         {row.payments.length === 0 ? (
-          <p className="text-sm text-slate-500">Bu oy uchun to&apos;lov yo&apos;q.</p>
+          <p className="text-sm text-muted">Bu oy uchun to&apos;lov yo&apos;q.</p>
         ) : (
-          <ul className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+          <ul className="divide-y divide-border-subtle border border-border rounded-xl">
             {row.payments.map((p) => (
               <li key={p.id} className="px-3 py-2 flex items-center justify-between gap-3 text-sm">
                 <div>
-                  <div className="text-slate-800">{p.title}</div>
-                  <div className="text-xs text-slate-400">{new Date(p.spentAt).toLocaleDateString('ru-RU')}</div>
+                  <div className="text-fg">{p.title}</div>
+                  <div className="text-xs text-muted">{new Date(p.spentAt).toLocaleDateString('ru-RU')}</div>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="font-semibold text-emerald-700 whitespace-nowrap">{money(p.amount)}</span>
+                  <span className="font-semibold text-success-ink whitespace-nowrap">{money(p.amount)}</span>
                   {canManage && <RowActions onDelete={() => onRemovePayment(p)} />}
                 </div>
               </li>
@@ -999,15 +986,15 @@ function DetailBody({
       </section>
 
       <section>
-        <h3 className="text-sm font-bold text-slate-900 mb-2">
+        <h3 className="text-sm font-bold text-fg mb-2">
           {isSelf ? 'Mening stavkalarim' : 'Stavkalar'}
         </h3>
         {detail.rates.length === 0 ? (
-          <p className="text-sm text-slate-500">Stavka belgilanmagan.</p>
+          <p className="text-sm text-muted">Stavka belgilanmagan.</p>
         ) : (
           <ul className="space-y-1 text-sm">
             {detail.rates.map((r) => (
-              <li key={r.id} className={r.archivedAt ? 'text-slate-400' : 'text-slate-700'}>
+              <li key={r.id} className={r.archivedAt ? 'text-muted' : 'text-fg-2'}>
                 {r.typeLabel}: <b>{r.summary}</b>
                 {r.range ? `, ${r.range}` : ''} · {r.scope} · {monthLabel(r.validFrom)} —{' '}
                 {r.validTo ? monthLabel(r.validTo) : 'muddatsiz'}
