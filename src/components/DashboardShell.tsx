@@ -27,8 +27,10 @@ import {
   Settings,
   Menu,
   X,
+  Banknote,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permissions';
+import { canOpenPayroll } from '@/lib/salary';
 import { uz } from '@/i18n/uz';
 import AiAssistant from '@/components/AiAssistant';
 
@@ -118,6 +120,13 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       label: 'Qarzdorlar',
       icon: AlertCircle,
       show: hasPermission(user.role, 'finance:view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/salaries',
+      label: 'Ish haqi',
+      icon: Banknote,
+      show: canOpenPayroll(user.role),
       soon: false,
     },
     {

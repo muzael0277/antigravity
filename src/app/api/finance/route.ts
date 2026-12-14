@@ -259,6 +259,13 @@ export async function POST(req: NextRequest) {
           title: title.slice(0, 200),
           category,
           amount,
+          // Ish haqi qaysi oy uchun (vedomostda "To'langan" shu bo'yicha hisoblanadi)
+          salaryMonth:
+            category === 'SALARY'
+              ? isMonthString(body.salaryMonth)
+                ? body.salaryMonth
+                : localMonthString(tashkentNow())
+              : null,
         },
         include: {
           teacher: { select: { id: true, fullName: true } },
@@ -415,9 +422,16 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: "Tanlangan o'qituvchi topilmadi" }, { status: 400 });
       }
 
+      const salaryMonth =
+        category !== 'SALARY'
+          ? null
+          : isMonthString(body.salaryMonth)
+            ? body.salaryMonth
+            : current.salaryMonth;
+
       const expense = await prisma.expense.update({
         where: { id: current.id },
-        data: { title, category, amount, teacherId },
+        data: { title, category, amount, teacherId, salaryMonth },
         include: { teacher: { select: { id: true, fullName: true } } },
       });
       return NextResponse.json({ expense });

@@ -198,6 +198,42 @@ every deploy.
 - **Huquqlar:** yozish — `finance:manage` (ADMIN, MANAGER, RECEPTION, ACCOUNTANT); ko'rish —
   `finance:view`; sozlama — faqat ADMIN. Guruhga qo'shish/chiqarish — `groups:manage`.
 
+### 8. Ish haqi: stavkalar va oylik vedomost (`feature/edusys-gaps`, 2-bosqich)
+
+- **Sahifa:** `/dashboard/salaries` "Ish haqi" (sidebar'da Qarzdorlar ostida), komponent
+  `src/components/SalariesManager.tsx`. Oy almashtirgich, "Vedomost" (O'qituvchilar + Boshqa xodimlar:
+  Hisoblangan / To'langan / Qoldiq, Tafsilot, To'lash) va "Stavkalar" yorliqlari.
+- **Jadval:** `salary_rates` (`SalaryRate`): `type` PER_STUDENT | REVENUE_PERCENT | PER_ATTENDANCE |
+  FIXED_MONTHLY, `amount` (so'm) yoki `percent`, ixtiyoriy doira `groupId` yoki `courseId`, guruh hajmi
+  `minStudents..maxStudents` (chegaralar kiradi), `validFrom`/`validTo` (YYYY-MM), `archivedAt`.
+  Yangi ustun: `expenses.salary_month` (YYYY-MM). Hammasi additive.
+- **Stavka tanlash (guruh uchun bitta):** shu oyda amal qiladigan va guruh hajmiga mos stavkalardan
+  aniqroq doira (guruh > kurs > umumiy), keyin oraliq berilgani, keyin eng kech `validFrom`, keyin eng
+  yangisi. FIXED_MONTHLY guruhga bog'liq emas, xodimga bitta (eng oxirgisi), guruh summalariga qo'shiladi.
+  Guruh stavkalari faqat o'qituvchiga; boshqa xodimlarga faqat qat'iy oylik.
+- **Hisob:** o'quvchilar soni = hozir guruhda turgan (oy oxirigacha qo'shilgan) + shu oy guruh bo'yicha
+  avtomatik hisobi (Charge) bor o'quvchilar; tushum = shu oyga tegishli (`periodStart`) guruhning ACTIVE
+  hisoblari − ularning `ChargeRefund` lari (to'langan pul emas, hisoblangan summa; manfiy bo'lsa 0);
+  davomat = guruh darslaridagi PRESENT + LATE belgilar. Summalar butun so'mga yaxlitlanadi.
+  Guruh o'qituvchisi = hozirgi `Group.teacherId`. Hisob jonli (snapshot yo'q): stavka tahrirlansa o'sha
+  oylar qayta hisoblanadi; shuning uchun yangi shartlar uchun yangi stavka qo'shib, eskisini arxivlang.
+- **Arxivlash:** o'chirilmaydi; `archivedAt` va `validTo = joriy oy − 1` qo'yiladi, o'tgan oylar o'zgarmaydi.
+  Arxivlangan stavka tahrirlanmaydi. Takror (bir xil shartli faol stavka) → 409.
+- **To'lash:** `POST /api/finance/salaries/pay` SALARY `Expense` yaratadi (`teacherId` = xodim,
+  `salaryMonth`, sarlavha "Ish haqi: Dekabr 2026 (izoh)"). Qisman to'lov mumkin. Qoldiqdan ko'p to'lov
+  409 `{ overpay: true }` qaytaradi; UI ogohlantirib, tasdiqlansa `confirmOverpay: true` bilan avans
+  sifatida yozadi (qoldiq manfiy ko'rinadi). Bir kunda bir xil oy+summa → 409.
+  To'langan = `salaryMonth` shu oy bo'lgan SALARY xarajatlari; eski yozuvlarda (`salaryMonth` bo'sh)
+  `spentAt` oyi. Moliya sahifasidagi qo'lda SALARY xarajati ham endi `salaryMonth` oladi (standart: joriy oy).
+  To'lovni o'chirish = Moliya xarajatini o'chirish (`DELETE /api/finance?type=expense`).
+- **API:** `GET /api/finance/salaries?month=`, `GET /api/finance/salaries/staff/[userId]?month=`,
+  `GET|POST /api/finance/salaries/rates`, `PATCH|DELETE(=arxiv) /api/finance/salaries/rates/[id]`,
+  `POST /api/finance/salaries/pay`.
+- **Huquqlar** (`src/lib/salary.ts`): boshqarish (stavka, to'lash) — ADMIN, MANAGER, ACCOUNTANT
+  (`canManageSalaries`); butun vedomostni ko'rish — yana RECEPTION (faqat o'qish); TEACHER faqat
+  o'z qatori, tafsiloti va stavkalarini ko'radi; boshqalar 403.
+- **Kod:** sof `src/lib/salary.ts` (testlar `salary.test.ts`), DB `src/lib/salary-service.ts`.
+
 ## Environment variables (Vercel)
 - `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish` va `/api/cron/charges`).
 - `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).

@@ -119,6 +119,7 @@ model Center {
   studentPrices         StudentPrice[]
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
+  salaryRates           SalaryRate[]
 
   @@map("centers")
 }
@@ -191,6 +192,7 @@ model User {
   studentPrices         StudentPrice[]
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
+  salaryRates           SalaryRate[]           @relation("StaffSalaryRates")
 
   @@index([centerId])
   @@index([branchId])
@@ -233,6 +235,7 @@ model Course {
   center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
   groups Group[]
+  salaryRates SalaryRate[]
 
   @@index([centerId])
   @@map("courses")
@@ -287,6 +290,7 @@ model Group {
   charges        Charge[]
   studentPrices  StudentPrice[]
   freezes        GroupFreeze[]
+  salaryRates    SalaryRate[]
 
   @@index([centerId])
   @@index([branchId])
@@ -416,7 +420,10 @@ model Expense {
   branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
   teacher User?   @relation("TeacherSalaries", fields: [teacherId], references: [id], onDelete: SetNull)
 
+  salaryMonth String? @map("salary_month") // SALARY: qaysi oy uchun ish haqi (YYYY-MM)
+
   @@index([centerId])
+  @@index([centerId, salaryMonth])
   @@map("expenses")
 }
 
@@ -872,4 +879,36 @@ model DebtorNote {
 
   @@unique([centerId, studentId])
   @@map("debtor_notes")
+}
+
+/// O'qituvchi / xodim ish haqi stavkasi. Hech qachon o'chirilmaydi: arxivlanadi (archivedAt + validTo).
+/// Turlar: PER_STUDENT (guruhdagi har bir o'quvchi uchun oyiga summa), REVENUE_PERCENT (guruh tushumidan %),
+/// PER_ATTENDANCE (har bir "Keldi"/"Kechikdi" belgisi uchun summa), FIXED_MONTHLY (qat'iy oylik).
+/// Hisob-kitob: src/lib/salary.ts (sof), src/lib/salary-service.ts (DB).
+model SalaryRate {
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  userId      String    @map("user_id") // o'qituvchi yoki boshqa xodim
+  type        String // PER_STUDENT | REVENUE_PERCENT | PER_ATTENDANCE | FIXED_MONTHLY
+  amount      Int       @default(0) // so'm: o'quvchi / davomat belgisi / oy uchun
+  percent     Float? // REVENUE_PERCENT: 0-100
+  groupId     String?   @map("group_id") // faqat shu guruh uchun
+  courseId    String?   @map("course_id") // faqat shu kurs guruhlari uchun
+  minStudents Int?      @map("min_students") // guruh hajmi oralig'i (o'quvchilar soni), shu jumladan
+  maxStudents Int?      @map("max_students")
+  validFrom   String    @map("valid_from") // YYYY-MM
+  validTo     String?   @map("valid_to") // YYYY-MM, bo'sh = muddatsiz
+  note        String?
+  archivedAt  DateTime? @map("archived_at")
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  user   User    @relation("StaffSalaryRates", fields: [userId], references: [id], onDelete: Cascade)
+  group  Group?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  course Course? @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, userId])
+  @@map("salary_rates")
 }
