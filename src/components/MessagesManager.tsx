@@ -29,6 +29,9 @@ import {
   type MessageEvent,
   type TemplateVars,
 } from '@/lib/sms-core';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
+import Tabs from '@/components/ui/Tabs';
 
 type Tab = 'send' | 'templates' | 'auto' | 'history';
 type Msg = { kind: 'ok' | 'error'; text: string } | null;
@@ -53,12 +56,12 @@ interface Options {
 }
 
 const inputCls =
-  'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 bg-white';
+  'w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 bg-surface';
 const btnPrimary =
-  'px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer';
+  'px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer';
 const btnGhost =
-  'px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer';
-const card = 'bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm';
+  'px-4 py-2.5 rounded-xl border border-border text-sm font-medium text-fg-2 hover:bg-surface-2 inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer';
+const card = 'bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-sm';
 
 function Notice({ msg }: { msg: Msg }) {
   if (!msg) return null;
@@ -66,7 +69,7 @@ function Notice({ msg }: { msg: Msg }) {
     <div
       role={msg.kind === 'error' ? 'alert' : 'status'}
       className={`p-3 rounded-xl text-sm border ${
-        msg.kind === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'
+        msg.kind === 'ok' ? 'bg-success-soft border-success-line text-success-ink' : 'bg-danger-soft border-danger-line text-danger-ink'
       }`}
     >
       {msg.text}
@@ -86,13 +89,13 @@ function Check({
   disabled?: boolean;
 }) {
   return (
-    <label className={`inline-flex items-center gap-2 text-sm ${disabled ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
+    <label className={`inline-flex items-center gap-2 text-sm ${disabled ? 'text-muted' : 'text-fg-2 cursor-pointer'}`}>
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="w-4 h-4 accent-blue-600"
+        className="w-4 h-4 accent-primary"
       />
       {label}
     </label>
@@ -108,12 +111,12 @@ const LEAD_STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_CLS: Record<string, string> = {
-  PENDING: 'bg-slate-100 text-slate-600',
-  SENDING: 'bg-slate-100 text-slate-600',
-  SENT: 'bg-emerald-50 text-emerald-700',
-  DRY_RUN: 'bg-amber-50 text-amber-700',
-  FAILED: 'bg-rose-50 text-rose-700',
-  SKIPPED: 'bg-slate-100 text-slate-500',
+  PENDING: 'bg-surface-3 text-fg-2',
+  SENDING: 'bg-surface-3 text-fg-2',
+  SENT: 'bg-success-soft text-success-ink',
+  DRY_RUN: 'bg-warning-soft text-warning-ink',
+  FAILED: 'bg-danger-soft text-danger-ink',
+  SKIPPED: 'bg-surface-3 text-muted',
 };
 
 // ===========================================================================
@@ -204,7 +207,7 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
   return (
     <div className="grid lg:grid-cols-2 gap-6">
       <section className={`${card} space-y-4`}>
-        <h2 className="font-bold text-slate-900">1. Kimga</h2>
+        <h2 className="font-bold text-fg">1. Kimga</h2>
         <div className="flex flex-wrap gap-2">
           {AUDIENCE_TYPES.map((t) => (
             <button
@@ -215,7 +218,7 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
                 reset();
               }}
               className={`px-3 py-1.5 rounded-lg text-sm border cursor-pointer ${
-                type === t ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                type === t ? 'bg-primary border-primary text-white' : 'border-border text-fg-2 hover:bg-surface-2'
               }`}
             >
               {AUDIENCE_LABELS[t]}
@@ -233,15 +236,15 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
               aria-label="Guruh qidirish"
               className={inputCls}
             />
-            <div className="max-h-56 overflow-y-auto border border-slate-100 rounded-xl divide-y divide-slate-100">
+            <div className="max-h-56 overflow-y-auto border border-border-subtle rounded-xl divide-y divide-border-subtle">
               {filteredGroups.length === 0 ? (
-                <p className="p-3 text-sm text-slate-500">Guruh topilmadi</p>
+                <p className="p-3 text-sm text-muted">Guruh topilmadi</p>
               ) : (
                 filteredGroups.map((g) => (
-                  <label key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
+                  <label key={g.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-surface-2">
                     <input
                       type="checkbox"
-                      className="w-4 h-4 accent-blue-600"
+                      className="w-4 h-4 accent-primary"
                       checked={groupIds.includes(g.id)}
                       onChange={() => {
                         setGroupIds((l) => toggleIn(l, g.id));
@@ -250,9 +253,9 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
                     />
                     <span className="flex-1">
                       {g.name}
-                      {!g.isActive && <span className="text-slate-400"> (arxiv)</span>}
+                      {!g.isActive && <span className="text-muted"> (arxiv)</span>}
                     </span>
-                    <span className="text-xs text-slate-400">{g.students} ta</span>
+                    <span className="text-xs text-muted">{g.students} ta</span>
                   </label>
                 ))
               )}
@@ -261,15 +264,15 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
         )}
 
         {type === 'courses' && (
-          <div className="max-h-56 overflow-y-auto border border-slate-100 rounded-xl divide-y divide-slate-100">
+          <div className="max-h-56 overflow-y-auto border border-border-subtle rounded-xl divide-y divide-border-subtle">
             {options.courses.length === 0 ? (
-              <p className="p-3 text-sm text-slate-500">Kurslar yo&apos;q</p>
+              <p className="p-3 text-sm text-muted">Kurslar yo&apos;q</p>
             ) : (
               options.courses.map((c) => (
-                <label key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-slate-50">
+                <label key={c.id} className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-surface-2">
                   <input
                     type="checkbox"
-                    className="w-4 h-4 accent-blue-600"
+                    className="w-4 h-4 accent-primary"
                     checked={courseIds.includes(c.id)}
                     onChange={() => {
                       setCourseIds((l) => toggleIn(l, c.id));
@@ -301,7 +304,7 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
 
         {type === 'debtors' && (
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-600">Qarz shu summadan katta (so&apos;m, ixtiyoriy)</span>
+            <span className="text-xs font-semibold text-fg-2">Qarz shu summadan katta (so&apos;m, ixtiyoriy)</span>
             <input
               type="number"
               min={0}
@@ -329,18 +332,18 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
                 label={label}
               />
             ))}
-            <p className="text-xs text-slate-500 w-full">Lidlarga faqat SMS yuboriladi. Hech biri tanlanmasa: hammasi.</p>
+            <p className="text-xs text-muted w-full">Lidlarga faqat SMS yuboriladi. Hech biri tanlanmasa: hammasi.</p>
           </div>
         )}
 
         {!isLeads && (
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-600">Qabul qiluvchi</p>
+          <div className="space-y-2 pt-2 border-t border-border-subtle">
+            <p className="text-xs font-semibold text-fg-2">Qabul qiluvchi</p>
             <div className="flex flex-wrap gap-4">
               <Check checked={toStudents} onChange={(v) => { setToStudents(v); reset(); }} label="O'quvchilarga" />
               <Check checked={toParents} onChange={(v) => { setToParents(v); reset(); }} label="Ota-onalarga" />
             </div>
-            <p className="text-xs font-semibold text-slate-600 pt-1">Kanal</p>
+            <p className="text-xs font-semibold text-fg-2 pt-1">Kanal</p>
             <div className="flex flex-wrap gap-4">
               <Check checked={sms} onChange={(v) => { setSms(v); reset(); }} label="SMS" />
               <Check
@@ -359,7 +362,7 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
         </button>
 
         {preview && (
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
+          <div className="p-4 rounded-xl bg-surface-2 border border-border text-sm space-y-1">
             <p>
               {isLeads ? 'Lidlar' : "O'quvchilar"}: <b>{preview.subjects}</b> · qabul qiluvchilar: <b>{preview.recipients}</b>
             </p>
@@ -368,14 +371,14 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
               <b>{preview.total}</b>
             </p>
             {preview.noContact > 0 && (
-              <p className="text-amber-700">{preview.noContact} ta qabul qiluvchida telefon / Telegram yo&apos;q.</p>
+              <p className="text-warning-ink">{preview.noContact} ta qabul qiluvchida telefon / Telegram yo&apos;q.</p>
             )}
           </div>
         )}
       </section>
 
       <section className={`${card} space-y-4`}>
-        <h2 className="font-bold text-slate-900">2. Matn</h2>
+        <h2 className="font-bold text-fg">2. Matn</h2>
         <select
           value={templateId}
           onChange={(e) => {
@@ -399,9 +402,9 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
           <Send className="w-4 h-4" />
           Yuborish{preview ? ` (${preview.total})` : ''}
         </button>
-        {!preview && <p className="text-xs text-slate-500">Yuborishdan oldin qabul qiluvchilarni hisoblang.</p>}
+        {!preview && <p className="text-xs text-muted">Yuborishdan oldin qabul qiluvchilarni hisoblang.</p>}
         {options.smsMode === 'DRY_RUN' && (
-          <p className="text-xs text-amber-700 flex items-start gap-1.5">
+          <p className="text-xs text-warning-ink flex items-start gap-1.5">
             <TriangleAlert className="w-4 h-4 shrink-0" />
             Sinov rejimi: SMS provayderga yuborilmaydi, faqat tarixga &quot;Sinov&quot; holatida yoziladi.
           </p>
@@ -418,12 +421,12 @@ function SendTab({ options, onSent }: { options: Options; onSent: (batchId: stri
         message={
           preview ? (
             <>
-              <b className="text-slate-900">{preview.total}</b> ta xabar yuboriladi (SMS: {preview.sms}
+              <b className="text-fg">{preview.total}</b> ta xabar yuboriladi (SMS: {preview.sms}
               {!isLeads && <>, Telegram: {preview.telegram}</>}).
               {options.smsMode === 'LIVE' && preview.sms > 0 && (
                 <span className="block mt-1">SMS uchun Eskiz hisobingizdan pul yechiladi.</span>
               )}
-              <span className="block mt-2 p-2 rounded-lg bg-slate-50 text-slate-700 whitespace-pre-wrap text-xs">{text}</span>
+              <span className="block mt-2 p-2 rounded-lg bg-surface-2 text-fg-2 whitespace-pre-wrap text-xs">{text}</span>
             </>
           ) : (
             ''
@@ -481,27 +484,27 @@ function TemplatesTab({ templates, onChange }: { templates: Template[]; onChange
   return (
     <section className={`${card} space-y-4`}>
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold text-slate-900">Shablonlar</h2>
+        <h2 className="font-bold text-fg">Shablonlar</h2>
         <button type="button" onClick={() => open('new')} className={btnPrimary}>
           <Plus className="w-4 h-4" />
           Yangi shablon
         </button>
       </div>
       {templates.length === 0 ? (
-        <p className="text-sm text-slate-500">Hali shablon yo&apos;q.</p>
+        <p className="text-sm text-muted">Hali shablon yo&apos;q.</p>
       ) : (
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-border-subtle">
           {templates.map((t) => (
             <li key={t.id} className="py-3 flex items-start gap-3">
               <div className="flex-1 min-w-0">
-                <p className="font-semibold text-slate-900 text-sm">{t.name}</p>
-                <p className="text-sm text-slate-600 whitespace-pre-wrap break-words">{t.text}</p>
+                <p className="font-semibold text-fg text-sm">{t.name}</p>
+                <p className="text-sm text-fg-2 whitespace-pre-wrap break-words">{t.text}</p>
               </div>
               <button
                 type="button"
                 onClick={() => open(t)}
                 aria-label="Tahrirlash"
-                className="p-2 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                className="p-2 rounded-lg text-muted hover:text-primary-ink hover:bg-primary-soft cursor-pointer"
               >
                 <Pencil className="w-4 h-4" />
               </button>
@@ -509,7 +512,7 @@ function TemplatesTab({ templates, onChange }: { templates: Template[]; onChange
                 type="button"
                 onClick={() => setDeleting(t)}
                 aria-label="O'chirish"
-                className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                className="p-2 rounded-lg text-muted hover:text-danger-ink hover:bg-danger-soft cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -521,12 +524,12 @@ function TemplatesTab({ templates, onChange }: { templates: Template[]; onChange
       <Modal open={!!editing} title={editing === 'new' ? 'Yangi shablon' : 'Shablonni tahrirlash'} onClose={() => setEditing(null)} size="lg">
         <form onSubmit={save} className="space-y-4">
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-600">Nomi</span>
+            <span className="text-xs font-semibold text-fg-2">Nomi</span>
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} className={inputCls} required />
           </label>
           <SmsTextEditor value={text} onChange={setText} label="Matn" rows={5} />
           {error && (
-            <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
               {error}
             </div>
           )}
@@ -549,7 +552,7 @@ function TemplatesTab({ templates, onChange }: { templates: Template[]; onChange
         onConfirm={remove}
         message={
           <>
-            <b className="text-slate-900">{deleting?.name}</b> shabloni o&apos;chiriladi. Yuborilgan xabarlar tarixi saqlanadi.
+            <b className="text-fg">{deleting?.name}</b> shabloni o&apos;chiriladi. Yuborilgan xabarlar tarixi saqlanadi.
           </>
         }
       />
@@ -600,17 +603,17 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
     <section className={`${card} space-y-4`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-bold text-slate-900 flex items-center gap-2">
+          <h3 className="font-bold text-fg flex items-center gap-2">
             {EVENT_LABELS[r.event]}
             <span
               className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                r.enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                r.enabled ? 'bg-success-soft text-success-ink' : 'bg-surface-3 text-muted'
               }`}
             >
               {r.enabled ? 'Yoqilgan' : "O'chiq"}
             </span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">{r.hint}</p>
+          <p className="text-xs text-muted mt-0.5">{r.hint}</p>
         </div>
         <Check checked={r.enabled} onChange={(v) => set('enabled', v)} label="Yoqish" disabled={!canEdit} />
       </div>
@@ -628,7 +631,7 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
       {r.event === 'DEBT' && (
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-600">Oyning qaysi kunlari (masalan: 5, 20)</span>
+            <span className="text-xs font-semibold text-fg-2">Oyning qaysi kunlari (masalan: 5, 20)</span>
             <input
               value={r.daysOfMonth ?? ''}
               onChange={(e) => set('daysOfMonth', e.target.value)}
@@ -638,7 +641,7 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
             />
           </label>
           <label className="block space-y-1">
-            <span className="text-xs font-semibold text-slate-600">Qarz shu summadan katta bo&apos;lsa (so&apos;m)</span>
+            <span className="text-xs font-semibold text-fg-2">Qarz shu summadan katta bo&apos;lsa (so&apos;m)</span>
             <input
               type="number"
               min={0}
@@ -689,7 +692,7 @@ function AutoTab({ telegramConnected }: { telegramConnected: boolean }) {
   if (!rules) return <div className="h-40 rounded-2xl skeleton-shimmer" />;
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-muted">
         {canEdit
           ? "Qoida yoqilganda xabar avtomatik yuboriladi. Qarz eslatmasi va tug'ilgan kun har kuni ertalab tekshiriladi (bir kunda bir marta). Telegram yoqilsa, eski standart Telegram xabari o'rniga shu matn yuboriladi."
           : "Avtomatik xabarlarni faqat admin o'zgartira oladi."}
@@ -774,7 +777,7 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel, status, kind, batchId]);
 
-  const selectCls = 'px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none';
+  const selectCls = 'px-3 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none';
 
   return (
     <section className={`${card} space-y-4`}>
@@ -819,18 +822,18 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
       </div>
 
       {batchId && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-fg-2">
           Faqat oxirgi yuborish ko&apos;rsatilmoqda.{' '}
-          <button type="button" onClick={clearBatch} className="text-blue-600 hover:underline cursor-pointer">
+          <button type="button" onClick={clearBatch} className="text-primary-ink hover:underline cursor-pointer">
             Hammasini ko&apos;rsatish
           </button>
         </p>
       )}
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <span className="px-2 py-1 rounded-lg bg-slate-100 text-slate-700">Jami: {total}</span>
+        <span className="px-2 py-1 rounded-lg bg-surface-3 text-fg-2">Jami: {total}</span>
         {summary.map((s) => (
-          <span key={s.status} className={`px-2 py-1 rounded-lg ${STATUS_CLS[s.status] || 'bg-slate-100'}`}>
+          <span key={s.status} className={`px-2 py-1 rounded-lg ${STATUS_CLS[s.status] || 'bg-surface-3'}`}>
             {STATUS_LABELS[s.status] || s.status}: {s.count}
             {s.parts ? ` (${s.parts} SMS qism)` : ''}
           </span>
@@ -843,51 +846,51 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
           <div className="h-10 rounded-xl skeleton-shimmer" />
         </div>
       ) : rows.length === 0 ? (
-        <p className="p-6 text-center text-sm text-slate-500">Xabarlar yo&apos;q.</p>
+        <EmptyState compact title={<>Xabarlar yo&apos;q.</>} />
       ) : (
         <div className="overflow-x-auto -mx-5 sm:-mx-6">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 border-y border-slate-200 text-slate-600">
+            <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
-                <th className="px-4 py-3 font-semibold">Sana</th>
-                <th className="px-4 py-3 font-semibold">Qabul qiluvchi</th>
-                <th className="px-4 py-3 font-semibold hidden md:table-cell">Telefon</th>
-                <th className="px-4 py-3 font-semibold">Matn</th>
-                <th className="px-4 py-3 font-semibold hidden sm:table-cell">Qism</th>
-                <th className="px-4 py-3 font-semibold">Holat</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Sana</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Qabul qiluvchi</th>
+                <th scope="col" className="px-4 py-3 font-semibold hidden md:table-cell">Telefon</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Matn</th>
+                <th scope="col" className="px-4 py-3 font-semibold hidden sm:table-cell">Qism</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Holat</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-subtle">
               {rows.map((r) => (
                 <tr key={r.id} className="align-top">
-                  <td className="px-4 py-3 whitespace-nowrap text-slate-600">
+                  <td className="px-4 py-3 whitespace-nowrap text-fg-2">
                     {new Date(r.createdAt).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-muted">
                       {r.channel === 'SMS' ? 'SMS' : 'Telegram'} · {r.kind === 'AUTO' ? EVENT_LABELS[r.event as MessageEvent] ?? 'Avto' : 'Ommaviy'}
                     </div>
                   </td>
                   <td className="px-4 py-3">
                     {r.studentId && r.recipientType === 'STUDENT' ? (
-                      <Link href={`/dashboard/users/${r.studentId}`} className="font-medium text-slate-900 hover:text-blue-600 hover:underline">
+                      <Link href={`/dashboard/users/${r.studentId}`} className="font-medium text-fg hover:text-primary-ink hover:underline">
                         {r.recipientName}
                       </Link>
                     ) : (
-                      <span className="font-medium text-slate-900">{r.recipientName}</span>
+                      <span className="font-medium text-fg">{r.recipientName}</span>
                     )}
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-muted">
                       {r.recipientType === 'PARENT' ? 'Ota-ona' : r.recipientType === 'LEAD' ? 'Lid' : "O'quvchi"}
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-slate-600 hidden md:table-cell">
+                  <td className="px-4 py-3 whitespace-nowrap text-fg-2 hidden md:table-cell">
                     {r.phone || (r.telegramId ? 'Telegram' : '—')}
                   </td>
-                  <td className="px-4 py-3 text-slate-700 max-w-md whitespace-pre-wrap break-words">{r.text}</td>
-                  <td className="px-4 py-3 text-slate-600 hidden sm:table-cell">{r.channel === 'SMS' ? r.parts : '—'}</td>
+                  <td className="px-4 py-3 text-fg-2 max-w-md whitespace-pre-wrap break-words">{r.text}</td>
+                  <td className="px-4 py-3 text-fg-2 hidden sm:table-cell">{r.channel === 'SMS' ? r.parts : '—'}</td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${STATUS_CLS[r.status] || ''}`}>
                       {STATUS_LABELS[r.status] || r.status}
                     </span>
-                    {r.error && <div className="text-xs text-rose-600 mt-1 max-w-[14rem] break-words">{r.error}</div>}
+                    {r.error && <div className="text-xs text-danger-ink mt-1 max-w-[14rem] break-words">{r.error}</div>}
                   </td>
                 </tr>
               ))}
@@ -901,7 +904,7 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
           <button type="button" disabled={page <= 1} onClick={() => load(page - 1)} className={btnGhost}>
             Oldingi
           </button>
-          <span className="text-slate-500">
+          <span className="text-muted">
             {page} / {pages}
           </span>
           <button type="button" disabled={page >= pages} onClick={() => load(page + 1)} className={btnGhost}>
@@ -947,24 +950,22 @@ export default function MessagesManager({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <MessagesSquare className="w-6 h-6 text-blue-600" />
-            Xabarlar
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">SMS va Telegram: ommaviy yuborish, shablonlar, avtomatik xabarlar va tarix.</p>
-        </div>
+        <PageTitle
+          icon={<MessagesSquare />}
+          title="Xabarlar"
+          description="SMS va Telegram: ommaviy yuborish, shablonlar, avtomatik xabarlar va tarix."
+        />
         {options && (
           <div className="flex flex-col items-start sm:items-end gap-1">
             <span
               className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                options.smsMode === 'LIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                options.smsMode === 'LIVE' ? 'bg-success-soft text-success-ink' : 'bg-warning-soft text-warning-ink'
               }`}
             >
               {options.smsMode === 'LIVE' ? 'SMS: Eskiz ulangan' : 'SMS: sinov rejimi'}
             </span>
             {isAdmin && (
-              <Link href="/dashboard/settings" className="text-xs text-blue-600 hover:underline">
+              <Link href="/dashboard/settings" className="text-xs text-primary-ink hover:underline">
                 SMS provayder sozlamalari
               </Link>
             )}
@@ -972,21 +973,13 @@ export default function MessagesManager({ isAdmin }: { isAdmin: boolean }) {
         )}
       </div>
 
-      <div className="flex gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-fit overflow-x-auto">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`px-3.5 py-2 rounded-lg text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-              tab === t.key ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <t.icon className="w-4 h-4" />
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Xabarlar bo'limlari"
+        idPrefix="messages"
+        value={tab}
+        onChange={setTab}
+        items={tabs.map((t) => ({ value: t.key, label: t.label, icon: <t.icon className="w-4 h-4" aria-hidden /> }))}
+      />
 
       {!options ? (
         <div className="h-40 rounded-2xl skeleton-shimmer" />

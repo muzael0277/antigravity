@@ -92,29 +92,29 @@ export default function ParentLinksCard() {
   }
 
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+    <div className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-4">
       <div>
-        <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-          <HeartHandshake className="w-5 h-5 text-indigo-600" />
+        <h2 className="text-lg font-bold text-fg flex items-center gap-2">
+          <HeartHandshake className="w-5 h-5 text-primary-ink" />
           Ota-ona va O&apos;quvchini bog&apos;lash
         </h2>
-        <p className="text-xs text-slate-500 mt-0.5">
+        <p className="text-xs text-muted mt-0.5">
           Ota-ona o&apos;z kabinetidan farzandining davomati va baholarini ko&apos;rishi uchun bog&apos;lang.
         </p>
       </div>
 
       {linkError && (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
           {linkError}
         </div>
       )}
 
       {parents.length > 0 && students.length > 0 ? (
         <form onSubmit={handleLink} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <select
+          <select aria-label="Ota-ona"
             value={parentId}
             onChange={(e) => setParentId(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+            className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           >
             {parents.map((p) => (
               <option key={p.id} value={p.id}>
@@ -123,10 +123,10 @@ export default function ParentLinksCard() {
             ))}
           </select>
 
-          <select
+          <select aria-label="Farzand (o'quvchi)"
             value={studentId}
             onChange={(e) => setStudentId(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+            className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           >
             {students.map((s) => (
               <option key={s.id} value={s.id}>
@@ -138,7 +138,7 @@ export default function ParentLinksCard() {
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer"
           >
             {saving ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -149,27 +149,27 @@ export default function ParentLinksCard() {
           </button>
         </form>
       ) : (
-        <p className="text-xs text-amber-700 bg-amber-50 p-3 rounded-xl border border-amber-200">
+        <p className="text-xs text-warning-ink bg-warning-soft p-3 rounded-xl border border-warning-line">
           Bog&apos;lash uchun kamida bitta <strong>Ota-ona</strong> va bitta{' '}
           <strong>O&apos;quvchi</strong> qo&apos;shilgan bo&apos;lishi kerak.
         </p>
       )}
 
       {links.length > 0 && (
-        <div className="divide-y divide-slate-100 pt-2">
+        <div className="divide-y divide-border-subtle pt-2">
           {links.map((l) => (
             <div
               key={l.id}
               className="py-2.5 flex items-center justify-between text-sm"
             >
               <div>
-                <span className="font-semibold text-slate-900">{l.parent.fullName}</span>
-                <span className="text-slate-400 mx-2">&rarr;</span>
-                <span className="font-medium text-blue-700">{l.student.fullName}</span>
+                <span className="font-semibold text-fg">{l.parent.fullName}</span>
+                <span className="text-muted mx-2">&rarr;</span>
+                <span className="font-medium text-primary-ink">{l.student.fullName}</span>
               </div>
-              <button
+              <button aria-label="Bog'lanishni uzish"
                 onClick={() => handleDelete(l.id)}
-                className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                className="text-danger-ink hover:text-danger-ink p-1 cursor-pointer"
                 title="Bog'lanishni uzish"
               >
                 <Trash2 className="w-4 h-4" />

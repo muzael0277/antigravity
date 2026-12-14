@@ -6,6 +6,8 @@ import { Award, CheckCircle2, Loader2, Save, Target } from 'lucide-react';
 import { uz } from '@/i18n/uz';
 import { fetchJson } from '@/lib/fetch-json';
 import { localMonthString } from '@/lib/dates';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface KpiItem {
   userId: string;
@@ -114,26 +116,22 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <Award className="w-6 h-6 text-blue-600" />
-            KPI va Xodimlar samaradorligi
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {canManage
+        <PageTitle
+          icon={<Award />}
+          title="KPI va Xodimlar samaradorligi"
+          description={canManage
               ? "Xodimlarning oylik natijalari, KPI bali (0–100%) va bonuslarini boshqaring."
               : "Sizning oylik KPI ko'rsatkichlaringiz va rejangiz."}
-          </p>
-        </div>
+        />
 
-        <input
+        <input aria-label="Oy"
           type="month"
           value={month}
           onChange={(e) => {
             setMonth(e.target.value);
             loadKpi(e.target.value);
           }}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none"
+          className="px-3.5 py-2 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
@@ -144,9 +142,7 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">
-          Xodimlar topilmadi.
-        </div>
+        <EmptyState className="bg-surface border border-border rounded-2xl shadow-card" title={<>Xodimlar topilmadi.</>} />
       ) : (
         <div className="grid grid-cols-1 gap-4">
           {items.map((item) => {
@@ -161,36 +157,36 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
             return (
               <div
                 key={item.userId}
-                className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4"
+                className="bg-surface p-5 rounded-2xl border border-border shadow-sm space-y-4"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <h3 className="font-bold text-slate-900">{item.fullName}</h3>
-                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                      <h3 className="font-bold text-fg">{item.fullName}</h3>
+                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary-soft text-primary-ink">
                         {uz.roles[item.role]}
                       </span>
                       {item.branchName && (
-                        <span className="text-xs text-slate-400">{item.branchName}</span>
+                        <span className="text-xs text-muted">{item.branchName}</span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
-                      <Target className="w-3.5 h-3.5 text-indigo-500" />
+                    <p className="text-xs text-muted mt-1 flex items-center gap-1.5">
+                      <Target className="w-3.5 h-3.5 text-primary-ink" />
                       Avto-ko&apos;rsatkich: {item.autoSummary}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <div className="text-right">
-                      <p className="text-xs text-slate-400">KPI ball</p>
-                      <p className="text-lg font-bold text-emerald-600">
+                      <p className="text-xs text-muted">KPI ball</p>
+                      <p className="text-lg font-bold text-success-ink">
                         {item.kpi ? `${scoreNum}%` : 'Belgilanmagan'}
                       </p>
                     </div>
                     {item.kpi && item.kpi.bonusAmount > 0 && (
-                      <div className="text-right pl-3 border-l border-slate-100">
-                        <p className="text-xs text-slate-400">Bonus</p>
-                        <p className="text-sm font-bold text-blue-600">
+                      <div className="text-right pl-3 border-l border-border-subtle">
+                        <p className="text-xs text-muted">Bonus</p>
+                        <p className="text-sm font-bold text-primary-ink">
                           +{item.kpi.bonusAmount.toLocaleString('ru-RU')} so&apos;m
                         </p>
                       </div>
@@ -199,12 +195,12 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
                 </div>
 
                 {canManage ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-100 items-end">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-3 border-t border-border-subtle items-end">
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                      <label className="block text-[11px] font-medium text-muted mb-1">
                         KPI ball (0–100%)
                       </label>
-                      <input
+                      <input aria-label="KPI ball (0–100%)"
                         type="number"
                         onFocus={(e) => e.currentTarget.select()}
                         min={0}
@@ -213,14 +209,14 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
                         onChange={(e) =>
                           updateDraft(item.userId, { score: e.target.value })
                         }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                        className="w-full px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                      <label className="block text-[11px] font-medium text-muted mb-1">
                         Bonus (so&apos;m)
                       </label>
-                      <input
+                      <input aria-label="Bonus (so'm)"
                         type="number"
                         onFocus={(e) => e.currentTarget.select()}
                         min={0}
@@ -229,40 +225,40 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
                         onChange={(e) =>
                           updateDraft(item.userId, { bonusAmount: e.target.value })
                         }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                        className="w-full px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                      <label className="block text-[11px] font-medium text-muted mb-1">
                         Oylik reja
                       </label>
-                      <input
+                      <input aria-label="Oylik reja"
                         value={d.targetNote}
                         onChange={(e) =>
                           updateDraft(item.userId, { targetNote: e.target.value })
                         }
                         placeholder="Masalan: 90% davomat"
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                        className="w-full px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                      <label className="block text-[11px] font-medium text-muted mb-1">
                         Izoh
                       </label>
-                      <input
+                      <input aria-label="Izoh"
                         value={d.comment}
                         onChange={(e) =>
                           updateDraft(item.userId, { comment: e.target.value })
                         }
                         placeholder="Rahbar izohi"
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+                        className="w-full px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => saveKpi(item.userId)}
                       disabled={savingId === item.userId}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold transition cursor-pointer disabled:opacity-60"
                     >
                       {savingId === item.userId ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -277,7 +273,7 @@ export default function KpiManager({ canManage }: { canManage: boolean }) {
                 ) : (
                   item.kpi &&
                   (item.kpi.targetNote || item.kpi.comment) && (
-                    <div className="pt-3 border-t border-slate-100 text-xs text-slate-600 flex flex-wrap gap-4">
+                    <div className="pt-3 border-t border-border-subtle text-xs text-fg-2 flex flex-wrap gap-4">
                       {item.kpi.targetNote && (
                         <span>
                           <strong>Reja:</strong> {item.kpi.targetNote}

@@ -1,21 +1,244 @@
 @import "tailwindcss";
 
+/*
+ * LXCRM dizayn tizimi (docs/AI_HANDOFF.md, "12. Dizayn tizimi").
+ * Ranglar faqat shu yerdagi tokenlar orqali: bg-surface, text-fg, text-muted,
+ * border-border, bg-primary, text-primary-ink, bg-success-soft ...
+ * Qorong'i mavzu: <html data-theme="dark">. Juftliklar kontrasti: docs/design-review.md.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  color-scheme: light;
+
+  /* Neytral sirtlar */
+  --canvas: #f5f7fb;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #f1f5f9;
+  --surface-4: #e2e8f0;
+  --border: #e2e8f0;
+  --border-subtle: #eef2f6;
+  --border-strong: #cbd5e1;
+  --input-border: #8592a6;
+
+  /* Matn */
+  --fg: #0f172a;
+  --fg-2: #475569;
+  --muted: #5b6779;
+
+  /* Asosiy rang (tinch ko'k) */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-ink: #1d4ed8;
+  --primary-soft: #eff6ff;
+  --primary-line: #bfdbfe;
+
+  /* Holat ranglari: solid fon (oq matn bilan), ink (matn), soft (fon), line (chegara) */
+  --success: #047857;
+  --success-hover: #065f46;
+  --success-ink: #047857;
+  --success-soft: #ecfdf5;
+  --success-line: #a7f3d0;
+
+  --warning: #b45309;
+  --warning-hover: #92400e;
+  --warning-ink: #b45309;
+  --warning-soft: #fffbeb;
+  --warning-line: #fde68a;
+
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-ink: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-line: #fecaca;
+
+  --info: #0369a1;
+  --info-hover: #075985;
+  --info-ink: #0369a1;
+  --info-soft: #f0f9ff;
+  --info-line: #bae6fd;
+
+  --ring: #2563eb;
+  --overlay: rgb(15 23 42 / 0.45);
+  --skeleton-a: #e2e8f0;
+  --skeleton-b: #f1f5f9;
+
+  --shadow-card-value: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-pop-value: 0 12px 32px -8px rgb(15 23 42 / 0.18), 0 4px 8px -4px rgb(15 23 42 / 0.08);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #0b1120;
+  --surface: #111a2e;
+  --surface-2: #152038;
+  --surface-3: #1b2742;
+  --surface-4: #24324f;
+  --border: #26344f;
+  --border-subtle: #1c2840;
+  --border-strong: #354563;
+  --input-border: #56688a;
+
+  --fg: #e8edf5;
+  --fg-2: #b9c4d6;
+  --muted: #93a2ba;
+
+  --primary: #2f66dd;
+  --primary-hover: #2557cc;
+  --primary-ink: #8db4ff;
+  --primary-soft: #172a4d;
+  --primary-line: #2a4a80;
+
+  --success: #0f7a5a;
+  --success-hover: #0c684c;
+  --success-ink: #5fd4a4;
+  --success-soft: #0e2e26;
+  --success-line: #1d5a48;
+
+  --warning: #a85a0c;
+  --warning-hover: #8f4c09;
+  --warning-ink: #f6b95c;
+  --warning-soft: #33240c;
+  --warning-line: #6a4a14;
+
+  --danger: #d42f2f;
+  --danger-hover: #b92626;
+  --danger-ink: #ff8a8a;
+  --danger-soft: #3a1619;
+  --danger-line: #6b2a2e;
+
+  --info: #0a6aa6;
+  --info-hover: #085a8d;
+  --info-ink: #6cc4f5;
+  --info-soft: #0d2a3d;
+  --info-line: #1c4e6e;
+
+  --ring: #6aa0ff;
+  --overlay: rgb(2 6 23 / 0.65);
+  --skeleton-a: #1b2742;
+  --skeleton-b: #24324f;
+
+  --shadow-card-value: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-pop-value: 0 16px 40px -8px rgb(0 0 0 / 0.6);
+
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-4: var(--surface-4);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted: var(--muted);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-line: var(--primary-line);
+
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-success-ink: var(--success-ink);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
+
+  --color-warning: var(--warning);
+  --color-warning-hover: var(--warning-hover);
+  --color-warning-ink: var(--warning-ink);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-line: var(--warning-line);
+
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-ink: var(--danger-ink);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-line: var(--danger-line);
+
+  --color-info: var(--info);
+  --color-info-hover: var(--info-hover);
+  --color-info-ink: var(--info-ink);
+  --color-info-soft: var(--info-soft);
+  --color-info-line: var(--info-line);
+
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  /* Eski nomlar (moslik uchun) */
+  --color-background: var(--canvas);
+  --color-foreground: var(--fg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+
+  --shadow-card: var(--shadow-card-value);
+  --shadow-pop: var(--shadow-pop-value);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+@layer base {
+  html,
+  body {
+    background: var(--canvas);
+    color: var(--fg);
+  }
+
+  body {
+    font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  /* Klaviatura bilan yurganda har doim ko'rinadigan fokus halqasi */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    color: inherit;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    accent-color: var(--primary);
+  }
+
+  option,
+  optgroup {
+    background-color: var(--surface);
+    color: var(--fg);
+  }
+}
+
+/*
+ * Kiritish maydonlari chegarasi kamida 3:1 kontrastli bo'lsin (WCAG 1.4.11).
+ * Qatlamsiz qoida utility ustidan ishlaydi; fokusda focus:border-primary saqlanadi.
+ */
+:is(input, select, textarea).border-border:not(:focus):not([type="checkbox"]):not([type="radio"]) {
+  border-color: var(--input-border);
+}
+
+/* Matn maydonlari `outline-none` bo'lsa ham klaviatura fokusi ko'rinadi */
+:is(input, select, textarea, button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 @keyframes fadeInUp {
@@ -43,7 +266,12 @@ body {
 }
 
 .skeleton-shimmer {
-  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-a) 25%,
+    var(--skeleton-b) 50%,
+    var(--skeleton-a) 75%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite linear;
 }
@@ -59,7 +287,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in,
-  .animate-fade-in-up {
+  .animate-fade-in-up,
+  .skeleton-shimmer {
     animation: none;
   }
 }

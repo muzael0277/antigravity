@@ -5,6 +5,7 @@ import { Loader2, Send, Sparkles, Trash2, CalendarDays, Save, Megaphone } from '
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { KIND_LABELS, weekRange, type ContentKind } from '@/lib/content-core';
+import { PageTitle } from '@/components/ui/PageHeader';
 
 type Post = {
   id: string;
@@ -30,11 +31,11 @@ const STATUS_UZ: Record<Post['status'], string> = {
   FAILED: 'Xato',
 };
 const STATUS_STYLE: Record<Post['status'], string> = {
-  DRAFT: 'bg-slate-100 text-slate-700',
-  SCHEDULED: 'bg-amber-100 text-amber-800',
-  PUBLISHING: 'bg-blue-100 text-blue-800',
-  PUBLISHED: 'bg-emerald-100 text-emerald-800',
-  FAILED: 'bg-red-100 text-red-700',
+  DRAFT: 'bg-surface-3 text-fg-2',
+  SCHEDULED: 'bg-warning-soft text-warning-ink',
+  PUBLISHING: 'bg-primary-soft text-primary-ink',
+  PUBLISHED: 'bg-success-soft text-success-ink',
+  FAILED: 'bg-danger-soft text-danger-ink',
 };
 const DAY_UZ = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
 
@@ -193,32 +194,32 @@ export default function AiChatManager() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-          <Sparkles className="w-6 h-6 text-blue-600" />
-          AI chat
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          AI post matnini va rasmini yozadi. Hech narsa o&apos;zi joylanmaydi: siz ko&apos;rib chiqib
-          &quot;Hozir joylash&quot; yoki rejalashtirish tugmasini bossangizgina chiqadi.
-        </p>
-      </div>
+      <PageTitle
+        icon={<Sparkles />}
+        title="AI chat"
+        description={
+          <>
+            AI post matnini va rasmini yozadi. Hech narsa o&apos;zi joylanmaydi: siz ko&apos;rib chiqib
+            &quot;Hozir joylash&quot; yoki rejalashtirish tugmasini bossangizgina chiqadi.
+          </>
+        }
+      />
 
       {msg && (
-        <div className={`rounded-xl px-4 py-3 text-sm ${msg.kind === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>
+        <div className={`rounded-xl px-4 py-3 text-sm ${msg.kind === 'ok' ? 'bg-success-soft text-success-ink' : 'bg-danger-soft text-danger-ink'}`}>
           {msg.text}
         </div>
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        <section className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col">
-          <h2 className="font-semibold text-slate-900 mb-3">Suhbat</h2>
+        <section className="bg-surface rounded-2xl border border-border p-5 flex flex-col">
+          <h2 className="font-semibold text-fg mb-3">Suhbat</h2>
           <div className="flex-1 space-y-3 max-h-[360px] overflow-y-auto pr-1 mb-4">
             {thread.map((line, i) => (
               <div key={i} className={`flex ${line.role === 'me' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
-                    line.role === 'me' ? 'bg-sky-500 text-white' : 'bg-slate-100 text-slate-800'
+                    line.role === 'me' ? 'bg-info text-white' : 'bg-surface-3 text-fg'
                   }`}
                 >
                   {line.text}
@@ -226,12 +227,12 @@ export default function AiChatManager() {
               </div>
             ))}
             {generating && (
-              <p className="text-sm text-slate-400 flex items-center gap-2">
+              <p className="text-sm text-muted flex items-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" /> AI yozmoqda…
               </p>
             )}
           </div>
-          <div className="space-y-3 border-t border-slate-100 pt-4">
+          <div className="space-y-3 border-t border-border-subtle pt-4">
             <div className="flex flex-wrap gap-2">
               {(Object.keys(KIND_LABELS) as ContentKind[]).map((k) => (
                 <button
@@ -242,22 +243,22 @@ export default function AiChatManager() {
                     if (k !== 'TELEGRAM') setWithImage(true);
                   }}
                   className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
-                    kind === k ? 'bg-sky-500 text-white border-sky-500' : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                    kind === k ? 'bg-info text-white border-info' : 'border-border text-fg-2 hover:bg-surface-2'
                   }`}
                 >
                   {KIND_LABELS[k]}
                 </button>
               ))}
             </div>
-            <textarea
+            <textarea aria-label="Post mavzusi"
               value={brief}
               onChange={(e) => setBrief(e.target.value)}
               rows={3}
               placeholder="Masalan: yangi Python guruhi ochildi, 2 hafta bepul sinov darsi. Samimiy yozing."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+              className="w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-info"
             />
             <div className="flex items-center justify-between gap-3">
-              <label className="flex items-center gap-2 text-sm text-slate-600">
+              <label className="flex items-center gap-2 text-sm text-fg-2">
                 <input type="checkbox" checked={withImage} onChange={(e) => setWithImage(e.target.checked)} />
                 Rasm ham yaratilsin
               </label>
@@ -265,7 +266,7 @@ export default function AiChatManager() {
                 type="button"
                 onClick={generate}
                 disabled={generating || brief.trim().length < 3}
-                className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-info hover:bg-info-hover disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 Qoralama yaratish
@@ -275,26 +276,26 @@ export default function AiChatManager() {
         </section>
 
         <section className="space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-            <h2 className="font-semibold text-slate-900 flex items-center gap-2">
-              <Megaphone className="w-4 h-4 text-blue-600" /> Kanallar
+          <div className="bg-surface rounded-2xl border border-border p-5 space-y-3">
+            <h2 className="font-semibold text-fg flex items-center gap-2">
+              <Megaphone className="w-4 h-4 text-primary-ink" /> Kanallar
             </h2>
             <div className="flex flex-col sm:flex-row gap-2">
-              <input
+              <input aria-label="Telegram kanal"
                 value={channelInput}
                 onChange={(e) => setChannelInput(e.target.value)}
                 placeholder="Telegram kanal: @kanal_nomi yoki -100..."
-                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+                className="flex-1 rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-info"
               />
               <button
                 type="button"
                 onClick={saveChannel}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-fg-2 hover:bg-surface-2 cursor-pointer"
               >
                 Saqlash
               </button>
             </div>
-            <ul className="text-xs text-slate-500 space-y-1">
+            <ul className="text-xs text-muted space-y-1">
               <li>
                 {settings?.telegramBotReady
                   ? "Markaz boti ulangan. Botni kanalga admin qilib qo'shing (post yozish huquqi bilan)."
@@ -308,35 +309,35 @@ export default function AiChatManager() {
             </ul>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-5">
+          <div className="bg-surface rounded-2xl border border-border p-5">
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-semibold text-slate-900 flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-blue-600" /> Haftalik reja
+              <h2 className="font-semibold text-fg flex items-center gap-2">
+                <CalendarDays className="w-4 h-4 text-primary-ink" /> Haftalik reja
               </h2>
               <div className="flex items-center gap-1 text-sm">
-                <button type="button" onClick={() => shift(-7)} className="px-2 py-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                <button type="button" onClick={() => shift(-7)} className="px-2 py-1 rounded-lg hover:bg-surface-3 cursor-pointer">
                   ‹
                 </button>
-                <span className="text-slate-600 min-w-[140px] text-center">
+                <span className="text-fg-2 min-w-[140px] text-center">
                   {range.from} — {range.to.slice(5)}
                 </span>
-                <button type="button" onClick={() => shift(7)} className="px-2 py-1 rounded-lg hover:bg-slate-100 cursor-pointer">
+                <button type="button" onClick={() => shift(7)} className="px-2 py-1 rounded-lg hover:bg-surface-3 cursor-pointer">
                   ›
                 </button>
               </div>
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {range.days.map((day, i) => (
-                <div key={day} className="min-h-[110px] rounded-xl bg-slate-50 p-1.5">
-                  <p className={`text-[11px] font-semibold ${day === todayTk() ? 'text-sky-600' : 'text-slate-500'}`}>
+                <div key={day} className="min-h-[110px] rounded-xl bg-surface-2 p-1.5">
+                  <p className={`text-[11px] font-semibold ${day === todayTk() ? 'text-info-ink' : 'text-muted'}`}>
                     {DAY_UZ[i]} {day.slice(8)}
                   </p>
                   <div className="mt-1 space-y-1">
                     {(byDay[day] ?? []).map((p) => (
-                      <div key={p.id} className="rounded-md bg-white border border-slate-200 px-1.5 py-1 text-[10px] leading-tight">
+                      <div key={p.id} className="rounded-md bg-surface border border-border px-1.5 py-1 text-[10px] leading-tight">
                         <span className={`inline-block rounded px-1 ${STATUS_STYLE[p.status]}`}>{STATUS_UZ[p.status]}</span>
-                        <p className="text-slate-700 mt-0.5 truncate">{KIND_LABELS[p.kind]}</p>
-                        <p className="text-slate-400">{tkTime(p.publishedAt ?? p.scheduledAt ?? p.createdAt)}</p>
+                        <p className="text-fg-2 mt-0.5 truncate">{KIND_LABELS[p.kind]}</p>
+                        <p className="text-muted">{tkTime(p.publishedAt ?? p.scheduledAt ?? p.createdAt)}</p>
                       </div>
                     ))}
                   </div>
@@ -348,8 +349,8 @@ export default function AiChatManager() {
       </div>
 
       <section className="space-y-4">
-        <h2 className="font-semibold text-slate-900">Postlar</h2>
-        {listed.length === 0 && <p className="text-sm text-slate-400">Hali post yo&apos;q. Yuqorida suhbat orqali yarating.</p>}
+        <h2 className="font-semibold text-fg">Postlar</h2>
+        {listed.length === 0 && <p className="text-sm text-muted">Hali post yo&apos;q. Yuqorida suhbat orqali yarating.</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {listed.map((post) => {
             const editable = post.status === 'DRAFT' || post.status === 'SCHEDULED' || post.status === 'FAILED';
@@ -357,36 +358,36 @@ export default function AiChatManager() {
             const dirty = text !== post.text;
             const busy = busyId === post.id;
             return (
-              <article key={post.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+              <article key={post.id} className="bg-surface rounded-2xl border border-border overflow-hidden flex flex-col">
                 {post.imageId ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/ai-chat/images/${post.imageId}`} alt="" className="w-full max-h-72 object-cover bg-slate-100" />
+                  <img src={`/api/ai-chat/images/${post.imageId}`} alt="" className="w-full max-h-72 object-cover bg-surface-3" />
                 ) : (
-                  <div className="h-16 bg-slate-50 flex items-center justify-center text-xs text-slate-400">Rasmsiz</div>
+                  <div className="h-16 bg-surface-2 flex items-center justify-center text-xs text-muted">Rasmsiz</div>
                 )}
                 <div className="p-4 flex-1 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-700">{KIND_LABELS[post.kind]}</span>
+                    <span className="text-xs font-semibold text-fg-2">{KIND_LABELS[post.kind]}</span>
                     <span className={`text-[11px] rounded-full px-2 py-0.5 ${STATUS_STYLE[post.status]}`}>{STATUS_UZ[post.status]}</span>
                   </div>
                   {editable ? (
-                    <textarea
+                    <textarea aria-label="Post matni"
                       value={text}
                       onChange={(e) => setDrafts((d) => ({ ...d, [post.id]: e.target.value }))}
                       rows={5}
-                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400"
+                      className="w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-info"
                     />
                   ) : (
-                    <p className="text-sm text-slate-700 whitespace-pre-wrap">{post.text}</p>
+                    <p className="text-sm text-fg-2 whitespace-pre-wrap">{post.text}</p>
                   )}
-                  {post.status === 'FAILED' && post.error && <p className="text-xs text-red-600">Xato: {post.error}</p>}
+                  {post.status === 'FAILED' && post.error && <p className="text-xs text-danger-ink">Xato: {post.error}</p>}
                   {post.status === 'SCHEDULED' && post.scheduledAt && (
-                    <p className="text-xs text-amber-700">
+                    <p className="text-xs text-warning-ink">
                       Joylanish vaqti: {tkDate(post.scheduledAt)} {tkTime(post.scheduledAt)} (Toshkent)
                     </p>
                   )}
                   {post.status === 'PUBLISHED' && post.publishedAt && (
-                    <p className="text-xs text-emerald-700">
+                    <p className="text-xs text-success-ink">
                       Joylandi: {tkDate(post.publishedAt)} {tkTime(post.publishedAt)}
                     </p>
                   )}
@@ -399,7 +400,7 @@ export default function AiChatManager() {
                             type="button"
                             disabled={busy}
                             onClick={() => saveText(post)}
-                            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-fg-2 hover:bg-surface-2 inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Save className="w-3.5 h-3.5" /> Matnni saqlash
                           </button>
@@ -408,7 +409,7 @@ export default function AiChatManager() {
                           type="button"
                           disabled={busy}
                           onClick={() => setPublishing(post)}
-                          className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-info hover:bg-info-hover text-white text-xs font-semibold cursor-pointer"
                         >
                           Hozir joylash
                         </button>
@@ -416,28 +417,28 @@ export default function AiChatManager() {
                           type="button"
                           disabled={busy}
                           onClick={() => setRemoving(post)}
-                          className="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-medium hover:bg-red-50 inline-flex items-center gap-1 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-danger-line text-danger-ink text-xs font-medium hover:bg-danger-soft inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" /> O&apos;chirish
                         </button>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-                        <input
+                      <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-3">
+                        <input aria-label="Joylash vaqti"
                           type="datetime-local"
                           value={schedule[post.id] ?? ''}
                           onChange={(e) => setSchedule((s) => ({ ...s, [post.id]: e.target.value }))}
-                          className="rounded-lg border border-slate-200 px-2 py-1.5 text-xs"
+                          className="rounded-lg border border-border px-2 py-1.5 text-xs"
                         />
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => scheduleIt(post)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-fg-2 hover:bg-surface-2 cursor-pointer"
                         >
                           Rejalashtirish
                         </button>
                         {post.status === 'SCHEDULED' && (
-                          <button type="button" disabled={busy} onClick={() => unschedule(post)} className="text-xs text-slate-500 hover:underline cursor-pointer">
+                          <button type="button" disabled={busy} onClick={() => unschedule(post)} className="text-xs text-muted hover:underline cursor-pointer">
                             Rejani bekor qilish
                           </button>
                         )}
@@ -458,7 +459,7 @@ export default function AiChatManager() {
           publishing ? (
             <>
               <span className="font-medium">{KIND_LABELS[publishing.kind]}</span> kanaliga darhol joylanadi.
-              <span className="block mt-2 text-slate-500 text-xs whitespace-pre-wrap">{publishing.text.slice(0, 240)}</span>
+              <span className="block mt-2 text-muted text-xs whitespace-pre-wrap">{publishing.text.slice(0, 240)}</span>
             </>
           ) : (
             ''

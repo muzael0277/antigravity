@@ -1,6 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { themeInitScript } from '@/components/ui/theme';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -18,13 +19,27 @@ export const metadata: Metadata = {
     "O'quv markazlari, filiallar, o'qituvchilar, o'quvchilar va ota-onalar uchun yagona CRM va LMS tizimi.",
 };
 
+export const viewport: Viewport = {
+  colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f7fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b1120' },
+  ],
+};
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="uz"
+      data-theme="light"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+      <head>
+        {/* Mavzuni birinchi chizishdan oldin qo'yadi (miltillashsiz) */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-canvas text-fg">
         {children}
       </body>
     </html>

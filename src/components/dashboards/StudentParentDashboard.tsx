@@ -8,6 +8,8 @@ import {
   GraduationCap,
   Star,
 } from 'lucide-react';
+import StatCard from '@/components/ui/StatCard';
+import EmptyState from '@/components/ui/EmptyState';
 
 export interface StudentParentDashboardProps {
   isParent: boolean;
@@ -32,9 +34,9 @@ export interface StudentParentDashboardProps {
 }
 
 const STATUS_LABELS: Record<AttendanceStatus, { label: string; cls: string }> = {
-  PRESENT: { label: 'Keldi', cls: 'bg-emerald-50 text-emerald-700' },
-  LATE: { label: 'Kechikdi', cls: 'bg-amber-50 text-amber-700' },
-  ABSENT: { label: 'Kelmadi', cls: 'bg-rose-50 text-rose-700' },
+  PRESENT: { label: 'Keldi', cls: 'bg-success-soft text-success-ink' },
+  LATE: { label: 'Kechikdi', cls: 'bg-warning-soft text-warning-ink' },
+  ABSENT: { label: 'Kelmadi', cls: 'bg-danger-soft text-danger-ink' },
 };
 
 const HW_LABELS: Record<HomeworkGrade, string> = {
@@ -48,7 +50,7 @@ export default function StudentParentDashboard(props: StudentParentDashboardProp
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div className="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-2xl p-6 sm:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-emerald-700 to-teal-700 rounded-2xl p-6 sm:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <p className="text-emerald-100 text-xs sm:text-sm font-medium">
             {props.centerName} &bull; {props.isParent ? 'Ota-ona kabineti' : "O'quvchi kabineti"}
@@ -71,86 +73,77 @@ export default function StudentParentDashboard(props: StudentParentDashboardProp
         </div>
         <Link
           href={portalHref}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 text-sm font-semibold transition shrink-0"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-surface text-success-ink hover:bg-success-soft text-sm font-semibold transition shrink-0"
         >
           To&apos;liq kundalik
           <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Guruhlar</span>
-          <p className="text-2xl font-bold text-slate-900 mt-2 flex items-center gap-2">
-            <GraduationCap className="w-5 h-5 text-teal-600" />
-            {props.groupsCount}
-          </p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Davomat</span>
-          <p className="text-2xl font-bold text-emerald-600 mt-2 flex items-center gap-2">
-            <CalendarCheck className="w-5 h-5" />
-            {props.attendanceRate}%
-          </p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">O&apos;rtacha ball (1–10)</span>
-          <p className="text-2xl font-bold text-amber-600 mt-2 flex items-center gap-2">
-            <Star className="w-5 h-5" />
-            {props.avgScore !== null ? props.avgScore.toFixed(1) : '—'}
-          </p>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <span className="text-xs font-medium text-slate-500">Balans</span>
-          <p
-            className={`text-xl font-bold mt-2 flex items-center gap-1.5 ${
-              props.balance < 0 ? 'text-rose-600' : 'text-emerald-600'
-            }`}
-          >
-            <AlertCircle className="w-5 h-5 shrink-0" />
-            {props.balance.toLocaleString('ru-RU')} so&apos;m
-          </p>
-          <p className={`text-xs mt-1 ${props.balance < 0 ? 'text-rose-500 font-semibold' : 'text-slate-400'}`}>
-            {props.balance < 0 ? 'Qarzi bor' : "Qarz yo'q"}
-          </p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          label={<>Guruhlar</>}
+          value={props.groupsCount}
+          icon={<GraduationCap />}
+          tone="success"
+        />
+        <StatCard
+          label={<>Davomat</>}
+          value={<>{props.attendanceRate}%</>}
+          icon={<CalendarCheck />}
+          tone="success"
+          colorValue
+        />
+        <StatCard
+          label={<>O&apos;rtacha ball (1–10)</>}
+          value={props.avgScore !== null ? props.avgScore.toFixed(1) : '—'}
+          icon={<Star />}
+          tone="warning"
+          colorValue
+        />
+        <StatCard
+          label="Balans"
+          value={<>{props.balance.toLocaleString('ru-RU')} so&apos;m</>}
+          icon={<AlertCircle />}
+          tone={props.balance < 0 ? 'danger' : 'success'}
+          colorValue
+          hint={props.balance < 0 ? 'Qarzi bor' : "Qarz yo'q"}
+        />
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-          <h2 className="font-bold text-slate-900 flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-teal-600" />
+      <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-border-subtle flex items-center justify-between">
+          <h2 className="font-bold text-fg flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-success-ink" />
             Oxirgi darslar va baholar
           </h2>
-          <Link href={portalHref} className="text-xs font-semibold text-blue-600 hover:underline">
+          <Link href={portalHref} className="text-xs font-semibold text-primary-ink hover:underline">
             Barchasi
           </Link>
         </div>
         {props.recentLessons.length === 0 ? (
-          <p className="p-6 text-sm text-slate-400 text-center">
-            Hali dars natijalari kiritilmagan.
-          </p>
+          <EmptyState compact title={<>Hali dars natijalari kiritilmagan.</>} />
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border-subtle">
             {props.recentLessons.map((r) => (
               <div key={r.id} className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-semibold text-slate-800">
+                  <p className="text-sm font-semibold text-fg">
                     {r.groupName} {r.topic ? `• ${r.topic}` : ''}
                   </p>
-                  <p className="text-xs text-slate-400">{r.lessonDate}</p>
+                  <p className="text-xs text-muted">{r.lessonDate}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${STATUS_LABELS[r.status].cls}`}>
                     {STATUS_LABELS[r.status].label}
                   </span>
                   {r.score !== null && (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-primary-soft text-primary-ink">
                       {r.score}/10
                     </span>
                   )}
                   {r.homeworkGrade && (
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700">
+                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary-soft text-primary-ink">
                       Uy vazifasi: {HW_LABELS[r.homeworkGrade]}
                     </span>
                   )}

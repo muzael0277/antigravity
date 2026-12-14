@@ -20,7 +20,7 @@ interface SmsStatus {
 type Msg = { kind: 'ok' | 'error'; text: string } | null;
 
 const inputCls =
-  'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 bg-white transition';
+  'w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 bg-surface transition';
 
 /** Sozlamalar → SMS provayder (Eskiz.uz). Faqat ADMIN. Parol faqat niqoblangan holda ko'rsatiladi. */
 export default function SmsSettingsSection() {
@@ -76,16 +76,16 @@ export default function SmsSettingsSection() {
   }
 
   return (
-    <section className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+    <section className="bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-sm space-y-4">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary-ink flex items-center justify-center shrink-0">
           <MessageSquareText className="w-5 h-5" />
         </div>
         <div>
-          <h2 className="font-bold text-slate-900">SMS provayder (Eskiz.uz)</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h2 className="font-bold text-fg">SMS provayder (Eskiz.uz)</h2>
+          <p className="text-xs text-muted mt-0.5">
             notify.eskiz.uz hisobingiz email va paroli. Kalitlar shifrlangan holda saqlanadi. Xabarlar va avtomatik qoidalar:{' '}
-            <Link href="/dashboard/messages" className="text-blue-600 hover:underline">
+            <Link href="/dashboard/messages" className="text-primary-ink hover:underline">
               Xabarlar
             </Link>
             .
@@ -98,20 +98,20 @@ export default function SmsSettingsSection() {
       ) : (
         <>
           {status.connected ? (
-            <p className="text-sm text-emerald-700 flex items-center gap-1.5">
+            <p className="text-sm text-success-ink flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" />
               Ulangan: {status.email} · parol {status.passwordMasked} · jo&apos;natuvchi {status.from}
             </p>
           ) : status.source === 'ENV' ? (
-            <p className="text-sm text-slate-600">Markaz kaliti kiritilmagan: server (platforma) Eskiz hisobi ishlatiladi.</p>
+            <p className="text-sm text-fg-2">Markaz kaliti kiritilmagan: server (platforma) Eskiz hisobi ishlatiladi.</p>
           ) : (
-            <p className="text-sm text-slate-600">Ulanmagan: SMS&apos;lar faqat tarixga &quot;Sinov&quot; holatida yoziladi.</p>
+            <p className="text-sm text-fg-2">Ulanmagan: SMS&apos;lar faqat tarixga &quot;Sinov&quot; holatida yoziladi.</p>
           )}
           {status.needsReconnect && (
-            <p className="text-sm text-amber-700">Saqlangan parolni ochib bo&apos;lmadi, qayta kiriting.</p>
+            <p className="text-sm text-warning-ink">Saqlangan parolni ochib bo&apos;lmadi, qayta kiriting.</p>
           )}
           {status.dryRunEnv && (
-            <p className="text-sm text-amber-700 flex items-start gap-1.5">
+            <p className="text-sm text-warning-ink flex items-start gap-1.5">
               <TriangleAlert className="w-4 h-4 shrink-0 mt-0.5" />
               Serverda SMS_DRY_RUN yoqilgan: SMS provayderga yuborilmaydi (pul sarflanmaydi).
             </p>
@@ -119,7 +119,7 @@ export default function SmsSettingsSection() {
 
           <form onSubmit={save} className="grid sm:grid-cols-3 gap-3">
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Email</span>
+              <span className="text-xs font-semibold text-fg-2">Email</span>
               <input
                 type="email"
                 value={email}
@@ -130,7 +130,7 @@ export default function SmsSettingsSection() {
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Parol (Eskiz kabinetidagi maxfiy kalit)</span>
+              <span className="text-xs font-semibold text-fg-2">Parol (Eskiz kabinetidagi maxfiy kalit)</span>
               <input
                 type="password"
                 value={password}
@@ -142,14 +142,14 @@ export default function SmsSettingsSection() {
               />
             </label>
             <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Jo&apos;natuvchi nomi (nick)</span>
+              <span className="text-xs font-semibold text-fg-2">Jo&apos;natuvchi nomi (nick)</span>
               <input value={from} onChange={(e) => setFrom(e.target.value)} maxLength={11} className={inputCls} />
             </label>
             <div className="sm:col-span-3 flex flex-wrap gap-2">
               <button
                 type="submit"
                 disabled={saving}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-60 cursor-pointer"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                 Tekshirish va saqlash
@@ -158,14 +158,14 @@ export default function SmsSettingsSection() {
                 <button
                   type="button"
                   onClick={() => setConfirmOff(true)}
-                  className="px-4 py-2.5 rounded-xl border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl border border-danger-line text-sm font-medium text-danger-ink hover:bg-danger-soft cursor-pointer"
                 >
                   Uzish
                 </button>
               )}
             </div>
           </form>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Saqlashda faqat Eskiz&apos;ga kirib tekshiriladi, SMS yuborilmaydi. Eskiz o&apos;z nick&apos;ingiz uchun matnlarni
             oldindan tasdiqlashni talab qilishi mumkin.
           </p>
@@ -175,7 +175,7 @@ export default function SmsSettingsSection() {
         <div
           role={msg.kind === 'error' ? 'alert' : 'status'}
           className={`p-3 rounded-xl text-sm border ${
-            msg.kind === 'ok' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-700'
+            msg.kind === 'ok' ? 'bg-success-soft border-success-line text-success-ink' : 'bg-danger-soft border-danger-line text-danger-ink'
           }`}
         >
           {msg.text}

@@ -150,7 +150,7 @@ export default function AiAssistant({ role }: { role: Role }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-lg shadow-blue-600/30 transition cursor-pointer"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-lg shadow-primary/30 transition cursor-pointer"
       >
         <Sparkles className="w-4 h-4" />
         LXCRM AI
@@ -158,7 +158,7 @@ export default function AiAssistant({ role }: { role: Role }) {
 
       {/* AI Panel */}
       {open && (
-        <div className="fixed bottom-20 right-5 z-50 w-[calc(100vw-2.5rem)] sm:w-[420px] h-[560px] max-h-[80vh] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden animate-fade-in-up">
+        <div className="fixed bottom-20 right-5 z-50 w-[calc(100vw-2.5rem)] sm:w-[420px] h-[560px] max-h-[80vh] bg-surface rounded-2xl border border-border shadow-2xl flex flex-col overflow-hidden animate-fade-in-up">
           <div className="px-4 py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5" />
@@ -167,7 +167,7 @@ export default function AiAssistant({ role }: { role: Role }) {
                 <p className="text-[11px] text-blue-100">Gemini 2.5 Flash • Aqlli yordamchi</p>
               </div>
             </div>
-            <button
+            <button aria-label="AI yordamchini yopish"
               type="button"
               onClick={() => setOpen(false)}
               className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
@@ -177,13 +177,13 @@ export default function AiAssistant({ role }: { role: Role }) {
           </div>
 
           {/* Tezkor savollar */}
-          <div className="px-3 py-2 border-b border-slate-100 flex gap-1.5 overflow-x-auto bg-slate-50">
+          <div className="px-3 py-2 border-b border-border-subtle flex gap-1.5 overflow-x-auto bg-surface-2">
             {prompts.map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => sendPrompt(p)}
-                className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-blue-400 hover:text-blue-700 transition cursor-pointer"
+                className="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-surface border border-border text-fg-2 hover:border-primary hover:text-primary-ink transition cursor-pointer"
               >
                 {p}
               </button>
@@ -191,7 +191,7 @@ export default function AiAssistant({ role }: { role: Role }) {
           </div>
 
           {/* Xabarlar */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/40">
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-surface-2/40">
             {messages.map((m, idx) => (
               <div
                 key={idx}
@@ -202,8 +202,8 @@ export default function AiAssistant({ role }: { role: Role }) {
                 <div
                   className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm whitespace-pre-wrap ${
                     m.role === 'user'
-                      ? 'bg-blue-600 text-white rounded-br-sm'
-                      : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm shadow-sm'
+                      ? 'bg-primary text-white rounded-br-sm'
+                      : 'bg-surface border border-border text-fg rounded-bl-sm shadow-sm'
                   }`}
                 >
                   {m.text}
@@ -211,18 +211,18 @@ export default function AiAssistant({ role }: { role: Role }) {
 
                 {/* Tasdiqlash kartasi (Action Agent) */}
                 {m.proposedAction && (
-                  <div className="mt-2 w-[92%] p-3 rounded-xl bg-indigo-50 border border-indigo-200 space-y-2 text-xs">
-                    <p className="font-bold text-indigo-900">
+                  <div className="mt-2 w-[92%] p-3 rounded-xl bg-primary-soft border border-primary-line space-y-2 text-xs">
+                    <p className="font-bold text-primary-ink">
                       {m.proposedAction.type === 'CREATE_QUIZ'
                         ? `Test tayyor: ${m.proposedAction.title} (${m.proposedAction.questions.length} savol)`
                         : `Buyruq tayyor: ${m.proposedAction.title}`}
                     </p>
 
                     {m.proposedAction.type === 'CREATE_QUIZ' && groups.length > 0 && (
-                      <select
+                      <select aria-label="Guruh"
                         value={selectedGroupId}
                         onChange={(e) => setSelectedGroupId(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-xs"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-primary-line bg-surface text-xs"
                       >
                         {groups.map((g) => (
                           <option key={g.id} value={g.id}>
@@ -233,7 +233,7 @@ export default function AiAssistant({ role }: { role: Role }) {
                     )}
 
                     {m.executedMsg ? (
-                      <p className="font-semibold text-emerald-700 flex items-center gap-1">
+                      <p className="font-semibold text-success-ink flex items-center gap-1">
                         <CheckCircle2 className="w-4 h-4" />
                         {m.executedMsg}
                       </p>
@@ -242,7 +242,7 @@ export default function AiAssistant({ role }: { role: Role }) {
                         type="button"
                         disabled={executingIdx === idx}
                         onClick={() => executeAction(idx, m.proposedAction!)}
-                        className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        className="w-full py-2 rounded-lg bg-primary hover:bg-primary-hover text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                       >
                         {executingIdx === idx ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -258,8 +258,8 @@ export default function AiAssistant({ role }: { role: Role }) {
             ))}
 
             {loading && (
-              <div className="flex items-center gap-2 text-xs text-slate-500 px-2">
-                <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+              <div className="flex items-center gap-2 text-xs text-muted px-2">
+                <Loader2 className="w-4 h-4 animate-spin text-primary-ink" />
                 AI o&apos;ylamoqda...
               </div>
             )}
@@ -271,18 +271,18 @@ export default function AiAssistant({ role }: { role: Role }) {
               e.preventDefault();
               sendPrompt(input);
             }}
-            className="p-2.5 border-t border-slate-100 bg-white flex items-center gap-2"
+            className="p-2.5 border-t border-border-subtle bg-surface flex items-center gap-2"
           >
-            <input
+            <input aria-label="AI ga savol yoki topshiriq yozing"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="AI ga savol yoki topshiriq yozing..."
-              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm outline-none focus:border-blue-500"
+              className="flex-1 px-3 py-2 rounded-xl border border-border text-xs sm:text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <button
+            <button aria-label="Yuborish"
               type="submit"
               disabled={loading}
-              className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white disabled:opacity-60 cursor-pointer"
+              className="p-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white disabled:opacity-60 cursor-pointer"
             >
               <Send className="w-4 h-4" />
             </button>

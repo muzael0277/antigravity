@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import Modal from './Modal';
+import Button from './Button';
+import { inputClass } from './Field';
 
 export interface FormField {
   name: string;
@@ -57,8 +58,7 @@ export default function FormModal({
   );
 }
 
-const inputCls =
-  'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 bg-white transition';
+const inputCls = inputClass;
 
 function FormBody({
   fields,
@@ -89,7 +89,7 @@ function FormBody({
   return (
     <form onSubmit={handle} className="space-y-4">
       {error && (
-        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
           {error}
         </div>
       )}
@@ -103,13 +103,14 @@ function FormBody({
             required: f.required,
             value: values[f.name] ?? '',
             placeholder: f.placeholder,
+            'aria-describedby': f.hint ? `${id}-hint` : undefined,
           };
           const set = (v: string) => setValues((prev) => ({ ...prev, [f.name]: v }));
           return (
             <div key={f.name} className={f.full || f.type === 'textarea' ? 'sm:col-span-2' : ''}>
-              <label htmlFor={id} className="block text-xs font-medium text-slate-600 mb-1">
+              <label htmlFor={id} className="block text-xs font-medium text-fg-2 mb-1">
                 {f.label}
-                {f.required && ' *'}
+                {f.required && <span className="text-danger-ink"> *</span>}
               </label>
               {f.type === 'select' ? (
                 <select {...common} onChange={(e) => set(e.target.value)} className={inputCls}>
@@ -137,27 +138,18 @@ function FormBody({
                   className={inputCls}
                 />
               )}
-              {f.hint && <p className="mt-1 text-[11px] text-slate-400">{f.hint}</p>}
+              {f.hint && <p id={`${id}-hint`} className="mt-1 text-xs text-muted">{f.hint}</p>}
             </div>
           );
         })}
       </div>
       <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
-        >
+        <Button type="button" variant="secondary" onClick={onClose}>
           Bekor qilish
-        </button>
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
-        >
-          {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+        </Button>
+        <Button type="submit" loading={saving} className="px-5">
           {submitLabel}
-        </button>
+        </Button>
       </div>
     </form>
   );

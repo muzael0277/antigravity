@@ -3,7 +3,13 @@
 import { useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
 
-/** Oddiy, kirish imkoniyati (a11y) hisobga olingan modal oyna */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Kirish imkoniyati (a11y) hisobga olingan modal oyna:
+ * Esc yopadi, Tab fokus oyna ichida aylanadi, yopilgach fokus oldingi joyiga qaytadi.
+ */
 export default function Modal({
   open,
   title,
@@ -19,12 +25,40 @@ export default function Modal({
 }) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !panelRef.current) return;
+      const items = Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.offsetParent !== null || el === document.activeElement
+      );
+      if (items.length === 0) {
+        e.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || !panelRef.current.contains(active))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !panelRef.current.contains(active))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
@@ -34,7 +68,7 @@ export default function Modal({
       const el = panelRef.current?.querySelector<HTMLElement>(
         'input:not([type=hidden]), select, textarea, button[data-autofocus]'
       );
-      el?.focus();
+      (el ?? panelRef.current)?.focus();
     }, 30);
     return () => {
       clearTimeout(t);
@@ -42,7 +76,7 @@ export default function Modal({
       document.body.style.overflow = prevOverflow;
       prevFocus?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -51,7 +85,7 @@ export default function Modal({
   return (
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] animate-fade-in"
+        className="absolute inset-0 bg-overlay backdrop-blur-[2px] animate-fade-in"
         onClick={onClose}
         aria-hidden
       />
@@ -60,19 +94,20 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative w-full ${width} bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto animate-fade-in-up`}
+        tabIndex={-1}
+        className={`relative w-full ${width} bg-surface rounded-t-2xl sm:rounded-2xl shadow-pop border border-border max-h-[92vh] overflow-y-auto animate-fade-in-up outline-none`}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 bg-white/95 backdrop-blur">
-          <h2 id={titleId} className="text-base font-bold text-slate-900">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-4 border-b border-border-subtle bg-surface/95 backdrop-blur">
+          <h2 id={titleId} className="text-base font-bold text-fg">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Yopish"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-muted hover:text-fg hover:bg-surface-3 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden />
           </button>
         </div>
         <div className="p-5">{children}</div>

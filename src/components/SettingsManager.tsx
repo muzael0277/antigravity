@@ -23,6 +23,7 @@ import { TelegramFlow } from '@/components/SocialButtons';
 import CenterInfoCard from '@/components/CenterInfoCard';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SmsSettingsSection from '@/components/SmsSettingsSection';
+import { PageTitle } from '@/components/ui/PageHeader';
 
 interface SettingsUser {
   fullName: string;
@@ -35,7 +36,7 @@ interface SettingsUser {
 type Msg = { kind: 'ok' | 'error'; text: string } | null;
 
 const inputCls =
-  'w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 bg-white transition';
+  'w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 bg-surface transition';
 
 function Section({
   icon: Icon,
@@ -49,14 +50,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+    <section className="bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-sm space-y-4">
       <div className="flex items-start gap-3">
-        <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <div className="w-10 h-10 rounded-xl bg-primary-soft text-primary-ink flex items-center justify-center shrink-0">
           <Icon className="w-5 h-5" />
         </div>
         <div>
-          <h2 className="font-bold text-slate-900">{title}</h2>
-          {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
+          <h2 className="font-bold text-fg">{title}</h2>
+          {description && <p className="text-xs text-muted mt-0.5">{description}</p>}
         </div>
       </div>
       {children}
@@ -71,8 +72,8 @@ function Notice({ msg }: { msg: Msg }) {
       role={msg.kind === 'error' ? 'alert' : 'status'}
       className={`p-3 rounded-xl text-sm border ${
         msg.kind === 'ok'
-          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-          : 'bg-red-50 border-red-200 text-red-700'
+          ? 'bg-success-soft border-success-line text-success-ink'
+          : 'bg-danger-soft border-danger-line text-danger-ink'
       }`}
     >
       {msg.text}
@@ -109,7 +110,7 @@ function MyTelegramSection({
     >
       {linked ? (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <p className="flex-1 text-sm text-emerald-700 inline-flex items-center gap-2">
+          <p className="flex-1 text-sm text-success-ink inline-flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             Telegram ulangan{botUsername ? ` (@${botUsername})` : ''}
           </p>
@@ -118,7 +119,7 @@ function MyTelegramSection({
               href={`https://t.me/${botUsername}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
+              className="px-4 py-2 rounded-xl bg-info hover:bg-info-hover text-white text-sm font-semibold inline-flex items-center justify-center gap-2"
             >
               Botni ochish <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -126,27 +127,27 @@ function MyTelegramSection({
           <button
             type="button"
             onClick={() => setUnlinking(true)}
-            className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-border text-sm font-medium text-fg-2 hover:bg-surface-2 cursor-pointer"
           >
             Uzish
           </button>
         </div>
       ) : botUsername ? (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <p className="flex-1 text-sm text-slate-600">
+          <p className="flex-1 text-sm text-fg-2">
             Telegram hali ulanmagan. Tugmani bosing, so&apos;ng botda «Start» ni bosing.
           </p>
           <button
             type="button"
             onClick={() => setFlowOpen(true)}
-            className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-info hover:bg-info-hover text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Send className="w-4 h-4" />
             Telegramni ulash
           </button>
         </div>
       ) : (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-muted">
           {isAdmin
             ? "Avval pastdagi «Markaz Telegram boti» bo'limida botingizni qo'shing — keyin o'zingiz va xodimlaringiz ulana olasiz."
             : "O'quv markazingiz hali Telegram bot qo'shmagan. Administratorga murojaat qiling."}
@@ -245,7 +246,7 @@ function CenterBotSection() {
       <Notice msg={msg} />
 
       {!status ? (
-        <p className="text-sm text-slate-400 flex items-center gap-2">
+        <p className="text-sm text-muted flex items-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" /> Tekshirilmoqda…
         </p>
       ) : status.connected ? (
@@ -255,18 +256,18 @@ function CenterBotSection() {
               href={`https://t.me/${status.username}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-bold text-slate-900 hover:text-sky-600"
+              className="font-bold text-fg hover:text-info-ink"
             >
               @{status.username}
             </a>
             <p className="text-xs mt-0.5">
               {status.working ? (
-                <span className="text-emerald-600 inline-flex items-center gap-1">
+                <span className="text-success-ink inline-flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5" /> Ishlayapti · {status.linkedUsers ?? 0} ta
                   foydalanuvchi ulangan
                 </span>
               ) : (
-                <span className="text-amber-600 inline-flex items-center gap-1">
+                <span className="text-warning-ink inline-flex items-center gap-1">
                   <TriangleAlert className="w-3.5 h-3.5 shrink-0" />
                   Telegram bilan aloqa tekshirilmadi{status.lastError ? `: ${status.lastError}` : ''}
                 </span>
@@ -276,7 +277,7 @@ function CenterBotSection() {
           <button
             type="button"
             onClick={() => setRemoving(true)}
-            className="px-4 py-2 rounded-xl border border-red-200 text-sm font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+            className="px-4 py-2 rounded-xl border border-danger-line text-sm font-medium text-danger-ink hover:bg-danger-soft cursor-pointer"
           >
             Botni uzish
           </button>
@@ -286,18 +287,18 @@ function CenterBotSection() {
           {status.needsReconnect && (
             <Notice msg={{ kind: 'error', text: "Bot tokenini o'qib bo'lmadi — iltimos, tokenni qayta kiriting." }} />
           )}
-          <ol className="list-decimal pl-5 text-sm text-slate-600 space-y-1">
+          <ol className="list-decimal pl-5 text-sm text-fg-2 space-y-1">
             <li>
               Telegram&apos;da{' '}
               <a
                 href="https://t.me/BotFather"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-sky-600 font-semibold hover:underline"
+                className="text-info-ink font-semibold hover:underline"
               >
                 @BotFather
               </a>{' '}
-              ni oching va <code className="text-xs bg-slate-100 px-1 rounded">/newbot</code> yuboring.
+              ni oching va <code className="text-xs bg-surface-3 px-1 rounded">/newbot</code> yuboring.
             </li>
             <li>Bot nomini va username ni (oxiri «bot» bilan tugaydi) kiriting.</li>
             <li>BotFather bergan tokenni pastga joylang va «Botni ulash» ni bosing.</li>
@@ -316,13 +317,13 @@ function CenterBotSection() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-info hover:bg-info-hover disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Botni ulash
             </button>
           </form>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-muted">
             Token shifrlangan holda saqlanadi va hech kimga ko&apos;rsatilmaydi.
           </p>
         </div>
@@ -376,7 +377,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div>
-      <p className="text-xs font-medium text-slate-600 mb-1">{label}</p>
+      <p className="text-xs font-medium text-fg-2 mb-1">{label}</p>
       <div className="flex gap-2">
         <input readOnly value={value} aria-label={label} className={`${inputCls} font-mono text-xs`} />
         <button
@@ -386,7 +387,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
-          className="px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+          className="px-3 rounded-xl border border-border text-xs font-medium text-fg-2 hover:bg-surface-2 inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
         >
           <Copy className="w-3.5 h-3.5" /> {copied ? 'Nusxalandi' : 'Nusxa'}
         </button>
@@ -447,21 +448,21 @@ function SocialChannelCard({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 p-4 space-y-4">
+    <div className="rounded-xl border border-border p-4 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-semibold text-slate-900">{item.label}</p>
+          <p className="font-semibold text-fg">{item.label}</p>
           <p className="text-xs mt-0.5">
             {!item.connected ? (
-              <span className="text-slate-400">Ulanmagan</span>
+              <span className="text-muted">Ulanmagan</span>
             ) : item.needsReconnect ? (
-              <span className="text-amber-600">Kalitni o&apos;qib bo&apos;lmadi, qayta kiriting</span>
+              <span className="text-warning-ink">Kalitni o&apos;qib bo&apos;lmadi, qayta kiriting</span>
             ) : item.enabled ? (
-              <span className="text-emerald-600 inline-flex items-center gap-1">
+              <span className="text-success-ink inline-flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> AI javob beryapti
               </span>
             ) : (
-              <span className="text-slate-500">Ulangan, AI javobi o&apos;chirilgan</span>
+              <span className="text-muted">Ulangan, AI javobi o&apos;chirilgan</span>
             )}
           </p>
         </div>
@@ -470,14 +471,14 @@ function SocialChannelCard({
             <button
               type="button"
               onClick={toggle}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="px-3 py-2 rounded-xl border border-border text-xs font-medium text-fg-2 hover:bg-surface-2 cursor-pointer"
             >
               {item.enabled ? "AI javobini o'chirish" : "AI javobini yoqish"}
             </button>
             <button
               type="button"
               onClick={() => setRemoving(true)}
-              className="px-3 py-2 rounded-xl border border-red-200 text-xs font-medium text-red-600 hover:bg-red-50 cursor-pointer"
+              className="px-3 py-2 rounded-xl border border-danger-line text-xs font-medium text-danger-ink hover:bg-danger-soft cursor-pointer"
             >
               Uzish
             </button>
@@ -485,8 +486,8 @@ function SocialChannelCard({
         )}
       </div>
 
-      <details className="text-sm text-slate-600">
-        <summary className="cursor-pointer text-xs font-semibold text-sky-700">Qanday ulanadi? (yo&apos;riqnoma)</summary>
+      <details className="text-sm text-fg-2">
+        <summary className="cursor-pointer text-xs font-semibold text-info-ink">Qanday ulanadi? (yo&apos;riqnoma)</summary>
         <ol className="list-decimal pl-5 space-y-1 mt-2 text-xs">
           {SOCIAL_STEPS[item.channel].map((step) => (
             <li key={step}>{step}</li>
@@ -496,7 +497,7 @@ function SocialChannelCard({
 
       {item.connected && !item.needsReconnect && (
         <div className="space-y-3">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             {idLabel}: <span className="font-mono">{item.externalId}</span> · Token: <span className="font-mono">{item.tokenMasked}</span>
           </p>
           <CopyField label="Webhook URL (Meta'ga kiriting)" value={item.webhookUrl} />
@@ -536,11 +537,11 @@ function SocialChannelCard({
             className={`${inputCls} font-mono sm:col-span-2`}
           />
           <div className="sm:col-span-2 flex justify-between items-center gap-3">
-            <p className="text-[11px] text-slate-400">Kalitlar shifrlangan holda saqlanadi va qayta ko&apos;rsatilmaydi.</p>
+            <p className="text-[11px] text-muted">Kalitlar shifrlangan holda saqlanadi va qayta ko&apos;rsatilmaydi.</p>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Ulash
@@ -584,19 +585,19 @@ function TelegramAiCard({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 p-4 space-y-3">
+    <div className="rounded-xl border border-border p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-semibold text-slate-900">Telegram (markaz boti)</p>
+          <p className="font-semibold text-fg">Telegram (markaz boti)</p>
           <p className="text-xs mt-0.5">
             {!telegram.connected ? (
-              <span className="text-slate-400">Avval yuqoridagi «Markaz Telegram boti» bo&apos;limida botni ulang</span>
+              <span className="text-muted">Avval yuqoridagi «Markaz Telegram boti» bo&apos;limida botni ulang</span>
             ) : telegram.aiEnabled ? (
-              <span className="text-emerald-600 inline-flex items-center gap-1">
+              <span className="text-success-ink inline-flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" /> @{telegram.username} AI javob beryapti
               </span>
             ) : (
-              <span className="text-slate-500">@{telegram.username} ulangan, AI javobi o&apos;chirilgan</span>
+              <span className="text-muted">@{telegram.username} ulangan, AI javobi o&apos;chirilgan</span>
             )}
           </p>
         </div>
@@ -604,13 +605,13 @@ function TelegramAiCard({
           <button
             type="button"
             onClick={toggle}
-            className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="px-3 py-2 rounded-xl border border-border text-xs font-medium text-fg-2 hover:bg-surface-2 cursor-pointer"
           >
             {telegram.aiEnabled ? "AI javobini o'chirish" : "AI javobini yoqish"}
           </button>
         )}
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-muted">
         Ro&apos;yxatdan o&apos;tmagan odam botga yozsa, AI markaz kurslari, filiallari va guruhlar jadvali bo&apos;yicha javob beradi.
         O&apos;quvchi, to&apos;lov va boshqa shaxsiy ma&apos;lumotlar hech qachon ko&apos;rsatilmaydi.
       </p>
@@ -671,27 +672,27 @@ function MyChannelsSection() {
       <Notice msg={msg} />
       {links && links.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          <span className="text-slate-700">
+          <CheckCircle2 className="w-4 h-4 text-success-ink" />
+          <span className="text-fg-2">
             Ulangan: {links.map((l) => CHANNEL_NAME[l.channel] ?? l.channel).join(', ')}
           </span>
           <button
             type="button"
             onClick={unlinkAll}
             disabled={busy}
-            className="ml-2 text-xs text-red-600 hover:underline disabled:opacity-50"
+            className="ml-2 text-xs text-danger-ink hover:underline disabled:opacity-50"
           >
             Uzish
           </button>
         </div>
       )}
       {code ? (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 space-y-2">
-          <p className="text-sm text-slate-700">
+        <div className="rounded-xl border border-primary-line bg-primary-soft p-4 space-y-2">
+          <p className="text-sm text-fg-2">
             Instagram yoki Facebook&apos;da markaz sahifasiga quyidagi xabarni yuboring:
           </p>
-          <p className="font-mono text-2xl font-bold tracking-widest text-blue-700">/ulash {code.code}</p>
-          <p className="text-xs text-slate-500">
+          <p className="font-mono text-2xl font-bold tracking-widest text-primary-ink">/ulash {code.code}</p>
+          <p className="text-xs text-muted">
             Kod 10 daqiqa amal qiladi va faqat bir marta ishlaydi. Uni boshqalarga bermang.
           </p>
         </div>
@@ -700,7 +701,7 @@ function MyChannelsSection() {
           type="button"
           onClick={createCode}
           disabled={busy}
-          className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+          className="px-5 py-2.5 rounded-xl bg-info hover:bg-info-hover disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
         >
           {busy && <Loader2 className="w-4 h-4 animate-spin" />}
           Ulash kodini olish
@@ -737,7 +738,7 @@ function SocialChannelsSection() {
     >
       <Notice msg={msg} />
       {!data ? (
-        <p className="text-sm text-slate-400 flex items-center gap-2">
+        <p className="text-sm text-muted flex items-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda…
         </p>
       ) : (
@@ -778,7 +779,7 @@ function ProfileSection({ user }: { user: SettingsUser }) {
       <Notice msg={msg} />
       <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="sm:col-span-2">
-          <label htmlFor="st-name" className="block text-xs font-medium text-slate-600 mb-1">
+          <label htmlFor="st-name" className="block text-xs font-medium text-fg-2 mb-1">
             Ism familiya *
           </label>
           <input
@@ -790,7 +791,7 @@ function ProfileSection({ user }: { user: SettingsUser }) {
           />
         </div>
         <div>
-          <label htmlFor="st-phone" className="block text-xs font-medium text-slate-600 mb-1">
+          <label htmlFor="st-phone" className="block text-xs font-medium text-fg-2 mb-1">
             Telefon
           </label>
           <input
@@ -803,7 +804,7 @@ function ProfileSection({ user }: { user: SettingsUser }) {
           />
         </div>
         <div>
-          <label htmlFor="st-email" className="block text-xs font-medium text-slate-600 mb-1">
+          <label htmlFor="st-email" className="block text-xs font-medium text-fg-2 mb-1">
             Email
           </label>
           <input
@@ -818,7 +819,7 @@ function ProfileSection({ user }: { user: SettingsUser }) {
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-2 cursor-pointer"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             Saqlash
@@ -862,7 +863,7 @@ function PasswordSection() {
       <Notice msg={msg} />
       <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label htmlFor="st-cur" className="block text-xs font-medium text-slate-600 mb-1">
+          <label htmlFor="st-cur" className="block text-xs font-medium text-fg-2 mb-1">
             Joriy parol
           </label>
           <input
@@ -875,7 +876,7 @@ function PasswordSection() {
           />
         </div>
         <div>
-          <label htmlFor="st-new" className="block text-xs font-medium text-slate-600 mb-1">
+          <label htmlFor="st-new" className="block text-xs font-medium text-fg-2 mb-1">
             Yangi parol *
           </label>
           <input
@@ -891,7 +892,7 @@ function PasswordSection() {
           />
         </div>
         <div>
-          <label htmlFor="st-conf" className="block text-xs font-medium text-slate-600 mb-1">
+          <label htmlFor="st-conf" className="block text-xs font-medium text-fg-2 mb-1">
             Tasdiqlang *
           </label>
           <input
@@ -906,13 +907,13 @@ function PasswordSection() {
           />
         </div>
         <div className="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Kamida 8 ta belgi, bo&apos;sh joysiz hamda katta va kichik harflar bo&apos;lsin. Parol yangilanganda boshqa qurilmalardagi sessiyalar yopiladi.
           </p>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-60 text-sm font-semibold text-slate-700 inline-flex items-center gap-2 cursor-pointer shrink-0"
+            className="px-5 py-2.5 rounded-xl border border-border hover:bg-surface-2 disabled:opacity-60 text-sm font-semibold text-fg-2 inline-flex items-center gap-2 cursor-pointer shrink-0"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             Parolni yangilash
@@ -973,11 +974,11 @@ function BillingSettingsSection() {
             checked={billAbsent}
             disabled={saving}
             onChange={(e) => toggle(e.target.checked)}
-            className="mt-0.5 w-4 h-4 accent-blue-600"
+            className="mt-0.5 w-4 h-4 accent-primary"
           />
-          <span className="text-sm text-slate-700">
+          <span className="text-sm text-fg-2">
             O&apos;tgan darsga kelmagan (&quot;Kelmadi&quot;) o&apos;quvchidan ham dars puli yechilsin
-            <span className="block text-xs text-slate-500 mt-0.5">
+            <span className="block text-xs text-muted mt-0.5">
               O&apos;chirilsa, faqat &quot;Keldi&quot; va &quot;Kechikdi&quot; belgilangan darslar hisoblanadi.
               Oylik to&apos;lovga ta&apos;sir qilmaydi.
             </span>
@@ -985,7 +986,7 @@ function BillingSettingsSection() {
         </label>
       )}
       {startedAt && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted">
           Avtomatik hisoblash {new Date(startedAt).toLocaleDateString('ru-RU')} dan boshlangan: undan oldingi
           to&apos;lovlar balansga kirmaydi.
         </p>
@@ -1011,15 +1012,11 @@ export default function SettingsManager({
   const isAdmin = user.role === 'ADMIN';
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-          <Settings className="w-6 h-6 text-blue-600" />
-          Sozlamalar
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Telegram, profil va parol{isAdmin ? ", markaz boti, ijtimoiy tarmoqlar va markaz ma'lumotlari" : ''}.
-        </p>
-      </div>
+      <PageTitle
+        icon={<Settings />}
+        title="Sozlamalar"
+        description={<>Telegram, profil va parol{isAdmin ? ", markaz boti, ijtimoiy tarmoqlar va markaz ma'lumotlari" : ''}.</>}
+      />
 
       <MyTelegramSection linked={!!user.telegramId} botUsername={botUsername} isAdmin={isAdmin} />
       <MyChannelsSection />

@@ -86,8 +86,8 @@ function looksLikeAudioFile(url: string) {
 function SectionHeader({ s }: { s: PaperSection }) {
   if (!s.id) return null;
   return (
-    <div className="p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-3">
-      <h3 className="font-bold text-indigo-900 flex items-center gap-2">
+    <div className="p-4 rounded-2xl bg-primary-soft/60 border border-primary-line space-y-3">
+      <h3 className="font-bold text-primary-ink flex items-center gap-2">
         {s.kind === 'LISTENING' ? <Headphones className="w-4 h-4" /> : s.kind === 'READING' ? <BookOpen className="w-4 h-4" /> : null}
         {s.title || (s.kind === 'LISTENING' ? 'Listening' : s.kind === 'READING' ? 'Reading' : "Bo'lim")}
       </h3>
@@ -102,7 +102,7 @@ function SectionHeader({ s }: { s: PaperSection }) {
                 href={s.audioUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-ink underline"
               >
                 <ExternalLink className="w-3.5 h-3.5" /> Audioni ochish
               </a>
@@ -110,7 +110,7 @@ function SectionHeader({ s }: { s: PaperSection }) {
         </div>
       )}
       {s.passage && (
-        <div className="max-h-80 overflow-y-auto p-3 rounded-xl bg-white border border-indigo-100 text-sm text-slate-800 whitespace-pre-line leading-6">
+        <div className="max-h-80 overflow-y-auto p-3 rounded-xl bg-surface border border-primary-line text-sm text-fg whitespace-pre-line leading-6">
           {s.passage}
         </div>
       )}
@@ -129,7 +129,7 @@ function QuestionInput({
 }) {
   const btn = (active: boolean) =>
     `text-left px-3 py-2 rounded-lg border text-sm transition cursor-pointer ${
-      active ? 'border-indigo-500 bg-indigo-50 text-indigo-900 font-semibold' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+      active ? 'border-primary bg-primary-soft text-primary-ink font-semibold' : 'border-border bg-surface hover:bg-surface-2 text-fg-2'
     }`;
 
   switch (q.kind) {
@@ -148,7 +148,7 @@ function QuestionInput({
       const set = new Set(Array.isArray(value) ? (value as string[]) : []);
       return (
         <div className="space-y-1">
-          <p className="text-[11px] text-slate-500">Bir nechta javobni belgilash mumkin</p>
+          <p className="text-[11px] text-muted">Bir nechta javobni belgilash mumkin</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {q.options?.map((o) => (
               <button
@@ -183,18 +183,18 @@ function QuestionInput({
       );
     case 'SHORT':
       return (
-        <input
+        <input aria-label="Javobingizni yozing"
           value={typeof value === 'string' ? value : ''}
           onChange={(e) => onChange(e.target.value)}
           maxLength={500}
           placeholder="Javobingizni yozing..."
-          className="w-full sm:w-96 px-3 py-2 rounded-lg border border-slate-200 text-sm"
+          className="w-full sm:w-96 px-3 py-2 rounded-lg border border-border text-sm"
         />
       );
     case 'FILL_BLANK': {
       const arr = Array.isArray(value) ? (value as string[]) : [];
       return (
-        <p className="text-sm text-slate-800 leading-9">
+        <p className="text-sm text-fg leading-9">
           {q.segments?.map((seg, i) =>
             typeof seg === 'string' ? (
               <span key={i} className="whitespace-pre-line">{seg}</span>
@@ -209,7 +209,7 @@ function QuestionInput({
                   next[seg.blank] = e.target.value;
                   onChange(next);
                 }}
-                className="mx-1 w-36 px-2 py-1 rounded-md border border-indigo-300 bg-indigo-50/40 text-sm"
+                className="mx-1 w-36 px-2 py-1 rounded-md border border-primary-line bg-primary-soft/40 text-sm"
               />
             ),
           )}
@@ -222,8 +222,8 @@ function QuestionInput({
         <div className="space-y-2">
           {q.lefts?.map((l) => (
             <div key={l.id} className="flex flex-col sm:flex-row sm:items-center gap-2">
-              <span className="sm:w-1/2 text-sm font-semibold text-slate-800">{l.text}</span>
-              <select
+              <span className="sm:w-1/2 text-sm font-semibold text-fg">{l.text}</span>
+              <select aria-label={`${l.text}: juftini tanlang`}
                 value={map[l.id] ?? ''}
                 onChange={(e) => {
                   const next = { ...map };
@@ -231,7 +231,7 @@ function QuestionInput({
                   else delete next[l.id];
                   onChange(next);
                 }}
-                className="sm:w-1/2 px-3 py-2 rounded-lg border border-slate-200 text-sm bg-white"
+                className="sm:w-1/2 px-3 py-2 rounded-lg border border-border text-sm bg-surface"
               >
                 <option value="">— tanlang —</option>
                 {q.rights?.map((r) => (
@@ -424,8 +424,8 @@ export default function ExamTaker({
   const qNumbers = new Map(allQuestions.map((q, i) => [q.id, i + 1]));
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-50 overflow-y-auto">
-      <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div className="fixed inset-0 z-[60] bg-surface-2 overflow-y-auto">
+      <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur border-b border-border">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
           <button
             type="button"
@@ -433,21 +433,21 @@ export default function ExamTaker({
               if (paper) await save();
               onClose(changed.current);
             }}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-muted hover:bg-surface-3 cursor-pointer"
             aria-label="Orqaga"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h2 className="font-bold text-slate-900 truncate flex-1">{paper?.title || title}</h2>
+          <h2 className="font-bold text-fg truncate flex-1">{paper?.title || title}</h2>
           {paper && (
             <>
-              <span className="hidden sm:inline text-xs text-slate-500">
+              <span className="hidden sm:inline text-xs text-muted">
                 {answeredCount}/{allQuestions.length} javob {saveInfo && `· ${saveInfo}`}
               </span>
               {remaining !== null && (
                 <span
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold tabular-nums ${
-                    remaining <= 60 ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white'
+                    remaining <= 60 ? 'bg-danger text-white' : 'bg-fg text-surface'
                   }`}
                 >
                   <Clock className="w-4 h-4" />
@@ -463,7 +463,7 @@ export default function ExamTaker({
                 setReview(null);
                 setError('');
               }}
-              className="text-xs font-semibold text-indigo-700 hover:underline cursor-pointer"
+              className="text-xs font-semibold text-primary-ink hover:underline cursor-pointer"
             >
               Urinishlar ro&apos;yxati
             </button>
@@ -472,11 +472,11 @@ export default function ExamTaker({
       </div>
 
       <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
-        {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">{error}</div>}
+        {error && <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">{error}</div>}
 
         {loading && (
           <div className="flex justify-center py-16">
-            <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+            <Loader2 className="w-6 h-6 animate-spin text-muted" />
           </div>
         )}
 
@@ -487,7 +487,7 @@ export default function ExamTaker({
         {paper && (
           <>
             {paper.description && (
-              <p className="text-sm text-slate-600 whitespace-pre-line bg-white border border-slate-200 rounded-2xl p-4">
+              <p className="text-sm text-fg-2 whitespace-pre-line bg-surface border border-border rounded-2xl p-4">
                 {paper.description}
               </p>
             )}
@@ -497,15 +497,15 @@ export default function ExamTaker({
                 {s.questions.map((q) => {
                   const qNo = qNumbers.get(q.id);
                   return (
-                    <div key={q.id} className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
+                    <div key={q.id} className="p-4 rounded-2xl bg-surface border border-border space-y-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-500">
+                        <span className="text-xs font-bold text-muted">
                           {qNo}-savol · {KIND_LABELS[q.kind]}
                         </span>
-                        <span className="text-[11px] text-slate-400">{q.points} ball</span>
+                        <span className="text-[11px] text-muted">{q.points} ball</span>
                       </div>
                       {q.kind !== 'FILL_BLANK' && (
-                        <p className="text-sm font-semibold text-slate-800 whitespace-pre-line">{q.text}</p>
+                        <p className="text-sm font-semibold text-fg whitespace-pre-line">{q.text}</p>
                       )}
                       {q.hasImage && <QuestionImage id={q.id} />}
                       <QuestionInput q={q} value={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} />
@@ -519,7 +519,7 @@ export default function ExamTaker({
                 type="button"
                 disabled={busy}
                 onClick={confirmSubmit}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                 Testni topshirish
@@ -531,8 +531,8 @@ export default function ExamTaker({
         {/* Umumiy ma'lumot va urinishlar */}
         {!paper && !review && state && (
           <div className="space-y-4">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
-              {state.exam.description && <p className="text-sm text-slate-700 whitespace-pre-line">{state.exam.description}</p>}
+            <div className="p-5 rounded-2xl bg-surface border border-border space-y-3">
+              {state.exam.description && <p className="text-sm text-fg-2 whitespace-pre-line">{state.exam.description}</p>}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <Info label="Savollar" value={`${state.exam.questionCount} ta (${state.exam.totalPoints} ball)`} />
                 <Info label="Vaqt" value={state.exam.timeLimitMin ? `${state.exam.timeLimitMin} daqiqa` : 'Cheklanmagan'} />
@@ -554,14 +554,14 @@ export default function ExamTaker({
                     type="button"
                     disabled={!state.canStart || busy}
                     onClick={start}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
                   >
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <PlayCircle className="w-4 h-4" />}
                     {state.inProgressId ? 'Davom ettirish' : state.attempts.length || state.legacy ? 'Qayta urinish' : 'Testni boshlash'}
                   </button>
-                  {state.reason && <span className="text-xs text-slate-500">{state.reason}</span>}
+                  {state.reason && <span className="text-xs text-muted">{state.reason}</span>}
                   {state.exam.timeLimitMin && !state.inProgressId && state.canStart && (
-                    <span className="text-xs text-amber-700">
+                    <span className="text-xs text-warning-ink">
                       Boshlaganingizdan keyin vaqt to&apos;xtamaydi ({state.exam.timeLimitMin} daqiqa).
                     </span>
                   )}
@@ -569,48 +569,48 @@ export default function ExamTaker({
               )}
             </div>
 
-            <div className="rounded-2xl bg-white border border-slate-200 overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-100 text-sm font-bold text-slate-800">Urinishlar</div>
+            <div className="rounded-2xl bg-surface border border-border overflow-hidden">
+              <div className="px-4 py-3 border-b border-border-subtle text-sm font-bold text-fg">Urinishlar</div>
               {state.attempts.length === 0 && !state.legacy ? (
-                <p className="p-4 text-sm text-slate-400">Hali urinish yo&apos;q.</p>
+                <p className="p-4 text-sm text-muted">Hali urinish yo&apos;q.</p>
               ) : (
                 <table className="w-full text-xs">
-                  <thead className="bg-slate-50 text-slate-500">
+                  <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                     <tr>
-                      <th className="text-left px-4 py-2">#</th>
-                      <th className="text-left px-4 py-2">Topshirilgan</th>
-                      <th className="text-left px-4 py-2">Ball</th>
-                      <th className="text-left px-4 py-2">Natija</th>
-                      <th />
+                      <th scope="col" className="text-left px-4 py-2">#</th>
+                      <th scope="col" className="text-left px-4 py-2">Topshirilgan</th>
+                      <th scope="col" className="text-left px-4 py-2">Ball</th>
+                      <th scope="col" className="text-left px-4 py-2">Natija</th>
+                      <th scope="col" />
                     </tr>
                   </thead>
                   <tbody>
                     {state.legacy && (
-                      <tr className="border-t border-slate-100">
+                      <tr className="border-t border-border-subtle">
                         <td className="px-4 py-2">1</td>
                         <td className="px-4 py-2">{fmtDateTime(state.legacy.submittedAt)}</td>
                         <td className="px-4 py-2">
                           {state.legacy.correct !== null ? `${state.legacy.correct}/${state.legacy.total}` : '—'}
                         </td>
-                        <td className="px-4 py-2 text-slate-400">eski test</td>
+                        <td className="px-4 py-2 text-muted">eski test</td>
                         <td />
                       </tr>
                     )}
                     {state.attempts.map((a) => (
-                      <tr key={a.id} className="border-t border-slate-100">
+                      <tr key={a.id} className="border-t border-border-subtle">
                         <td className="px-4 py-2">{a.attemptNo}</td>
                         <td className="px-4 py-2">
                           {a.status === 'IN_PROGRESS' ? 'Davom etmoqda' : fmtDateTime(a.submittedAt)}
-                          {a.autoFinished && <span className="text-amber-700"> · vaqt tugagan</span>}
+                          {a.autoFinished && <span className="text-warning-ink"> · vaqt tugagan</span>}
                         </td>
                         <td className="px-4 py-2">
                           {a.score !== null ? `${fmtNum(a.score)}/${fmtNum(a.maxScore)} (${fmtNum(a.percent)}%)` : '—'}
                         </td>
                         <td className="px-4 py-2">
                           {a.passed === null ? '—' : a.passed ? (
-                            <span className="text-emerald-700 font-semibold">O&apos;tdi</span>
+                            <span className="text-success-ink font-semibold">O&apos;tdi</span>
                           ) : (
-                            <span className="text-rose-700 font-semibold">O&apos;tmadi</span>
+                            <span className="text-danger-ink font-semibold">O&apos;tmadi</span>
                           )}
                         </td>
                         <td className="px-4 py-2 text-right">
@@ -618,7 +618,7 @@ export default function ExamTaker({
                             <button
                               type="button"
                               onClick={() => openAttempt(a.id)}
-                              className="text-indigo-700 font-semibold hover:underline cursor-pointer"
+                              className="text-primary-ink font-semibold hover:underline cursor-pointer"
                             >
                               Ko&apos;rish
                             </button>
@@ -639,9 +639,9 @@ export default function ExamTaker({
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-      <div className="text-slate-500">{label}</div>
-      <div className="font-semibold text-slate-800">{value}</div>
+    <div className="p-2.5 rounded-xl bg-surface-2 border border-border-subtle">
+      <div className="text-muted">{label}</div>
+      <div className="font-semibold text-fg">{value}</div>
     </div>
   );
 }

@@ -18,6 +18,10 @@ import { localMonthString } from '@/lib/dates';
 import ExcelTools from '@/components/ExcelTools';
 import RunChargesButton from '@/components/RunChargesButton';
 import Link from 'next/link';
+import { PageTitle } from '@/components/ui/PageHeader';
+import { TableEmpty } from '@/components/ui/Table';
+import Tabs, { tabId, tabPanelId } from '@/components/ui/Tabs';
+import StatCard from '@/components/ui/StatCard';
 
 interface PaymentRow {
   id: string;
@@ -234,25 +238,21 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <Wallet className="w-6 h-6 text-blue-600" />
-            Moliya va Kassa
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            To&apos;lovlar, qarzdorlar, xarajatlar va o&apos;qituvchilar oyligi.
-          </p>
-        </div>
+        <PageTitle
+          icon={<Wallet />}
+          title="Moliya va Kassa"
+          description={<>To&apos;lovlar, qarzdorlar, xarajatlar va o&apos;qituvchilar oyligi.</>}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
+          <input aria-label="Oy"
             type="month"
             value={month}
             onChange={(e) => {
               setMonth(e.target.value);
               loadFinance(e.target.value);
             }}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none"
+            className="px-3.5 py-2 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
           <ExcelTools
             exports={[
@@ -270,7 +270,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   setShowPaymentForm((v) => !v);
                   setShowExpenseForm(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 To&apos;lov qabul qilish
@@ -280,7 +280,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   setShowExpenseForm((v) => !v);
                   setShowPaymentForm(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Xarajat / Oylik
@@ -292,60 +292,49 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
 
       {/* Kassa kartochkalari */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
-            <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
-            Jami kirim
-          </p>
-          <p className="text-lg sm:text-2xl font-bold break-words text-emerald-600 mt-2">
-            {summary.totalIncome.toLocaleString('ru-RU')} so&apos;m
-          </p>
-        </div>
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
-            <ArrowUpRight className="w-4 h-4 text-rose-600" />
-            Jami chiqim
-          </p>
-          <p className="text-lg sm:text-2xl font-bold break-words text-rose-600 mt-2">
-            {summary.totalExpense.toLocaleString('ru-RU')} so&apos;m
-          </p>
-        </div>
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <p className="text-xs font-medium text-slate-500">Sof foyda</p>
-          <p className="text-lg sm:text-2xl font-bold break-words text-blue-600 mt-2">
-            {summary.netProfit.toLocaleString('ru-RU')} so&apos;m
-          </p>
-        </div>
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 flex items-center gap-1">
-            <AlertCircle className="w-4 h-4 text-amber-600" />
-            Qarzdorlar (hozir)
-          </p>
-          <p className="text-lg sm:text-2xl font-bold break-words text-amber-600 mt-2">
-            {summary.debtorsCount} ta
-          </p>
-          {summary.totalDebt > 0 && (
-            <p className="text-xs text-slate-500 mt-0.5">
-              jami {summary.totalDebt.toLocaleString('ru-RU')} so&apos;m
-            </p>
-          )}
-        </div>
+        <StatCard
+          label="Jami kirim"
+          value={<>{summary.totalIncome.toLocaleString('ru-RU')} so&apos;m</>}
+          icon={<ArrowDownLeft />}
+          tone="success"
+          colorValue
+        />
+        <StatCard
+          label="Jami chiqim"
+          value={<>{summary.totalExpense.toLocaleString('ru-RU')} so&apos;m</>}
+          icon={<ArrowUpRight />}
+          tone="danger"
+          colorValue
+        />
+        <StatCard
+          label="Sof foyda"
+          value={<>{summary.netProfit.toLocaleString('ru-RU')} so&apos;m</>}
+          tone="primary"
+        />
+        <StatCard
+          label="Qarzdorlar (hozir)"
+          value={<>{summary.debtorsCount} ta</>}
+          icon={<AlertCircle />}
+          tone="warning"
+          colorValue
+          hint={summary.totalDebt > 0 ? <>jami {summary.totalDebt.toLocaleString('ru-RU')} so&apos;m</> : undefined}
+        />
       </div>
 
       {/* To'lov qabul qilish formasi */}
       {showPaymentForm && canManage && (
         <form
           onSubmit={handleAddPayment}
-          className="bg-white p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-4 animate-fade-in-up"
+          className="bg-surface p-6 rounded-2xl border border-success-line shadow-sm space-y-4 animate-fade-in-up"
         >
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-fg">
             O&apos;quvchidan to&apos;lov qabul qilish ({month})
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <select
+            <select aria-label="O'quvchi"
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               {students.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -353,7 +342,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                 </option>
               ))}
             </select>
-            <input
+            <input aria-label="Summa (so'm)"
               type="number"
               onFocus={(e) => e.currentTarget.select()}
               required
@@ -361,21 +350,21 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="Summa (so'm) *"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <input
+            <input aria-label="Chegirma (so'm)"
               type="number"
               onFocus={(e) => e.currentTarget.select()}
               min={0}
               value={discount}
               onChange={(e) => setDiscount(e.target.value)}
               placeholder="Chegirma (so'm)"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <select
+            <select aria-label="To'lov usuli"
               value={method}
               onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               {Object.entries(METHOD_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -388,14 +377,14 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             <button
               type="button"
               onClick={() => setShowPaymentForm(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border text-sm text-fg-2 cursor-pointer"
             >
               Bekor qilish
             </button>
             <button
               type="submit"
               disabled={saving || students.length === 0}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               To&apos;lovni saqlash
@@ -408,16 +397,16 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
       {showExpenseForm && canManage && (
         <form
           onSubmit={handleAddExpense}
-          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 animate-fade-in-up"
+          className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-4 animate-fade-in-up"
         >
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-fg">
             Yangi xarajat yoki O&apos;qituvchi oyligi
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <select
+            <select aria-label="Xarajat turi"
               value={expCategory}
               onChange={(e) => setExpCategory(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="SALARY">O&apos;qituvchi oyligi</option>
               <option value="RENT">Ijara va kommunal</option>
@@ -426,10 +415,10 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             </select>
 
             {expCategory === 'SALARY' && (
-              <select
+              <select aria-label="O'qituvchi"
                 value={expTeacherId}
                 onChange={(e) => setExpTeacherId(e.target.value)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none"
+                className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
                 <option value="">O&apos;qituvchini tanlang</option>
                 {teachers.map((t) => (
@@ -440,15 +429,15 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               </select>
             )}
 
-            <input
+            <input aria-label="Izoh"
               type="text"
               required
               value={expTitle}
               onChange={(e) => setExpTitle(e.target.value)}
               placeholder="Izoh (masalan: Dekabr oyligi)"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
-            <input
+            <input aria-label="Summa (so'm)"
               type="number"
               onFocus={(e) => e.currentTarget.select()}
               required
@@ -456,21 +445,21 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               value={expAmount}
               onChange={(e) => setExpAmount(e.target.value)}
               placeholder="Summa (so'm) *"
-              className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none"
+              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
           <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={() => setShowExpenseForm(false)}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 cursor-pointer"
+              className="px-4 py-2 rounded-xl border border-border text-sm text-fg-2 cursor-pointer"
             >
               Bekor qilish
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
               Saqlash
@@ -480,41 +469,26 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
       )}
 
       {/* Tablar */}
-      <div className="flex gap-2 border-b border-slate-200 pb-2">
-        <button
-          onClick={() => setTab('payments')}
-          className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-            tab === 'payments'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          To&apos;lovlar ({payments.length})
-        </button>
-        <button
-          onClick={() => setTab('debtors')}
-          className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-            tab === 'debtors'
-              ? 'bg-amber-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          Qarzdorlar ({summary.debtorsCount})
-        </button>
-        <button
-          onClick={() => setTab('expenses')}
-          className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
-            tab === 'expenses'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          Xarajat va Oyliklar ({expenses.length})
-        </button>
-      </div>
+      <Tabs
+        label="Moliya bo'limlari"
+        idPrefix="finance"
+        controlsPanels
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'payments', label: "To'lovlar", count: payments.length },
+          { value: 'debtors', label: 'Qarzdorlar', count: summary.debtorsCount },
+          { value: 'expenses', label: 'Xarajat va oyliklar', count: expenses.length },
+        ]}
+      />
 
       {/* Jadval kontenti */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div
+        role="tabpanel"
+        id={tabPanelId('finance', tab)}
+        aria-labelledby={tabId('finance', tab)}
+        className="bg-surface rounded-2xl border border-border shadow-card overflow-hidden"
+      >
         {loading ? (
           <div className="p-6 space-y-3">
             <div className="h-10 rounded-xl skeleton-shimmer" />
@@ -523,56 +497,52 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         ) : tab === 'payments' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">O&apos;quvchi</th>
-                  <th className="px-5 py-3 font-semibold">Summa</th>
-                  <th className="px-5 py-3 font-semibold">Usul</th>
-                  <th className="px-5 py-3 font-semibold">Oy</th>
-                  <th className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">O&apos;quvchi</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Summa</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Usul</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Oy</th>
+                  <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
                   {canManage && (
-                    <th className="px-3 py-3 relative">
+                    <th scope="col" className="px-3 py-3 relative">
                       <span className="sr-only">Amallar</span>
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {payments.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
-                      To&apos;lovlar mavjud emas.
-                    </td>
-                  </tr>
+                  <TableEmpty colSpan={6} title={<>To&apos;lovlar mavjud emas.</>} />
                 ) : (
                   payments.map((p) => (
                     <tr key={p.id}>
-                      <td className="px-5 py-3 font-medium text-slate-900">
+                      <td className="px-5 py-3 font-medium text-fg">
                         <Link
                           href={`/dashboard/users/${p.student.id}`}
-                          className="hover:text-blue-600 hover:underline"
+                          className="hover:text-primary-ink hover:underline"
                         >
                           {p.student.fullName}
                         </Link>
                       </td>
-                      <td className="px-5 py-3 font-bold text-emerald-600 whitespace-nowrap">
+                      <td className="px-5 py-3 font-bold text-success-ink whitespace-nowrap">
                         +{p.amount.toLocaleString('ru-RU')} so&apos;m
                         {p.discount > 0 && (
-                          <span className="block text-[11px] font-medium text-slate-400">
+                          <span className="block text-[11px] font-medium text-muted">
                             chegirma: {p.discount.toLocaleString('ru-RU')}
                           </span>
                         )}
                         {(p.refundedAmount ?? 0) > 0 && (
-                          <span className="block text-[11px] font-semibold text-rose-600">
+                          <span className="block text-[11px] font-semibold text-danger-ink">
                             qaytarilgan: -{(p.refundedAmount ?? 0).toLocaleString('ru-RU')}
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3 text-slate-600">
+                      <td className="px-5 py-3 text-fg-2">
                         {METHOD_LABELS[p.method]}
                       </td>
-                      <td className="px-5 py-3 text-slate-500">{p.forMonth}</td>
-                      <td className="px-5 py-3 text-slate-500 hidden md:table-cell whitespace-nowrap">
+                      <td className="px-5 py-3 text-muted">{p.forMonth}</td>
+                      <td className="px-5 py-3 text-muted hidden md:table-cell whitespace-nowrap">
                         {new Date(p.paidAt).toLocaleDateString('ru-RU')}
                       </td>
                       {canManage && (
@@ -592,33 +562,29 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         ) : tab === 'debtors' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">O&apos;quvchi</th>
-                  <th className="px-5 py-3 font-semibold">Telefon</th>
-                  <th className="px-5 py-3 font-semibold">Qarz</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">O&apos;quvchi</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Telefon</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Qarz</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {debtors.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="px-5 py-8 text-center text-slate-400">
-                      Qarzdorlar yo&apos;q!
-                    </td>
-                  </tr>
+                  <TableEmpty colSpan={3} title={<>Qarzdorlar yo&apos;q!</>} />
                 ) : (
                   debtors.map((d) => (
                     <tr key={d.id}>
-                      <td className="px-5 py-3 font-medium text-slate-900">
+                      <td className="px-5 py-3 font-medium text-fg">
                         <Link
                           href={`/dashboard/users/${d.id}`}
-                          className="hover:text-blue-600 hover:underline"
+                          className="hover:text-primary-ink hover:underline"
                         >
                           {d.fullName}
                         </Link>
                       </td>
-                      <td className="px-5 py-3 text-slate-600">{d.phone || '—'}</td>
-                      <td className="px-5 py-3 font-bold text-rose-600 whitespace-nowrap">
+                      <td className="px-5 py-3 text-fg-2">{d.phone || '—'}</td>
+                      <td className="px-5 py-3 font-bold text-danger-ink whitespace-nowrap">
                         {d.debt.toLocaleString('ru-RU')} so&apos;m
                       </td>
                     </tr>
@@ -626,8 +592,8 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                 )}
               </tbody>
             </table>
-            <div className="px-5 py-3 border-t border-slate-100 text-right">
-              <Link href="/dashboard/debtors" className="text-sm font-semibold text-blue-600 hover:underline">
+            <div className="px-5 py-3 border-t border-border-subtle text-right">
+              <Link href="/dashboard/debtors" className="text-sm font-semibold text-primary-ink hover:underline">
                 Qarzdorlar sahifasi (izoh va holat bilan) →
               </Link>
             </div>
@@ -635,38 +601,34 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>
-                  <th className="px-5 py-3 font-semibold">Sarlavha</th>
-                  <th className="px-5 py-3 font-semibold">Kategoriya</th>
-                  <th className="px-5 py-3 font-semibold">Summa</th>
-                  <th className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Sarlavha</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Kategoriya</th>
+                  <th scope="col" className="px-5 py-3 font-semibold">Summa</th>
+                  <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
                   {canManage && (
-                    <th className="px-3 py-3 relative">
+                    <th scope="col" className="px-3 py-3 relative">
                       <span className="sr-only">Amallar</span>
                     </th>
                   )}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {expenses.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
-                      Xarajatlar mavjud emas.
-                    </td>
-                  </tr>
+                  <TableEmpty colSpan={5} title={<>Xarajatlar mavjud emas.</>} />
                 ) : (
                   expenses.map((ex) => (
                     <tr key={ex.id}>
-                      <td className="px-5 py-3 font-medium text-slate-900">
+                      <td className="px-5 py-3 font-medium text-fg">
                         {ex.title}
                         {ex.teacher ? ` (${ex.teacher.fullName})` : ''}
                       </td>
-                      <td className="px-5 py-3 text-slate-600">{CATEGORY_LABELS[ex.category] ?? ex.category}</td>
-                      <td className="px-5 py-3 font-bold text-rose-600 whitespace-nowrap">
+                      <td className="px-5 py-3 text-fg-2">{CATEGORY_LABELS[ex.category] ?? ex.category}</td>
+                      <td className="px-5 py-3 font-bold text-danger-ink whitespace-nowrap">
                         -{ex.amount.toLocaleString('ru-RU')} so&apos;m
                       </td>
-                      <td className="px-5 py-3 text-slate-500 hidden md:table-cell whitespace-nowrap">
+                      <td className="px-5 py-3 text-muted hidden md:table-cell whitespace-nowrap">
                         {new Date(ex.spentAt).toLocaleDateString('ru-RU')}
                       </td>
                       {canManage && (
@@ -764,13 +726,13 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         message={
           removing?.type === 'payment' ? (
             <>
-              <b className="text-slate-900">{removing.row.student.fullName}</b> uchun{' '}
-              <b className="text-slate-900">{removing.row.amount.toLocaleString('ru-RU')} so&apos;m</b>{' '}
+              <b className="text-fg">{removing.row.student.fullName}</b> uchun{' '}
+              <b className="text-fg">{removing.row.amount.toLocaleString('ru-RU')} so&apos;m</b>{' '}
               to&apos;lov o&apos;chiriladi. Qarzdorlik qayta hisoblanadi.
             </>
           ) : removing?.type === 'expense' ? (
             <>
-              <b className="text-slate-900">{removing.row.title}</b> (
+              <b className="text-fg">{removing.row.title}</b> (
               {removing.row.amount.toLocaleString('ru-RU')} so&apos;m) xarajati o&apos;chiriladi.
             </>
           ) : null

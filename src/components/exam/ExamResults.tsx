@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { fetchJson } from '@/lib/fetch-json';
 import ExamReview, { fmtDateTime, fmtNum, type ReviewPayload } from './ExamReview';
+import { TableEmpty } from '@/components/ui/Table';
 
 interface AttemptBrief {
   id: string;
@@ -70,28 +71,28 @@ export default function ExamResults({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-50 overflow-y-auto">
-      <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div className="fixed inset-0 z-[60] bg-surface-2 overflow-y-auto">
+      <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur border-b border-border">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center gap-3">
           <button
             type="button"
             onClick={() => (review ? setReview(null) : onClose())}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-muted hover:bg-surface-3 cursor-pointer"
             aria-label="Orqaga"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h2 className="font-bold text-slate-900 truncate">
+          <h2 className="font-bold text-fg truncate">
             {review ? `${review.name} — urinish` : `Natijalar: ${title}`}
           </h2>
         </div>
       </div>
 
       <div className="max-w-5xl mx-auto px-4 py-6 space-y-4">
-        {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">{error}</div>}
+        {error && <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">{error}</div>}
         {loading && (
           <div className="flex justify-center py-16">
-            <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+            <Loader2 className="w-6 h-6 animate-spin text-muted" />
           </div>
         )}
 
@@ -109,54 +110,50 @@ export default function ExamResults({
               />
             </div>
 
-            <div className="rounded-2xl bg-white border border-slate-200 overflow-x-auto">
+            <div className="rounded-2xl bg-surface border border-border overflow-x-auto">
               <table className="w-full text-sm min-w-[640px]">
-                <thead className="bg-slate-50 text-xs text-slate-500">
+                <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                   <tr>
-                    <th className="text-left px-4 py-2.5">O&apos;quvchi</th>
-                    <th className="text-left px-4 py-2.5">Urinishlar</th>
-                    <th className="text-left px-4 py-2.5">Eng yaxshi ball</th>
-                    <th className="text-left px-4 py-2.5">Foiz</th>
-                    <th className="text-left px-4 py-2.5">Holat</th>
-                    <th className="text-left px-4 py-2.5">Oxirgi topshirish</th>
+                    <th scope="col" className="text-left px-4 py-2.5">O&apos;quvchi</th>
+                    <th scope="col" className="text-left px-4 py-2.5">Urinishlar</th>
+                    <th scope="col" className="text-left px-4 py-2.5">Eng yaxshi ball</th>
+                    <th scope="col" className="text-left px-4 py-2.5">Foiz</th>
+                    <th scope="col" className="text-left px-4 py-2.5">Holat</th>
+                    <th scope="col" className="text-left px-4 py-2.5">Oxirgi topshirish</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-6 text-center text-slate-400">
-                        Guruhda o&apos;quvchi yo&apos;q
-                      </td>
-                    </tr>
+                    <TableEmpty colSpan={6} title={<>Guruhda o&apos;quvchi yo&apos;q</>} />
                   )}
                   {data.rows.map((r) => (
                     <Fragment key={r.student.id}>
                       <tr
-                        className="border-t border-slate-100 hover:bg-slate-50 cursor-pointer"
+                        className="border-t border-border-subtle hover:bg-surface-2 cursor-pointer"
                         onClick={() => setOpenRow((v) => (v === r.student.id ? null : r.student.id))}
                       >
-                        <td className="px-4 py-2.5 font-semibold text-slate-800">{r.student.fullName}</td>
+                        <td className="px-4 py-2.5 font-semibold text-fg">{r.student.fullName}</td>
                         <td className="px-4 py-2.5">
                           {r.attemptsCount}
-                          {r.inProgress && <span className="ml-1 text-xs text-amber-700">(yechmoqda)</span>}
+                          {r.inProgress && <span className="ml-1 text-xs text-warning-ink">(yechmoqda)</span>}
                         </td>
                         <td className="px-4 py-2.5">{r.best ? `${fmtNum(r.best.score)}/${fmtNum(r.best.maxScore)}` : '—'}</td>
                         <td className="px-4 py-2.5">{r.best?.percent !== undefined && r.best?.percent !== null ? `${fmtNum(r.best.percent)}%` : '—'}</td>
                         <td className="px-4 py-2.5">
                           {!r.best ? (
-                            <span className="text-slate-400">Topshirmagan</span>
+                            <span className="text-muted">Topshirmagan</span>
                           ) : r.best.passed === null ? (
-                            <span className="text-slate-500">Topshirgan</span>
+                            <span className="text-muted">Topshirgan</span>
                           ) : r.best.passed ? (
-                            <span className="text-emerald-700 font-semibold">O&apos;tdi</span>
+                            <span className="text-success-ink font-semibold">O&apos;tdi</span>
                           ) : (
-                            <span className="text-rose-700 font-semibold">O&apos;tmadi</span>
+                            <span className="text-danger-ink font-semibold">O&apos;tmadi</span>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-slate-500">{fmtDateTime(r.lastSubmittedAt)}</td>
+                        <td className="px-4 py-2.5 text-xs text-muted">{fmtDateTime(r.lastSubmittedAt)}</td>
                       </tr>
                       {openRow === r.student.id && r.attempts.length > 0 && (
-                        <tr className="bg-slate-50/60">
+                        <tr className="bg-surface-2/60">
                           <td colSpan={6} className="px-4 py-2">
                             <div className="flex flex-wrap gap-2">
                               {r.attempts.map((a) => (
@@ -165,7 +162,7 @@ export default function ExamResults({
                                   type="button"
                                   disabled={a.status !== 'SUBMITTED'}
                                   onClick={() => openAttempt(r.student.fullName, a.id)}
-                                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs hover:border-indigo-300 disabled:opacity-60 cursor-pointer"
+                                  className="px-3 py-1.5 rounded-lg border border-border bg-surface text-xs hover:border-primary-line disabled:opacity-60 cursor-pointer"
                                 >
                                   {a.attemptNo}-urinish:{' '}
                                   {a.status === 'SUBMITTED'
@@ -182,7 +179,7 @@ export default function ExamResults({
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-slate-400">Urinishlarni ko&apos;rish uchun o&apos;quvchi qatorini bosing.</p>
+            <p className="text-xs text-muted">Urinishlarni ko&apos;rish uchun o&apos;quvchi qatorini bosing.</p>
           </>
         )}
       </div>
@@ -192,9 +189,9 @@ export default function ExamResults({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="p-3 rounded-2xl bg-white border border-slate-200">
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className="text-lg font-bold text-slate-900">{value}</div>
+    <div className="p-3 rounded-2xl bg-surface border border-border">
+      <div className="text-xs text-muted">{label}</div>
+      <div className="text-lg font-bold text-fg">{value}</div>
     </div>
   );
 }

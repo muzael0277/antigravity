@@ -16,10 +16,10 @@ export function IconButton({
 }) {
   const toneCls =
     tone === 'danger'
-      ? 'text-slate-400 hover:text-red-600 hover:bg-red-50'
+      ? 'text-muted hover:text-danger-ink hover:bg-danger-soft'
       : tone === 'success'
-        ? 'text-slate-400 hover:text-emerald-600 hover:bg-emerald-50'
-        : 'text-slate-400 hover:text-blue-600 hover:bg-blue-50';
+        ? 'text-muted hover:text-success-ink hover:bg-success-soft'
+        : 'text-muted hover:text-primary-ink hover:bg-primary-soft';
   return (
     <button
       type="button"

@@ -75,7 +75,7 @@ interface ExamDef {
 }
 
 const KINDS = ['SINGLE', 'MULTIPLE', 'TRUE_FALSE', 'SHORT', 'FILL_BLANK', 'MATCHING'];
-const input = 'w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm outline-none focus:border-indigo-400';
+const input = 'w-full px-3 py-2 rounded-lg border border-border bg-surface text-sm outline-none focus:border-primary';
 
 let seq = 0;
 function newKey(prefix: string) {
@@ -371,25 +371,25 @@ export default function ExamBuilder({
 
   if (loading) {
     return (
-      <div className="bg-white p-10 rounded-2xl border border-slate-200 flex justify-center">
-        <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+      <div className="bg-surface p-10 rounded-2xl border border-border flex justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-muted" />
       </div>
     );
   }
 
   return (
-    <form onSubmit={handleSave} className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6 animate-fade-in-up">
+    <form onSubmit={handleSave} className="bg-surface p-5 sm:p-6 rounded-2xl border border-border shadow-sm space-y-6 animate-fade-in-up">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-bold text-slate-900 flex items-center gap-2">
-          <LayoutList className="w-5 h-5 text-indigo-600" />
+        <h2 className="font-bold text-fg flex items-center gap-2">
+          <LayoutList className="w-5 h-5 text-primary-ink" />
           {editingId ? 'Testni tahrirlash' : 'Yangi onlayn test'}
         </h2>
-        <button type="button" onClick={onClose} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+        <button type="button" onClick={onClose} className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-fg cursor-pointer">
           <X className="w-4 h-4" /> Yopish
         </button>
       </div>
 
-      {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">{error}</div>}
+      {error && <div role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">{error}</div>}
 
       {/* Asosiy ma'lumotlar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -403,7 +403,7 @@ export default function ExamBuilder({
           </select>
         </Field>
         <Field label="Sarlavha *">
-          <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Masalan: Unit 5 — Mock test" className={input} />
+          <input aria-label="Masalan: Unit 5 — Mock test" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Masalan: Unit 5 — Mock test" className={input} />
         </Field>
         <Field label="Muddat (deadline)">
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={input} />
@@ -414,8 +414,8 @@ export default function ExamBuilder({
       </Field>
 
       {/* Sozlamalar */}
-      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
-        <h3 className="text-sm font-bold text-slate-800">Sozlamalar</h3>
+      <div className="p-4 rounded-xl bg-surface-2 border border-border space-y-4">
+        <h3 className="text-sm font-bold text-fg">Sozlamalar</h3>
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <Field label="Vaqt (daqiqa, bo'sh = cheksiz)">
             <input type="number" min={0} max={600} value={timeLimitMin} onChange={(e) => setTimeLimitMin(e.target.value)} className={input} />
@@ -433,7 +433,7 @@ export default function ExamBuilder({
             <input type="datetime-local" value={availableTo} onChange={(e) => setAvailableTo(e.target.value)} className={input} />
           </Field>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-slate-700">
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-fg-2">
           <Check label="Savollarni aralashtirish" value={shuffleQuestions} onChange={setShuffleQuestions} />
           <Check label="Variantlarni aralashtirish" value={shuffleOptions} onChange={setShuffleOptions} />
           <Check label="Topshirgach ballni ko'rsatish" value={showScore} onChange={setShowScore} />
@@ -442,30 +442,30 @@ export default function ExamBuilder({
       </div>
 
       {locked ? (
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+        <div className="p-3 rounded-xl bg-warning-soft border border-warning-line text-xs text-warning-ink">
           Bu testni o&apos;quvchilar yechgan, shuning uchun savollar va bo&apos;limlarni o&apos;zgartirib bo&apos;lmaydi
           (natijalar buzilmasligi uchun). Sarlavha, muddat va sozlamalarni o&apos;zgartirish mumkin.
         </div>
       ) : (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-800">
+            <h3 className="text-sm font-bold text-fg">
               Savollar: {questions.length} ta · {totalPoints} ball
             </h3>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => addSection('LISTENING')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <button type="button" onClick={() => addSection('LISTENING')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-fg-2 hover:bg-surface-2 cursor-pointer">
                 <Headphones className="w-3.5 h-3.5" /> Listening bo&apos;limi
               </button>
-              <button type="button" onClick={() => addSection('READING')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <button type="button" onClick={() => addSection('READING')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-fg-2 hover:bg-surface-2 cursor-pointer">
                 <BookOpen className="w-3.5 h-3.5" /> Reading bo&apos;limi
               </button>
-              <button type="button" onClick={() => addSection('PLAIN')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              <button type="button" onClick={() => addSection('PLAIN')} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-fg-2 hover:bg-surface-2 cursor-pointer">
                 <Plus className="w-3.5 h-3.5" /> Oddiy bo&apos;lim
               </button>
-              <a href="/api/excel/export?type=template&target=quiz" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <a href="/api/excel/export?type=template&target=quiz" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-fg-2 hover:bg-surface-2">
                 <Download className="w-3.5 h-3.5" /> Shablon (.xlsx)
               </a>
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 cursor-pointer hover:bg-emerald-100">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success-soft border border-success-line text-xs font-semibold text-success-ink cursor-pointer hover:bg-success-soft">
                 <FileSpreadsheet className="w-3.5 h-3.5" /> Excel&apos;dan (A-D)
                 <input ref={excelRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={handleExcel} />
               </label>
@@ -476,14 +476,14 @@ export default function ExamBuilder({
             const s = g.section;
             const qs = questions.filter((q) => q.sectionKey === g.key);
             return (
-              <div key={g.key ?? 'none'} className={s ? 'p-4 rounded-2xl border-2 border-indigo-100 space-y-4' : 'space-y-4'}>
+              <div key={g.key ?? 'none'} className={s ? 'p-4 rounded-2xl border-2 border-primary-line space-y-4' : 'space-y-4'}>
                 {s && (
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-indigo-700">
+                      <span className="text-xs font-bold text-primary-ink">
                         {gi + (groupsForRender[0].key === null ? 0 : 1)}-bo&apos;lim · {SECTION_LABELS[s.kind]}
                       </span>
-                      <select value={s.kind} onChange={(e) => patchS(s.key, { kind: e.target.value })} className="px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white">
+                      <select aria-label="Bo'lim turi" value={s.kind} onChange={(e) => patchS(s.key, { kind: e.target.value })} className="px-2 py-1 rounded-lg border border-border text-xs bg-surface">
                         <option value="PLAIN">Oddiy</option>
                         <option value="LISTENING">Listening</option>
                         <option value="READING">Reading</option>
@@ -494,12 +494,12 @@ export default function ExamBuilder({
                         <IconBtn label="Bo'limni o'chirish" onClick={() => removeS(s.key)} danger><Trash2 className="w-4 h-4" /></IconBtn>
                       </div>
                     </div>
-                    <input value={s.title} onChange={(e) => patchS(s.key, { title: e.target.value })} placeholder="Bo'lim nomi (masalan: Part 1)" className={input} />
+                    <input aria-label="Bo'lim nomi" value={s.title} onChange={(e) => patchS(s.key, { title: e.target.value })} placeholder="Bo'lim nomi (masalan: Part 1)" className={input} />
                     {s.kind === 'LISTENING' && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <input value={s.audioUrl} onChange={(e) => patchS(s.key, { audioUrl: e.target.value })} placeholder="Audio havolasi (https://...mp3, Drive, YouTube)" className={input} />
+                        <input aria-label="Audio havolasi (https://...mp3, Drive, YouTube)" value={s.audioUrl} onChange={(e) => patchS(s.key, { audioUrl: e.target.value })} placeholder="Audio havolasi (https://...mp3, Drive, YouTube)" className={input} />
                         <div className="flex items-center gap-2 text-xs">
-                          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border font-semibold text-fg-2 hover:bg-surface-2 cursor-pointer">
                             <Headphones className="w-3.5 h-3.5" /> Audio yuklash (5 MB)
                             <input
                               type="file"
@@ -516,9 +516,9 @@ export default function ExamBuilder({
                             />
                           </label>
                           {s.audioPath && (
-                            <span className="text-slate-600">
+                            <span className="text-fg-2">
                               {s.audioName || 'audio'}{' '}
-                              <button type="button" className="text-rose-600 hover:underline cursor-pointer" onClick={() => patchS(s.key, { audioPath: null, audioName: null, audioMime: null })}>
+                              <button type="button" className="text-danger-ink hover:underline cursor-pointer" onClick={() => patchS(s.key, { audioPath: null, audioName: null, audioMime: null })}>
                                 olib tashlash
                               </button>
                             </span>
@@ -526,7 +526,7 @@ export default function ExamBuilder({
                         </div>
                       </div>
                     )}
-                    <textarea
+                    <textarea aria-label="Bo'lim matni"
                       rows={s.kind === 'READING' ? 6 : 2}
                       value={s.passage}
                       onChange={(e) => patchS(s.key, { passage: e.target.value })}
@@ -551,7 +551,7 @@ export default function ExamBuilder({
                 <button
                   type="button"
                   onClick={() => setQuestions((prev) => [...prev, emptyQuestion(g.key)])}
-                  className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-primary-ink hover:underline cursor-pointer"
                 >
                   + Savol qo&apos;shish{s ? ` (${s.title || SECTION_LABELS[s.kind]})` : ''}
                 </button>
@@ -562,10 +562,10 @@ export default function ExamBuilder({
       )}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">
+        <button type="button" onClick={onClose} className="px-4 py-2.5 rounded-xl border border-border text-sm font-semibold text-fg-2 hover:bg-surface-2 cursor-pointer">
           Bekor qilish
         </button>
-        <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-60 cursor-pointer">
+        <button type="submit" disabled={saving} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold disabled:opacity-60 cursor-pointer">
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
           {editingId ? 'Saqlash' : 'Testni joylash'}
         </button>
@@ -593,25 +593,25 @@ function QuestionEditor({
 }) {
   const blankCount = (q.text.match(/\{\{[^{}]*\}\}/g) || []).length;
   return (
-    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+    <div className="p-4 rounded-xl bg-surface-2 border border-border space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-slate-600">{no}-savol</span>
-        <select value={q.kind} onChange={(e) => onPatch({ kind: e.target.value })} className="px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white">
+        <span className="text-xs font-bold text-fg-2">{no}-savol</span>
+        <select aria-label="Savol turi" value={q.kind} onChange={(e) => onPatch({ kind: e.target.value })} className="px-2 py-1 rounded-lg border border-border text-xs bg-surface">
           {KINDS.map((k) => (
             <option key={k} value={k}>
               {KIND_LABELS[k]}
             </option>
           ))}
         </select>
-        <label className="text-xs text-slate-500 flex items-center gap-1">
+        <label className="text-xs text-muted flex items-center gap-1">
           Ball
-          <input type="number" min={1} max={100} value={q.points} onChange={(e) => onPatch({ points: e.target.value })} className="w-16 px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white" />
+          <input type="number" min={1} max={100} value={q.points} onChange={(e) => onPatch({ points: e.target.value })} className="w-16 px-2 py-1 rounded-lg border border-border text-xs bg-surface" />
         </label>
         {sections.length > 0 && (
           <select
             value={q.sectionKey ?? ''}
             onChange={(e) => onPatch({ sectionKey: e.target.value || null })}
-            className="px-2 py-1 rounded-lg border border-slate-200 text-xs bg-white"
+            className="px-2 py-1 rounded-lg border border-border text-xs bg-surface"
             aria-label="Bo'lim"
           >
             <option value="">Bo&apos;limsiz</option>
@@ -629,7 +629,7 @@ function QuestionEditor({
         </div>
       </div>
 
-      <textarea
+      <textarea aria-label="Savol matni"
         rows={q.kind === 'FILL_BLANK' ? 3 : 2}
         value={q.text}
         onChange={(e) => onPatch({ text: e.target.value })}
@@ -637,7 +637,7 @@ function QuestionEditor({
         className={input}
       />
       {q.kind === 'FILL_BLANK' && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted">
           Bo&apos;sh joyni <code>{'{{javob}}'}</code> ko&apos;rinishida yozing; bir nechta to&apos;g&apos;ri javob:{' '}
           <code>{'{{am|\'m}}'}</code>. Topilgan bo&apos;sh joylar: <b>{blankCount}</b>
         </p>
@@ -660,7 +660,7 @@ function QuestionEditor({
                 aria-label="To'g'ri javob"
                 title="To'g'ri javob"
               />
-              <input
+              <input aria-label={`${String.fromCharCode(65 + i)} varianti`}
                 value={o.text}
                 onChange={(e) => onPatch({ options: q.options.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) })}
                 placeholder={`${String.fromCharCode(65 + i)} varianti`}
@@ -674,11 +674,11 @@ function QuestionEditor({
             </div>
           ))}
           {q.options.length < 10 && (
-            <button type="button" onClick={() => onPatch({ options: [...q.options, { text: '', correct: false }] })} className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">
+            <button type="button" onClick={() => onPatch({ options: [...q.options, { text: '', correct: false }] })} className="text-xs font-semibold text-primary-ink hover:underline cursor-pointer">
               + Variant
             </button>
           )}
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted">
             {q.kind === 'SINGLE'
               ? "Bitta to'g'ri javobni belgilang."
               : "Barcha to'g'ri javoblarni belgilang. Qisman ball: (to'g'ri tanlangan − noto'g'ri tanlangan) / to'g'ri javoblar soni."}
@@ -694,7 +694,7 @@ function QuestionEditor({
               type="button"
               onClick={() => onPatch({ answer: v })}
               className={`px-4 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
-                q.answer === v ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-white text-slate-600'
+                q.answer === v ? 'border-success bg-success-soft text-success-ink' : 'border-border bg-surface text-fg-2'
               }`}
             >
               {v ? "To'g'ri" : "Noto'g'ri"}
@@ -705,8 +705,8 @@ function QuestionEditor({
 
       {q.kind === 'SHORT' && (
         <div>
-          <textarea rows={2} value={q.accepted} onChange={(e) => onPatch({ accepted: e.target.value })} placeholder={'Qabul qilinadigan javoblar, har biri yangi qatorda\nToshkent\nTashkent'} className={input} />
-          <p className="text-[11px] text-slate-500 mt-1">Katta-kichik harf va ortiqcha bo&apos;sh joylar hisobga olinmaydi.</p>
+          <textarea aria-label="Qabul qilinadigan javoblar" rows={2} value={q.accepted} onChange={(e) => onPatch({ accepted: e.target.value })} placeholder={'Qabul qilinadigan javoblar, har biri yangi qatorda\nToshkent\nTashkent'} className={input} />
+          <p className="text-[11px] text-muted mt-1">Katta-kichik harf va ortiqcha bo&apos;sh joylar hisobga olinmaydi.</p>
         </div>
       )}
 
@@ -714,9 +714,9 @@ function QuestionEditor({
         <div className="space-y-2">
           {q.pairs.map((p, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input value={p.left} onChange={(e) => onPatch({ pairs: q.pairs.map((x, j) => (j === i ? { ...x, left: e.target.value } : x)) })} placeholder="Chap tomon" className={input} />
-              <span className="text-slate-400">→</span>
-              <input value={p.right} onChange={(e) => onPatch({ pairs: q.pairs.map((x, j) => (j === i ? { ...x, right: e.target.value } : x)) })} placeholder="O'ng tomon (to'g'ri juft)" className={input} />
+              <input aria-label="Chap tomon" value={p.left} onChange={(e) => onPatch({ pairs: q.pairs.map((x, j) => (j === i ? { ...x, left: e.target.value } : x)) })} placeholder="Chap tomon" className={input} />
+              <span className="text-muted">→</span>
+              <input aria-label="O'ng tomon (to'g'ri juft)" value={p.right} onChange={(e) => onPatch({ pairs: q.pairs.map((x, j) => (j === i ? { ...x, right: e.target.value } : x)) })} placeholder="O'ng tomon (to'g'ri juft)" className={input} />
               {q.pairs.length > 2 && (
                 <IconBtn label="Juftni o'chirish" onClick={() => onPatch({ pairs: q.pairs.filter((_, j) => j !== i) })} danger>
                   <X className="w-4 h-4" />
@@ -725,18 +725,18 @@ function QuestionEditor({
             </div>
           ))}
           {q.pairs.length < 20 && (
-            <button type="button" onClick={() => onPatch({ pairs: [...q.pairs, { left: '', right: '' }] })} className="text-xs font-semibold text-indigo-600 hover:underline cursor-pointer">
+            <button type="button" onClick={() => onPatch({ pairs: [...q.pairs, { left: '', right: '' }] })} className="text-xs font-semibold text-primary-ink hover:underline cursor-pointer">
               + Juft
             </button>
           )}
-          <p className="text-[11px] text-slate-500">O&apos;quvchiga o&apos;ng tomon aralashtirib ko&apos;rsatiladi. Qisman ball: to&apos;g&apos;ri juftlar ulushi.</p>
+          <p className="text-[11px] text-muted">O&apos;quvchiga o&apos;ng tomon aralashtirib ko&apos;rsatiladi. Qisman ball: to&apos;g&apos;ri juftlar ulushi.</p>
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
-        <textarea rows={1} value={q.explanation} onChange={(e) => onPatch({ explanation: e.target.value })} placeholder="Izoh (topshirgandan keyin ko'rsatiladi, ixtiyoriy)" className={input} />
+        <textarea aria-label="Izoh (topshirgandan keyin ko'rsatiladi, ixtiyoriy)" rows={1} value={q.explanation} onChange={(e) => onPatch({ explanation: e.target.value })} placeholder="Izoh (topshirgandan keyin ko'rsatiladi, ixtiyoriy)" className={input} />
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+          <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-surface font-semibold text-fg-2 hover:bg-surface-2 cursor-pointer">
             <ImagePlus className="w-3.5 h-3.5" /> {q.imagePath ? 'Rasmni almashtirish' : 'Rasm qo\'shish'}
             <input
               type="file"
@@ -756,9 +756,9 @@ function QuestionEditor({
             <>
               {q.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={q.imageUrl} alt="" className="h-12 rounded border border-slate-200" />
+                <img src={q.imageUrl} alt="" className="h-12 rounded border border-border" />
               )}
-              <button type="button" onClick={() => onPatch({ imagePath: null, imageMime: null, imageUrl: null })} className="text-rose-600 hover:underline cursor-pointer">
+              <button type="button" onClick={() => onPatch({ imagePath: null, imageMime: null, imageUrl: null })} className="text-danger-ink hover:underline cursor-pointer">
                 olib tashlash
               </button>
             </>
@@ -771,10 +771,10 @@ function QuestionEditor({
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <label className="block text-xs font-medium text-slate-600 mb-1">{label}</label>
+    <label className="block">
+      <span className="block text-xs font-medium text-fg-2 mb-1">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }
 
@@ -804,7 +804,7 @@ function IconBtn({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`p-1.5 rounded-lg text-slate-400 cursor-pointer ${danger ? 'hover:text-rose-600' : 'hover:text-slate-700'} hover:bg-white`}
+      className={`p-1.5 rounded-lg text-muted cursor-pointer ${danger ? 'hover:text-danger-ink' : 'hover:text-fg-2'} hover:bg-surface`}
     >
       {children}
     </button>

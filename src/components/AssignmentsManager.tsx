@@ -24,6 +24,8 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import ExamBuilder from '@/components/exam/ExamBuilder';
 import ExamTaker from '@/components/exam/ExamTaker';
 import ExamResults from '@/components/exam/ExamResults';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface GroupOption {
   id: string;
@@ -80,12 +82,12 @@ interface AssignmentRow {
 }
 
 const HW_OPTIONS: { value: HomeworkGrade; label: string; cls: string }[] = [
-  { value: 'EXCELLENT', label: "A'lo", cls: 'bg-emerald-600 text-white border-emerald-600' },
-  { value: 'GOOD', label: 'Yaxshi', cls: 'bg-blue-600 text-white border-blue-600' },
+  { value: 'EXCELLENT', label: "A'lo", cls: 'bg-success text-white border-success' },
+  { value: 'GOOD', label: 'Yaxshi', cls: 'bg-primary text-white border-primary' },
   {
     value: 'UNSATISFACTORY',
     label: 'Qoniqarsiz',
-    cls: 'bg-rose-600 text-white border-rose-600',
+    cls: 'bg-danger text-white border-danger',
   },
 ];
 
@@ -347,17 +349,13 @@ export default function AssignmentsManager({
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <BookOpenCheck className="w-6 h-6 text-blue-600" />
-            Vazifalar va Onlayn Testlar
-          </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {canManage
+        <PageTitle
+          icon={<BookOpenCheck />}
+          title="Vazifalar va Onlayn Testlar"
+          description={canManage
               ? "Barcha fanlar uchun uy vazifasi (rasm, PDF, audio, havola) va avto-tekshiriladigan testlar joylang."
               : "Guruhlaringiz bo'yicha uy vazifalari, onlayn testlar va baholar."}
-          </p>
-        </div>
+        />
 
         {canManage && (
           <button
@@ -368,7 +366,7 @@ export default function AssignmentsManager({
               setType('HOMEWORK');
               setShowForm((v) => (editing ? true : !v));
             }}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Yangi vazifa
@@ -378,7 +376,7 @@ export default function AssignmentsManager({
           <button
             type="button"
             onClick={() => openBuilder(null)}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Yangi onlayn test
@@ -387,7 +385,7 @@ export default function AssignmentsManager({
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+        <div className="p-3.5 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">
           {error}
         </div>
       )}
@@ -426,10 +424,10 @@ export default function AssignmentsManager({
       {showForm && canManage && (
         <form
           onSubmit={handleCreate}
-          className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 animate-fade-in-up"
+          className="bg-surface p-6 rounded-2xl border border-border shadow-sm space-y-5 animate-fade-in-up"
         >
           {editing && (
-            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-warning-soft border border-warning-line text-sm text-warning-ink">
               <span>
                 <b>&quot;{editing.title}&quot;</b> tahrirlanmoqda
               </span>
@@ -452,8 +450,8 @@ export default function AssignmentsManager({
               onClick={() => setType('HOMEWORK')}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 type === 'HOMEWORK'
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'bg-primary text-white'
+                  : 'bg-surface-3 text-fg-2'
               }`}
             >
               Uy vazifasi (Fayl / Matn / Audio)
@@ -464,8 +462,8 @@ export default function AssignmentsManager({
               onClick={() => openBuilder(null)}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 type === 'QUIZ'
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'bg-primary text-white'
+                  : 'bg-surface-3 text-fg-2'
               }`}
             >
               Onlayn Test (Avto-baholash)
@@ -474,14 +472,14 @@ export default function AssignmentsManager({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Guruh *
               </label>
-              <select
+              <select aria-label="Guruh"
                 required
                 value={groupId}
                 onChange={(e) => setGroupId(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm bg-surface"
               >
                 {groups.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -492,66 +490,66 @@ export default function AssignmentsManager({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Sarlavha *
               </label>
-              <input
+              <input aria-label="Sarlavha"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Masalan: Unit 4 — Listening & Essay"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-medium text-fg-2 mb-1">
                   Muddat (deadline)
                 </label>
-                <input
+                <input aria-label="Muddat (deadline)"
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"
+                  className="w-full px-3 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">
+            <label className="block text-xs font-medium text-fg-2 mb-1">
               Vazifa sharti / ko&apos;rsatma
             </label>
-            <textarea
+            <textarea aria-label="Vazifa sharti / ko'rsatma"
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="O'quvchilar nima qilishi kerakligini yozing..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Havola (YouTube, Drive, GitHub — ixtiyoriy)
               </label>
-              <input
+              <input aria-label="Havola (YouTube, Drive, GitHub — ixtiyoriy)"
                 value={externalUrl}
                 onChange={(e) => setExternalUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-medium text-fg-2 mb-1">
                 Fayl biriktirish (rasm, PDF, MP3 audio, Word — max 5 MB)
               </label>
-              <input ref={fileRef} type="file" className="text-xs text-slate-600 mt-1" />
+              <input ref={fileRef} type="file" className="text-xs text-fg-2 mt-1" />
               {editing?.attachmentName && (
-                <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+                <label className="mt-2 flex items-center gap-2 text-xs text-fg-2">
                   <input
                     type="checkbox"
                     checked={removeAttachment}
@@ -567,7 +565,7 @@ export default function AssignmentsManager({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center gap-2 transition disabled:opacity-60"
+              className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center gap-2 transition disabled:opacity-60"
             >
               {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
               {editing ? "O'zgarishlarni saqlash" : 'Vazifani joylash'}
@@ -584,9 +582,7 @@ export default function AssignmentsManager({
           ))}
         </div>
       ) : assignments.length === 0 ? (
-        <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-400 text-sm">
-          Hali vazifalar yoki testlar joylanmagan.
-        </div>
+        <EmptyState className="bg-surface border border-border rounded-2xl shadow-card" title={<>Hali vazifalar yoki testlar joylanmagan.</>} />
       ) : (
         <div className="space-y-4">
           {assignments.map((a) => {
@@ -594,7 +590,7 @@ export default function AssignmentsManager({
             return (
               <div
                 key={a.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-3"
+                className="bg-surface p-5 rounded-2xl border border-border shadow-sm space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div>
@@ -602,27 +598,27 @@ export default function AssignmentsManager({
                       <span
                         className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                           a.type === 'QUIZ'
-                            ? 'bg-indigo-100 text-indigo-700'
-                            : 'bg-blue-100 text-blue-700'
+                            ? 'bg-primary-soft text-primary-ink'
+                            : 'bg-primary-soft text-primary-ink'
                         }`}
                       >
                         {a.type === 'QUIZ'
                           ? `Onlayn test (${a.questionCount ?? a.questions.length} savol)`
                           : 'Uy vazifasi'}
                       </span>
-                      <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-surface-3 text-fg-2">
                         {a.group.name} &bull; {a.group.course.name}
                       </span>
                       {a.dueDate && (
-                        <span className="text-xs text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-full">
+                        <span className="text-xs text-warning-ink bg-warning-soft px-2.5 py-0.5 rounded-full">
                           Muddat: {a.dueDate}
                         </span>
                       )}
                     </div>
-                    <h3 className="font-bold text-slate-900 text-base mt-2">
+                    <h3 className="font-bold text-fg text-base mt-2">
                       {a.title}
                     </h3>
-                    <p className="text-xs text-slate-400">Ustoz: {a.group.teacher?.fullName ?? a.teacher.fullName}</p>
+                    <p className="text-xs text-muted">Ustoz: {a.group.teacher?.fullName ?? a.teacher.fullName}</p>
                   </div>
 
                   {canManage && (
@@ -631,7 +627,7 @@ export default function AssignmentsManager({
                         <button
                           type="button"
                           onClick={() => setResultsFor(a)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary-soft hover:bg-primary-soft text-primary-ink text-xs font-semibold cursor-pointer"
                         >
                           <BarChart3 className="w-3.5 h-3.5" />
                           Natijalar ({a.submissions?.length || 0})
@@ -642,7 +638,7 @@ export default function AssignmentsManager({
                           onClick={() =>
                             setExpandedId((prev) => (prev === a.id ? null : a.id))
                           }
-                          className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                          className="px-3.5 py-1.5 rounded-xl bg-surface-3 hover:bg-surface-4 text-fg-2 text-xs font-semibold cursor-pointer"
                         >
                           Javoblar ({a.submissions?.length || 0})
                         </button>
@@ -650,7 +646,7 @@ export default function AssignmentsManager({
                       <button
                         type="button"
                         onClick={() => startEdit(a)}
-                        className="p-1.5 text-slate-400 hover:text-blue-600 cursor-pointer"
+                        className="p-1.5 text-muted hover:text-primary-ink cursor-pointer"
                         title="Tahrirlash"
                         aria-label="Tahrirlash"
                       >
@@ -659,7 +655,7 @@ export default function AssignmentsManager({
                       <button
                         type="button"
                         onClick={() => setRemoving(a)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1.5 text-muted hover:text-danger-ink cursor-pointer"
                         title="O'chirish"
                         aria-label="O'chirish"
                       >
@@ -670,7 +666,7 @@ export default function AssignmentsManager({
                 </div>
 
                 {a.description && (
-                  <p className="text-sm text-slate-700 whitespace-pre-line">
+                  <p className="text-sm text-fg-2 whitespace-pre-line">
                     {a.description}
                   </p>
                 )}
@@ -679,7 +675,7 @@ export default function AssignmentsManager({
                   {a.attachmentName && (
                     <a
                       href={`/api/files/assignment/${a.id}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg hover:bg-blue-100"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-ink bg-primary-soft px-3 py-1.5 rounded-lg hover:bg-primary-soft"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       {a.attachmentName}
@@ -691,7 +687,7 @@ export default function AssignmentsManager({
                       href={a.externalUrl!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-lg hover:bg-indigo-100"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-ink bg-primary-soft px-3 py-1.5 rounded-lg hover:bg-primary-soft"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       Havolani ochish
@@ -701,34 +697,34 @@ export default function AssignmentsManager({
 
                 {/* O'quvchi / Ota-ona natijasi va topshirish */}
                 {!canManage && (
-                  <div className="pt-3 border-t border-slate-100 space-y-3">
+                  <div className="pt-3 border-t border-border-subtle space-y-3">
                     {sub && (
-                      <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs space-y-1">
+                      <div className="p-3.5 rounded-xl bg-success-soft/70 border border-success-line text-xs space-y-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-emerald-800 flex items-center gap-1.5">
+                          <span className="font-bold text-success-ink flex items-center gap-1.5">
                             <CheckCircle2 className="w-4 h-4" />
                             Topshirilgan
                           </span>
                           <div className="flex items-center gap-2">
                             {sub.quizTotalCount !== null && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-semibold">
+                              <span className="px-2.5 py-0.5 rounded-full bg-primary-soft text-primary-ink font-semibold">
                                 Test: {sub.quizCorrectCount}/{sub.quizTotalCount}
                               </span>
                             )}
                             {sub.score !== null && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-blue-600 text-white font-bold">
+                              <span className="px-2.5 py-0.5 rounded-full bg-primary text-white font-bold">
                                 {sub.score}/10 ball
                               </span>
                             )}
                             {sub.homeworkGrade && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-semibold">
+                              <span className="px-2.5 py-0.5 rounded-full bg-success text-white font-semibold">
                                 {HW_MAP[sub.homeworkGrade]}
                               </span>
                             )}
                           </div>
                         </div>
                         {sub.teacherComment && (
-                          <p className="text-slate-700">
+                          <p className="text-fg-2">
                             <strong>Ustoz izohi:</strong> {sub.teacherComment}
                           </p>
                         )}
@@ -739,7 +735,7 @@ export default function AssignmentsManager({
                       <button
                         type="button"
                         onClick={() => setTaking(a)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold cursor-pointer"
                       >
                         <PlayCircle className="w-3.5 h-3.5" />
                         {isParent ? "Natijalarni ko'rish" : sub ? 'Natija va urinishlar' : 'Testni ochish'}
@@ -753,30 +749,30 @@ export default function AssignmentsManager({
                           onClick={() => {
                             setActiveSubmitId((prev) => (prev === a.id ? null : a.id));
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-semibold cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
                           {sub ? 'Javobni yangilash' : 'Javob topshirish'}
                         </button>
 
                         {activeSubmitId === a.id && (
-                          <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                          <div className="mt-3 p-4 rounded-xl bg-surface-2 border border-border space-y-3">
                               <div className="space-y-3">
-                                <textarea
+                                <textarea aria-label="Javobingizni yozing"
                                   rows={3}
                                   value={answerText}
                                   onChange={(e) => setAnswerText(e.target.value)}
                                   placeholder="Javobingizni yozing..."
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                                  className="w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm"
                                 />
-                                <input
+                                <input aria-label="Havola (GitHub, Google Docs — ixtiyoriy)"
                                   value={studentUrl}
                                   onChange={(e) => setStudentUrl(e.target.value)}
                                   placeholder="Havola (GitHub, Google Docs — ixtiyoriy)"
-                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm"
+                                  className="w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm"
                                 />
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <label className="inline-flex items-center gap-2 text-xs text-slate-600">
+                                  <label className="inline-flex items-center gap-2 text-xs text-fg-2">
                                     <Paperclip className="w-4 h-4" />
                                     <span>Fayl (daftar rasmi, PDF, audio — max 5 MB):</span>
                                     <input ref={studentFileRef} type="file" />
@@ -785,7 +781,7 @@ export default function AssignmentsManager({
                                     type="button"
                                     disabled={submitting}
                                     onClick={() => handleStudentSubmit(a)}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-xs font-semibold cursor-pointer"
                                   >
                                     <Upload className="w-3.5 h-3.5" />
                                     Yuborish
@@ -801,9 +797,9 @@ export default function AssignmentsManager({
 
                 {/* Ustoz uchun topshirilgan javoblar va baholash */}
                 {canManage && expandedId === a.id && (
-                  <div className="pt-3 border-t border-slate-100 space-y-3">
+                  <div className="pt-3 border-t border-border-subtle space-y-3">
                     {(!a.submissions || a.submissions.length === 0) ? (
-                      <p className="text-xs text-slate-400">Hali javob topshirilmagan.</p>
+                      <p className="text-xs text-muted">Hali javob topshirilmagan.</p>
                     ) : (
                       a.submissions.map((s) => {
                         const d = gradeDrafts[s.id] || {
@@ -814,26 +810,26 @@ export default function AssignmentsManager({
                         return (
                           <div
                             key={s.id}
-                            className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5"
+                            className="p-4 rounded-xl bg-surface-2 border border-border space-y-2.5"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-sm text-slate-800">
+                              <span className="font-semibold text-sm text-fg">
                                 {s.student?.fullName}
                               </span>
                               <div className="flex items-center gap-2 text-xs">
                                 {s.quizTotalCount !== null && (
-                                  <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-semibold">
+                                  <span className="px-2 py-0.5 rounded-full bg-primary-soft text-primary-ink font-semibold">
                                     Test: {s.quizCorrectCount}/{s.quizTotalCount}
                                   </span>
                                 )}
-                                <span className="text-slate-400">
+                                <span className="text-muted">
                                   {new Date(s.submittedAt).toLocaleString('uz-UZ')}
                                 </span>
                               </div>
                             </div>
 
                             {s.answerText && (
-                              <p className="text-xs text-slate-700 bg-white p-2.5 rounded-lg border border-slate-200">
+                              <p className="text-xs text-fg-2 bg-surface p-2.5 rounded-lg border border-border">
                                 {s.answerText}
                               </p>
                             )}
@@ -842,7 +838,7 @@ export default function AssignmentsManager({
                               {s.fileName && (
                                 <a
                                   href={`/api/files/submission/${s.id}`}
-                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg"
+                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-ink bg-primary-soft px-2.5 py-1 rounded-lg"
                                 >
                                   <FileText className="w-3.5 h-3.5" />
                                   {s.fileName}
@@ -854,7 +850,7 @@ export default function AssignmentsManager({
                                   href={s.externalUrl!}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg"
+                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-ink bg-primary-soft px-2.5 py-1 rounded-lg"
                                 >
                                   <ExternalLink className="w-3.5 h-3.5" />
                                   Havola
@@ -863,7 +859,7 @@ export default function AssignmentsManager({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 pt-1">
-                              <select
+                              <select aria-label="Baho"
                                 value={d.score}
                                 onChange={(e) =>
                                   setGradeDrafts((prev) => ({
@@ -871,7 +867,7 @@ export default function AssignmentsManager({
                                     [s.id]: { ...d, score: e.target.value },
                                   }))
                                 }
-                                className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold"
+                                className="px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold"
                               >
                                 {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => (
                                   <option key={n} value={n}>
@@ -893,14 +889,14 @@ export default function AssignmentsManager({
                                   className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
                                     d.homeworkGrade === opt.value
                                       ? opt.cls
-                                      : 'bg-white border-slate-200 text-slate-600'
+                                      : 'bg-surface border-border text-fg-2'
                                   }`}
                                 >
                                   {opt.label}
                                 </button>
                               ))}
 
-                              <input
+                              <input aria-label="Izoh"
                                 value={d.teacherComment}
                                 onChange={(e) =>
                                   setGradeDrafts((prev) => ({
@@ -909,14 +905,14 @@ export default function AssignmentsManager({
                                   }))
                                 }
                                 placeholder="Izoh..."
-                                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs"
+                                className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-border bg-surface text-xs"
                               />
 
                               <button
                                 type="button"
                                 disabled={gradingId === s.id}
                                 onClick={() => handleGrade(a.id, s)}
-                                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-semibold cursor-pointer"
                               >
                                 {gradingId === s.id ? '...' : 'Baholash'}
                               </button>
@@ -939,7 +935,7 @@ export default function AssignmentsManager({
         onConfirm={confirmRemove}
         message={
           <>
-            <b className="text-slate-900">{removing?.title}</b> va unga topshirilgan barcha javoblar
+            <b className="text-fg">{removing?.title}</b> va unga topshirilgan barcha javoblar
             ({removing?.submissions?.length || 0} ta) butunlay o&apos;chiriladi.
           </>
         }

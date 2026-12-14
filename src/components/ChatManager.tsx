@@ -15,6 +15,8 @@ import {
 import { uz } from '@/i18n/uz';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { PageTitle } from '@/components/ui/PageHeader';
+import EmptyState from '@/components/ui/EmptyState';
 
 interface StaffMember {
   id: string;
@@ -160,19 +162,15 @@ export default function ChatManager() {
 
   return (
     <div className="space-y-4 animate-fade-in-up">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-          <MessageSquare className="w-6 h-6 text-blue-600" />
-          Ichki xodimlar chati
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Xodimlar bilan tezkor yozishma va kichik (5 MB gacha) fayl almashinuvi.
-        </p>
-      </div>
+      <PageTitle
+        icon={<MessageSquare />}
+        title="Ichki xodimlar chati"
+        description="Xodimlar bilan tezkor yozishma va kichik (5 MB gacha) fayl almashinuvi."
+      />
 
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-4 min-h-[520px]">
+      <div className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-4 min-h-[520px]">
         {/* Suhbatdoshlar ro'yxati */}
-        <div className="border-b md:border-b-0 md:border-r border-slate-100 p-3 space-y-1 bg-slate-50/60">
+        <div className="border-b md:border-b-0 md:border-r border-border-subtle p-3 space-y-1 bg-surface-2/60">
           <button
             type="button"
             onClick={() => {
@@ -181,15 +179,15 @@ export default function ChatManager() {
             }}
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-sm font-semibold transition cursor-pointer ${
               peerId === ''
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'text-slate-700 hover:bg-white'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-fg-2 hover:bg-surface'
             }`}
           >
             <Users className="w-4 h-4 shrink-0" />
             Umumiy chat
           </button>
 
-          <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          <p className="px-3 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
             Xodimlar
           </p>
 
@@ -203,14 +201,14 @@ export default function ChatManager() {
               }}
               className={`w-full flex flex-col px-3 py-2 rounded-xl text-left transition cursor-pointer ${
                 peerId === s.id
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'text-slate-700 hover:bg-white'
+                  ? 'bg-primary text-white shadow-sm'
+                  : 'text-fg-2 hover:bg-surface'
               }`}
             >
               <span className="text-sm font-medium truncate">{s.fullName}</span>
               <span
                 className={`text-[11px] ${
-                  peerId === s.id ? 'text-blue-100' : 'text-slate-400'
+                  peerId === s.id ? 'text-blue-100' : 'text-muted'
                 }`}
               >
                 {uz.roles[s.role]}
@@ -221,12 +219,12 @@ export default function ChatManager() {
 
         {/* Xabarlar oynasi */}
         <div className="md:col-span-3 flex flex-col h-[520px]">
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+          <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between">
             <div>
-              <h2 className="font-bold text-slate-900 text-sm sm:text-base">
+              <h2 className="font-bold text-fg text-sm sm:text-base">
                 {activePeer ? activePeer.fullName : 'Umumiy xodimlar chati'}
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted">
                 {activePeer
                   ? uz.roles[activePeer.role]
                   : 'Markazdagi barcha xodimlar ko\'radi'}
@@ -234,7 +232,7 @@ export default function ChatManager() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/40">
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-surface-2/40">
             {loading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
@@ -242,9 +240,7 @@ export default function ChatManager() {
                 ))}
               </div>
             ) : messages.length === 0 ? (
-              <p className="text-center text-sm text-slate-400 py-16">
-                Hali xabarlar yo&apos;q. Birinchi bo&apos;lib yozing!
-              </p>
+              <EmptyState compact title={<>Hali xabarlar yo&apos;q. Birinchi bo&apos;lib yozing!</>} />
             ) : (
               messages.map((m) => {
                 const mine = m.senderId === currentUserId;
@@ -256,12 +252,12 @@ export default function ChatManager() {
                     <div
                       className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                         mine
-                          ? 'bg-blue-600 text-white rounded-br-sm'
-                          : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'
+                          ? 'bg-primary text-white rounded-br-sm'
+                          : 'bg-surface border border-border text-fg rounded-bl-sm'
                       }`}
                     >
                       {!mine && (
-                        <p className="text-[11px] font-semibold text-blue-600 mb-0.5">
+                        <p className="text-[11px] font-semibold text-primary-ink mb-0.5">
                           {m.sender.fullName}
                         </p>
                       )}
@@ -273,13 +269,13 @@ export default function ChatManager() {
                             rows={2}
                             autoFocus
                             aria-label="Xabarni tahrirlash"
-                            className="w-full rounded-lg px-2.5 py-1.5 text-sm text-slate-900 bg-white outline-none"
+                            className="w-full rounded-lg px-2.5 py-1.5 text-sm text-fg bg-surface outline-none"
                           />
                           <div className="flex justify-end gap-2 text-xs">
                             <button
                               type="button"
                               onClick={() => setEditingMsgId(null)}
-                              className="px-2.5 py-1 rounded-lg bg-blue-500/40 hover:bg-blue-500/60 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-primary/40 hover:bg-primary/60 cursor-pointer"
                             >
                               Bekor
                             </button>
@@ -287,7 +283,7 @@ export default function ChatManager() {
                               type="button"
                               disabled={savingEdit}
                               onClick={() => saveMessageEdit(m)}
-                              className="px-2.5 py-1 rounded-lg bg-white text-blue-700 font-semibold disabled:opacity-60 cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-surface text-primary-ink font-semibold disabled:opacity-60 cursor-pointer"
                             >
                               Saqlash
                             </button>
@@ -301,8 +297,8 @@ export default function ChatManager() {
                           href={`/api/files/chat/${m.id}`}
                           className={`mt-1.5 inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-lg ${
                             mine
-                              ? 'bg-blue-500/50 text-white hover:bg-blue-500/70'
-                              : 'bg-slate-100 text-blue-700 hover:bg-slate-200'
+                              ? 'bg-primary/50 text-white hover:bg-primary/70'
+                              : 'bg-surface-3 text-primary-ink hover:bg-surface-4'
                           }`}
                         >
                           <FileText className="w-3.5 h-3.5" />
@@ -314,7 +310,7 @@ export default function ChatManager() {
                         </a>
                       )}
                     </div>
-                    <span className="text-[10px] text-slate-400 mt-1 px-1 flex items-center gap-2">
+                    <span className="text-[10px] text-muted mt-1 px-1 flex items-center gap-2">
                       {new Date(m.createdAt).toLocaleTimeString('uz-UZ', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -328,14 +324,14 @@ export default function ChatManager() {
                               setEditingMsgId(m.id);
                               setEditText(m.body || '');
                             }}
-                            className="hover:text-blue-600 hover:underline cursor-pointer"
+                            className="hover:text-primary-ink hover:underline cursor-pointer"
                           >
                             Tahrirlash
                           </button>
                           <button
                             type="button"
                             onClick={() => setRemovingMsg(m)}
-                            className="hover:text-rose-600 hover:underline cursor-pointer"
+                            className="hover:text-danger-ink hover:underline cursor-pointer"
                           >
                             O&apos;chirish
                           </button>
@@ -350,18 +346,18 @@ export default function ChatManager() {
           </div>
 
           {error && (
-            <div className="mx-4 mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+            <div className="mx-4 mt-2 p-2.5 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-xs">
               {error}
             </div>
           )}
 
           {selectedFile && (
-            <div className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-800 text-xs flex items-center justify-between">
+            <div className="mx-4 mt-2 px-3 py-1.5 rounded-lg bg-primary-soft text-primary-ink text-xs flex items-center justify-between">
               <span className="truncate">
                 Biriktirildi: {selectedFile.name} (
                 {Math.max(1, Math.round(selectedFile.size / 1024))} KB)
               </span>
-              <button
+              <button aria-label="Faylni olib tashlash"
                 type="button"
                 onClick={() => {
                   setSelectedFile(null);
@@ -375,11 +371,11 @@ export default function ChatManager() {
 
           <form
             onSubmit={handleSend}
-            className="p-3 border-t border-slate-100 flex items-center gap-2 bg-white"
+            className="p-3 border-t border-border-subtle flex items-center gap-2 bg-surface"
           >
             <label
               title="Fayl biriktirish (max 5 MB)"
-              className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-500 cursor-pointer shrink-0"
+              className="p-2.5 rounded-xl border border-border hover:bg-surface-2 text-muted cursor-pointer shrink-0"
             >
               <Paperclip className="w-4 h-4" />
               <input
@@ -389,16 +385,16 @@ export default function ChatManager() {
                 onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
               />
             </label>
-            <input
+            <input aria-label="Xabar yozing"
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Xabar yozing..."
-              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500"
+              className="flex-1 px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <button
               type="submit"
               disabled={sending}
-              className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold flex items-center gap-1.5 transition disabled:opacity-60 cursor-pointer"
             >
               {sending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
