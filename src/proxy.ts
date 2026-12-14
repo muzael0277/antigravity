@@ -1,9 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AUTH_COOKIE_NAME, verifyToken } from '@/lib/session';
+import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, verifyToken } from '@/lib/session';
 
 export async function proxy(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+  const { pathname, searchParams } = req.nextUrl;
   const token = req.cookies.get(AUTH_COOKIE_NAME)?.value;
+
+  // Sessiyasi bekor qilingan (masalan, parol yangilangan) foydalanuvchi /login?expired=1 ga kelganda eski cookie tozalanadi
+  if (pathname === '/login' && searchParams.get('expired') === '1') {
+    const res = NextResponse.next();
+    if (token) {
+      res.cookies.set(AUTH_COOKIE_NAME, '', { ...AUTH_COOKIE_OPTIONS, maxAge: 0 });
+    }
+    return res;
+  }
+
   const session = token ? await verifyToken(token) : null;
 
   const isAuthPage = pathname === '/login' || pathname === '/register';

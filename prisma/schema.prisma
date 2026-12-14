@@ -143,10 +143,11 @@ model User {
   passwordHash String?  @map("password_hash")
   googleId     String?  @unique @map("google_id")
   telegramId   String?  @unique @map("telegram_id")
-  role         Role     @default(ADMIN)
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role           Role     @default(ADMIN)
+  isActive       Boolean  @default(true) @map("is_active")
+  sessionVersion Int?     @map("session_version")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   center Center? @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -167,8 +168,9 @@ model User {
   receivedChats         ChatMessage[]          @relation("ChatRecipient")
   createdAssignments    Assignment[]           @relation("TeacherAssignments")
   assignmentSubmissions AssignmentSubmission[] @relation("StudentSubmissions")
-  socialIdentities     SocialIdentity[]
-  socialLinkCodes      SocialLinkCode[]
+  socialIdentities      SocialIdentity[]
+  socialLinkCodes       SocialLinkCode[]
+  passwordResetTokens   PasswordResetToken[]
 
   @@index([centerId])
   @@index([branchId])
@@ -685,5 +687,33 @@ model ContentImage {
   center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
 
   @@map("content_images")
+}
+
+// Parolni tiklash uchun bir martalik tokenlar (faqat SHA-256 hashi saqlanadi, 30 daqiqa amal qiladi)
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  requestIp String?   @map("request_ip")
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// So'rovlar sonini cheklash (rate limit — Vercel serverless muhitida ham ishlaydi)
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(1)
+  resetAt   DateTime @map("reset_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([resetAt])
+  @@map("rate_limit_buckets")
 }
 

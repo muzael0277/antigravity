@@ -37,11 +37,13 @@ export interface SessionPayload {
   userId: string;
   role: Role;
   centerId: string | null;
+  /** Sessiya versiyasi — parol yangilanganda oshiriladi va eski tokenlar bekor bo'ladi */
+  sv?: number;
 }
 
 // JWT token yaratish (7 kun amal qiladi)
 export async function signToken(payload: SessionPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+  return new SignJWT({ ...payload, sv: payload.sv ?? 0 })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('7d')
@@ -58,6 +60,7 @@ export async function verifyToken(
       userId: payload.userId as string,
       role: payload.role as Role,
       centerId: (payload.centerId as string | null) ?? null,
+      sv: typeof payload.sv === 'number' ? payload.sv : 0,
     };
   } catch {
     return null;

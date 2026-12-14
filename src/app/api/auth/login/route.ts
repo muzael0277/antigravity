@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyPassword } from '@/lib/auth';
+import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 function normalizePhone(value: string) {
   return value.replace(/[\s()-]/g, '').trim();
@@ -8,6 +9,9 @@ function normalizePhone(value: string) {
 
 export async function POST(req: NextRequest) {
   try {
+    const rl = await checkRateLimit(`login:ip:${clientIp(req)}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
+
     const body = await req.json();
     const identifier = String(body.identifier || '').trim();
     const password = String(body.password || '');
@@ -52,6 +56,7 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       role: user.role,
       centerId: user.centerId,
+      sv: user.sessionVersion ?? 0,
     });
 
     const response = NextResponse.json({

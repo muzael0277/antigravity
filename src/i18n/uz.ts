@@ -25,6 +25,18 @@ export const uz = {
     phoneLabel: 'Telefon raqam',
     emailLabel: 'Email (ixtiyoriy)',
     passwordLabel: 'Parol',
+    forgotPasswordLink: 'Parolni unutdingizmi?',
+    forgotTitle: 'Parolni tiklash',
+    forgotSubtitle:
+      "Hisobingizga biriktirilgan emailni kiriting — bir martalik tiklash havolasini yuboramiz",
+    sendResetLinkBtn: 'Tiklash havolasini yuborish',
+    backToLogin: 'Kirish sahifasiga qaytish',
+    resetTitle: "Yangi parol o'rnatish",
+    resetSubtitle:
+      "Kamida 8 ta belgi, bo'sh joysiz hamda katta va kichik harflardan iborat parol kiriting",
+    newPasswordLabel: 'Yangi parol',
+    confirmPasswordLabel: 'Yangi parolni tasdiqlang',
+    saveNewPasswordBtn: 'Parolni saqlash',
     loginBtn: 'Kirish',
     registerBtn: "Hisob yaratish",
     orContinueWith: 'Yoki quyidagilar orqali',

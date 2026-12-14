@@ -6,7 +6,8 @@ ma'lumotlari `center_id` bo'yicha to'liq ajratilgan.
 ## Imkoniyatlar
 
 - **Filiallar, kurslar, xonalar, guruhlar** va dars jadvali (tahrirlash, arxivlash, o'chirish)
-- **Foydalanuvchilar** — 8 ta rol, qidiruv/filtr, tahrirlash, faolsizlantirish, parolni tiklash
+- **Foydalanuvchilar** — 8 ta rol, qidiruv/filtr, tahrirlash, faolsizlantirish
+- **Parolni tiklash** — login sahifasidan email orqali bir martalik havola (SHA-256 hash, 30 daqiqa muddat, Resend/SMTP hamda ulangan Telegram bot orqali yuborish, parol yangilanganda eski sessiyalarni bekor qilish)
 - **Davomat va baholar** — 10 ballik baho, uy vazifasi bahosi (A'lo / Yaxshi / Qoniqarsiz)
 - **Lidlar voronkasi** — Instagram, Telegram, telefon, tavsiya manbalari
 - **Moliya** — to'lovlar, chegirmalar, xarajatlar, o'qituvchi oyliklari, qarzdorlar
@@ -16,8 +17,8 @@ ma'lumotlari `center_id` bo'yicha to'liq ajratilgan.
 - **Excel** — eksport va ommaviy import (o'quvchilar, o'qituvchilar, ota-onalar, lidlar)
 - **LXCRM AI** — Gemini asosidagi yordamchi (test va buyruq tayyorlaydi)
 - **Google va Telegram orqali kirish / ro'yxatdan o'tish**
-- **Telegram bot** — davomat, to'lov va vazifalarni ko'rish; darsga kelmaganlik, to'lov
-  va yangi buyruq haqida avtomatik xabarlar
+- **Telegram bot** — davomat, to'lov va vazifalarni ko'rish; darsga kelmaganlik, to'lov,
+  parolni tiklash va yangi buyruq haqida avtomatik xabarlar
 
 ## Rollar
 
@@ -36,7 +37,7 @@ To'liq jadval: `src/lib/permissions.ts`.
 ## Texnologiyalar
 
 Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4,
-Prisma 6 + PostgreSQL, `jose` (JWT), `bcryptjs`, `exceljs`.
+Prisma 6 + PostgreSQL, `jose` (JWT), `bcryptjs`, `nodemailer`, `exceljs`.
 
 ## Ishga tushirish
 
@@ -57,6 +58,9 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `JWT_SECRET` | ha (production) | Sessiya tokenlarini imzolash kaliti, 32+ belgi |
 | `GEMINI_API_KEY` | yo'q | AI yordamchi uchun. Bo'lmasa, AI ichki tahlil rejimida ishlaydi |
 | `APP_URL` | yo'q | Saytning to'liq manzili (masalan `https://lxcrm.vercel.app`) |
+| `RESEND_API_KEY` | yo'q | Parolni tiklash xatlarini Resend orqali yuborish |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | yo'q | Parolni tiklash xatlarini standart SMTP orqali yuborish |
+| `EMAIL_FROM` | yo'q | Yuboruvchi manzil (masalan `LXCRM <noreply@markaz.uz>`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | yo'q | Platforma boti — login sahifasida Telegram orqali kirish uchun |
 | `ENCRYPTION_KEY` | yo'q | Markaz bot tokenlarini shifrlash kaliti (bo'lmasa `DATABASE_URL` dan hosil qilinadi) |

@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser, hashPassword, verifyPassword } from '@/lib/auth';
+import {
+  AUTH_COOKIE_NAME,
+  AUTH_COOKIE_OPTIONS,
+  getCurrentUser,
+  hashPassword,
+  signToken,
+  verifyPassword,
+} from '@/lib/auth';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
+import { validateStrongPassword } from '@/lib/password-reset';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -24,6 +32,7 @@ export async function PATCH(req: NextRequest) {
       phone?: string | null;
       email?: string | null;
       passwordHash?: string;
+      sessionVersion?: number;
       telegramId?: null;
     } = {};
 
@@ -79,15 +88,13 @@ export async function PATCH(req: NextRequest) {
 
     if (body.newPassword) {
       const newPassword = String(body.newPassword);
-      if (newPassword.length < 6) {
-        return NextResponse.json(
-          { error: "Yangi parol kamida 6 ta belgidan iborat bo'lsin" },
-          { status: 400 }
-        );
+      const pwError = validateStrongPassword(newPassword);
+      if (pwError) {
+        return NextResponse.json({ error: pwError }, { status: 400 });
       }
       const row = await prisma.user.findUnique({
         where: { id: user.id },
-        select: { passwordHash: true },
+        select: { passwordHash: true, sessionVersion: true },
       });
       if (row?.passwordHash) {
         const ok = await verifyPassword(String(body.currentPassword || ''), row.passwordHash);
@@ -96,6 +103,7 @@ export async function PATCH(req: NextRequest) {
         }
       }
       data.passwordHash = await hashPassword(newPassword);
+      data.sessionVersion = (row?.sessionVersion ?? 0) + 1;
     }
 
     // Telegramni akkauntdan uzish
@@ -108,9 +116,34 @@ export async function PATCH(req: NextRequest) {
     const updated = await prisma.user.update({
       where: { id: user.id },
       data,
-      select: { id: true, fullName: true, phone: true, email: true },
+      select: { id: true, fullName: true, phone: true, email: true, role: true, centerId: true, sessionVersion: true },
     });
-    return NextResponse.json({ user: updated });
+
+    const res = NextResponse.json({
+      user: {
+        id: updated.id,
+        fullName: updated.fullName,
+        phone: updated.phone,
+        email: updated.email,
+      },
+    });
+
+    // Parol yangilanganda joriy brauzerga yangi sessiya beriladi, qolgan barcha qurilmalar chiqib ketadi
+    if (data.sessionVersion !== undefined) {
+      await prisma.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      const freshToken = await signToken({
+        userId: updated.id,
+        role: updated.role,
+        centerId: updated.centerId,
+        sv: updated.sessionVersion ?? 0,
+      });
+      res.cookies.set(AUTH_COOKIE_NAME, freshToken, AUTH_COOKIE_OPTIONS);
+    }
+
+    return res;
   } catch (error) {
     console.error('Profile PATCH error:', error);
     return NextResponse.json({ error: 'Profilni saqlashda xatolik' }, { status: 500 });

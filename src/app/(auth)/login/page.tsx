@@ -2,10 +2,30 @@
 
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { GraduationCap, Loader2, Lock, User } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { CheckCircle2, GraduationCap, Loader2, Lock, User } from 'lucide-react';
 import { uz } from '@/i18n/uz';
 import SocialButtons, { SocialErrorBanner } from '@/components/SocialButtons';
+
+function LoginStatusBanner() {
+  const sp = useSearchParams();
+  if (sp.get('reset') === '1') {
+    return (
+      <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-2">
+        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+        <span>Parolingiz muvaffaqiyatli yangilandi. Yangi parol bilan tizimga kiring.</span>
+      </div>
+    );
+  }
+  if (sp.get('expired') === '1') {
+    return (
+      <div className="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+        Sessiya muddati tugagan yoki parol yangilangan. Iltimos, qaytadan kiring.
+      </div>
+    );
+  }
+  return null;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -65,6 +85,7 @@ export default function LoginPage() {
         )}
 
         <Suspense fallback={null}>
+          <LoginStatusBanner />
           <SocialErrorBanner />
         </Suspense>
 
@@ -87,9 +108,17 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1.5">
-              {uz.auth.passwordLabel}
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-sm font-medium text-slate-700">
+                {uz.auth.passwordLabel}
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+              >
+                {uz.auth.forgotPasswordLink}
+              </Link>
+            </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input

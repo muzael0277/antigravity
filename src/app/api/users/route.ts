@@ -181,7 +181,7 @@ export async function PATCH(req: NextRequest) {
     const id = String(body.id || '');
     const target = await prisma.user.findFirst({
       where: { id, centerId: currentUser.centerId },
-      select: { id: true, role: true, phone: true, email: true },
+      select: { id: true, role: true, phone: true, email: true, sessionVersion: true },
     });
     if (!target) {
       return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 });
@@ -204,6 +204,7 @@ export async function PATCH(req: NextRequest) {
       branchId?: string | null;
       isActive?: boolean;
       passwordHash?: string;
+      sessionVersion?: number;
     } = {};
 
     if (body.fullName !== undefined) {
@@ -293,6 +294,7 @@ export async function PATCH(req: NextRequest) {
         );
       }
       data.passwordHash = await hashPassword(password);
+      data.sessionVersion = (target.sessionVersion ?? 0) + 1;
     }
 
     // Guruhi bor o'qituvchini boshqa rolga o'tkazib bo'lmaydi

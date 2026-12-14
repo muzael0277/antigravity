@@ -178,14 +178,27 @@ every deploy.
 | `APP_URL` | The public https URL, used for OAuth redirects and webhooks. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | The platform bot, only for "sign in with Telegram". Center bots work without it. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. |
+| `RESEND_API_KEY` or `SMTP_HOST` (+ `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`), `EMAIL_FROM` | Sending password reset emails. |
+
+## Password reset and rate limiting
+
+- Pages: `/forgot-password` (linked from `/login` via "Parolni unutdingizmi?") and `/reset-password?token=...`.
+- APIs: `POST /api/auth/forgot-password` and `GET` / `POST /api/auth/reset-password`.
+- Security details (`src/lib/password-reset.ts`, `src/lib/rate-limit.ts`, `src/lib/mailer.ts`):
+  - Tokens are 32 random bytes (`hex`); only the SHA-256 hash (`tokenHash`) is stored in `PasswordResetToken`, valid for 30 minutes and single-use (consumed atomically).
+  - Token hash verification uses `sameSecret` (timing-safe compare).
+  - Forgot-password always returns the same generic HTTP 200 message to prevent email enumeration; links go to email (Resend or SMTP) and, if `user.telegramId` is linked, via Telegram (`notifyPasswordReset`).
+  - New passwords require >= 8 chars, no whitespace, and both uppercase and lowercase letters.
+  - `User.sessionVersion` (nullable `Int?`, `null` treated as `0`) is embedded in JWT (`sv`) and incremented on password reset/change, revoking all previous sessions; `/dashboard` redirects revoked cookies to `/login?expired=1` where `src/proxy.ts` clears `crm_token`.
+  - DB-backed rate limiting (`RateLimitBucket`) protects login, register, forgot-password, and reset-password endpoints.
 
 ## State and known open points
 
-- `main` = `27766b2`. The production deploy of it succeeded.
 - The Telegram flows were tested against a mock Telegram server only, not real Telegram yet.
 - Users who linked Telegram through the platform bot must press Start once in their center's
-  new bot, or messages will not reach them.
+  new bot, or messages will not reach them (password reset falls back to platform bot if center bot fails).
 - Ideas not done yet:
-  - automated tests;
-  - rate limiting on the auth endpoints;
-  - a test for the Google flow with real credentials.
+  - full CI test suite;
+  - a test for the Google flow with real credentials;
+  - multi-language UI (`uz` / `ru` / `en`).
+

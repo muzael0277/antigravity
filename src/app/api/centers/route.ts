@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
       userId: result.updatedUser.id,
       role: result.updatedUser.role,
       centerId: result.center.id,
+      sv: result.updatedUser.sessionVersion ?? 0,
     });
 
     const response = NextResponse.json(

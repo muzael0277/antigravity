@@ -49,6 +49,7 @@ export async function getCurrentUser() {
       centerId: true,
       branchId: true,
       isActive: true,
+      sessionVersion: true,
       telegramId: true,
       createdAt: true,
       center: {
@@ -70,5 +71,6 @@ export async function getCurrentUser() {
   });
 
   if (!user || !user.isActive) return null;
+  if ((session.sv ?? 0) !== (user.sessionVersion ?? 0)) return null;
   return user;
 }

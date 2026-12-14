@@ -11,7 +11,7 @@ async function AuthenticatedDashboard({
 }) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect('/login');
+    redirect('/login?expired=1');
   }
   if (!user.centerId) {
     redirect('/onboarding/create-center');

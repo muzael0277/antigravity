@@ -13,6 +13,7 @@ type SocialUser = {
   role: import('@prisma/client').Role;
   centerId: string | null;
   isActive: boolean;
+  sessionVersion?: number | null;
 };
 
 /**
@@ -26,7 +27,13 @@ export async function findOrCreateSocialUser(opts: {
   /** Faqat tasdiqlangan email (Google) — mavjud akkauntga bog'lash uchun */
   verifiedEmail?: string | null;
 }): Promise<SocialUser> {
-  const select = { id: true, role: true, centerId: true, isActive: true } as const;
+  const select = {
+    id: true,
+    role: true,
+    centerId: true,
+    isActive: true,
+    sessionVersion: true,
+  } as const;
   const idField = opts.provider === 'google' ? 'googleId' : 'telegramId';
 
   const existing = await prisma.user.findFirst({
@@ -62,7 +69,12 @@ export async function findOrCreateSocialUser(opts: {
 
 /** Sessiya cookie sini o'rnatish */
 export async function setSessionCookie(res: NextResponse, user: SocialUser) {
-  const token = await signToken({ userId: user.id, role: user.role, centerId: user.centerId });
+  const token = await signToken({
+    userId: user.id,
+    role: user.role,
+    centerId: user.centerId,
+    sv: user.sessionVersion ?? 0,
+  });
   res.cookies.set(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
   return res;
 }

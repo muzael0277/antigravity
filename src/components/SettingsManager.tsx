@@ -880,10 +880,11 @@ function PasswordSection() {
             id="st-new"
             type="password"
             required
-            minLength={6}
+            minLength={8}
             autoComplete="new-password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
+            placeholder="Kamida 8 ta belgi (A-z)"
             className={inputCls}
           />
         </div>
@@ -895,17 +896,21 @@ function PasswordSection() {
             id="st-conf"
             type="password"
             required
+            minLength={8}
             autoComplete="new-password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             className={inputCls}
           />
         </div>
-        <div className="sm:col-span-3 flex justify-end">
+        <div className="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-slate-500">
+            Kamida 8 ta belgi, bo&apos;sh joysiz hamda katta va kichik harflar bo&apos;lsin. Parol yangilanganda boshqa qurilmalardagi sessiyalar yopiladi.
+          </p>
           <button
             type="submit"
             disabled={saving}
-            className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-60 text-sm font-semibold text-slate-700 inline-flex items-center gap-2 cursor-pointer"
+            className="px-5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-60 text-sm font-semibold text-slate-700 inline-flex items-center gap-2 cursor-pointer shrink-0"
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
             Parolni yangilash

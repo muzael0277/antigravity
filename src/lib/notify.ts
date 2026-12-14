@@ -1,6 +1,13 @@
 import type { AttendanceStatus, PaymentMethod, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { escapeHtml as e, notifyUsers, studentAndParentIds } from '@/lib/telegram';
+import {
+  botForCenter,
+  escapeHtml as e,
+  notifyUsers,
+  platformBot,
+  sendMessage,
+  studentAndParentIds,
+} from '@/lib/telegram';
 
 /**
  * Telegram orqali avtomatik xabarlar. Barchasi `after()` ichida chaqiriladi —
@@ -94,3 +101,33 @@ export function notifyOrder(o: {
     );
   });
 }
+
+/** Telegram ulangan foydalanuvchiga parolni tiklash havolasini bot orqali yuborish */
+export function notifyPasswordReset(opts: {
+  telegramId: string;
+  centerId: string | null;
+  fullName: string;
+  resetUrl: string;
+}) {
+  return safe(async () => {
+    const text =
+      `🔐 <b>Parolni tiklash so'rovi</b>\n\n` +
+      `Assalomu alaykum, <b>${e(opts.fullName)}</b>!\n` +
+      `LXCRM hisobingiz uchun yangi parol o'rnatish havolasi (30 daqiqa amal qiladi, bir martalik):\n\n` +
+      `${e(opts.resetUrl)}\n\n` +
+      `Agar ushbu so'rovni siz yubormagan bo'lsangiz, bu xabarga e'tibor bermang.`;
+
+    const primaryBot = await botForCenter(opts.centerId);
+    if (primaryBot) {
+      const res = await sendMessage(primaryBot, opts.telegramId, text);
+      if (res.ok) return;
+    }
+
+    // Agar foydalanuvchi faqat platforma botiga Start bosgan bo'lsa, zaxira sifatida u orqali yuboramiz
+    const fallback = platformBot();
+    if (fallback && fallback.token !== primaryBot?.token) {
+      await sendMessage(fallback, opts.telegramId, text);
+    }
+  });
+}
+
