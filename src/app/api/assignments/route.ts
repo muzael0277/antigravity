@@ -7,6 +7,7 @@ import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
 import { safeUrl } from '@/lib/validate';
 import { findDuplicateQuestion, normalizeQuizQuestions, type QuizQuestionInput } from '@/lib/quiz';
 import { isDateString } from '@/lib/dates';
+import { deleteUnreferencedExamMedia } from '@/lib/exam-service';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -47,6 +48,7 @@ export async function GET(req: NextRequest) {
         group: { select: { id: true, name: true, course: { select: { name: true } }, teacher: { select: { id: true, fullName: true } } } },
         teacher: { select: { id: true, fullName: true } },
         questions: { orderBy: { orderIndex: 'asc' } },
+        _count: { select: { attempts: true, sections: true } },
         submissions: {
           orderBy: { submittedAt: 'desc' },
           include: {
@@ -87,19 +89,9 @@ export async function GET(req: NextRequest) {
     include: {
       group: { select: { id: true, name: true, course: { select: { name: true } }, teacher: { select: { id: true, fullName: true } } } },
       teacher: { select: { id: true, fullName: true } },
-      questions: {
-        orderBy: { orderIndex: 'asc' },
-        select: {
-          id: true,
-          orderIndex: true,
-          questionText: true,
-          optionA: true,
-          optionB: true,
-          optionC: true,
-          optionD: true,
-          // Eslatma: correctOption o'quvchiga faqat topshirgandan keyin ko'rsatiladi
-        },
-      },
+      // Test savollari bu ro'yxatda berilmaydi: o'quvchi ularni faqat urinish boshlanganda
+      // /api/exams/[id]/attempts orqali oladi (vaqt va ochilish sanasi serverda tekshiriladi)
+      _count: { select: { questions: true } },
       submissions: {
         where: { studentId: targetStudentId },
         take: 1,
@@ -110,11 +102,21 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     canManage: false,
     isParent: user.role === 'PARENT',
-    assignments: assignments.map((a) => ({
-      ...a,
-      mySubmission: a.submissions[0] || null,
-      submissions: undefined,
-    })),
+    studentId: targetStudentId,
+    assignments: assignments.map(({ _count, submissions, ...a }) => {
+      const sub = submissions[0] || null;
+      // Ustoz natijani yashirgan testda ball va baho ko'rsatilmaydi
+      const hide = a.type === 'QUIZ' && !a.showScore;
+      return {
+        ...a,
+        questions: [],
+        questionCount: _count.questions,
+        mySubmission:
+          sub && hide
+            ? { ...sub, score: null, homeworkGrade: null, quizCorrectCount: null, quizTotalCount: null, quizAnswersJson: null }
+            : sub,
+      };
+    }),
   });
 }
 
@@ -321,6 +323,8 @@ export async function DELETE(req: NextRequest) {
       id: true,
       attachmentPath: true,
       submissions: { select: { filePath: true } },
+      questions: { select: { imagePath: true } },
+      sections: { select: { audioPath: true } },
     },
   });
   if (!assignment) {
@@ -331,6 +335,10 @@ export async function DELETE(req: NextRequest) {
   await Promise.all([
     deleteCenterUpload(centerId, assignment.attachmentPath),
     ...assignment.submissions.map((s) => deleteCenterUpload(centerId, s.filePath)),
+    deleteUnreferencedExamMedia(centerId, [
+      ...assignment.questions.map((q) => q.imagePath),
+      ...assignment.sections.map((x) => x.audioPath),
+    ]),
   ]);
   return NextResponse.json({ ok: true });
 }
@@ -363,12 +371,13 @@ export async function PATCH(req: NextRequest) {
         type: true,
         groupId: true,
         attachmentPath: true,
-        _count: { select: { submissions: true } },
+        _count: { select: { submissions: true, attempts: true } },
       },
     });
     if (!current) {
       return NextResponse.json({ error: 'Vazifa topilmadi' }, { status: 404 });
     }
+    const usedCount = current._count.submissions + current._count.attempts;
 
     const groupId = String(formData.get('groupId') || current.groupId);
     const title = String(formData.get('title') || '').trim().slice(0, 300);
@@ -408,7 +417,7 @@ export async function PATCH(req: NextRequest) {
       if (!group) {
         return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
       }
-      if (current._count.submissions > 0) {
+      if (usedCount > 0) {
         return NextResponse.json(
           { error: "Topshiriqlar bor vazifani boshqa guruhga ko'chirib bo'lmaydi" },
           { status: 400 }
@@ -442,7 +451,7 @@ export async function PATCH(req: NextRequest) {
       correctOption: string;
     }[] | null = null;
     if (current.type === 'QUIZ' && typeof questionsRaw === 'string') {
-      if (current._count.submissions > 0) {
+      if (usedCount > 0) {
         return NextResponse.json(
           { error: "Testni o'quvchilar yechgan — savollarni endi o'zgartirib bo'lmaydi" },
           { status: 400 }

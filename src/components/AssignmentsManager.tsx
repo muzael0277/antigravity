@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AssignmentType, HomeworkGrade } from '@prisma/client';
 import {
+  BarChart3,
   BookOpenCheck,
   CheckCircle2,
-  ClipboardList,
   Download,
   ExternalLink,
-  FileSpreadsheet,
   FileText,
   Loader2,
   Paperclip,
   Pencil,
+  PlayCircle,
   Plus,
   Send,
   Trash2,
@@ -21,6 +21,9 @@ import {
 } from 'lucide-react';
 import { fetchJson } from '@/lib/fetch-json';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import ExamBuilder from '@/components/exam/ExamBuilder';
+import ExamTaker from '@/components/exam/ExamTaker';
+import ExamResults from '@/components/exam/ExamResults';
 
 interface GroupOption {
   id: string;
@@ -69,6 +72,9 @@ interface AssignmentRow {
   group: { id: string; name: string; course: { name: string }; teacher?: { id: string; fullName: string } | null };
   teacher: { id: string; fullName: string };
   questions: QuizQuestion[];
+  questionCount?: number;
+  showScore?: boolean;
+  _count?: { attempts: number; sections: number };
   submissions?: SubmissionRow[];
   mySubmission?: SubmissionRow | null;
 }
@@ -114,26 +120,18 @@ export default function AssignmentsManager({
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [timeLimitMin, setTimeLimitMin] = useState('15');
   const [externalUrl, setExternalUrl] = useState('');
-  const [questions, setQuestions] = useState<QuizQuestion[]>([
-    {
-      questionText: '',
-      optionA: '',
-      optionB: '',
-      optionC: '',
-      optionD: '',
-      correctOption: '',
-    },
-  ]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const quizExcelRef = useRef<HTMLInputElement>(null);
 
   // Tahrirlash rejimi
   const [editing, setEditing] = useState<AssignmentRow | null>(null);
   const [removeAttachment, setRemoveAttachment] = useState(false);
   const [removing, setRemoving] = useState<AssignmentRow | null>(null);
-  const questionsLocked = !!editing && (editing.submissions?.length || 0) > 0;
+  // Onlayn test (konstruktor, yechish, natijalar)
+  const [builder, setBuilder] = useState<{ id: string | null } | null>(null);
+  const [taking, setTaking] = useState<AssignmentRow | null>(null);
+  const [resultsFor, setResultsFor] = useState<AssignmentRow | null>(null);
+  const [targetStudentId, setTargetStudentId] = useState<string | null>(null);
 
   function resetForm() {
     setEditing(null);
@@ -142,19 +140,22 @@ export default function AssignmentsManager({
     setDescription('');
     setDueDate('');
     setExternalUrl('');
-    setTimeLimitMin('15');
-    setQuestions([{
-      questionText: '',
-      optionA: '',
-      optionB: '',
-      optionC: '',
-      optionD: '',
-      correctOption: '',
-    }]);
     if (fileRef.current) fileRef.current.value = '';
   }
 
+  function openBuilder(id: string | null) {
+    setError('');
+    resetForm();
+    setShowForm(false);
+    setBuilder({ id });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function startEdit(a: AssignmentRow) {
+    if (a.type === 'QUIZ') {
+      openBuilder(a.id);
+      return;
+    }
     setError('');
     setEditing(a);
     setRemoveAttachment(false);
@@ -164,26 +165,6 @@ export default function AssignmentsManager({
     setDescription(a.description || '');
     setDueDate(a.dueDate || '');
     setExternalUrl(a.externalUrl || '');
-    setTimeLimitMin(String(a.timeLimitMin || 15));
-    setQuestions(
-      a.questions.length
-        ? a.questions.map((q) => ({
-            questionText: q.questionText,
-            optionA: q.optionA,
-            optionB: q.optionB,
-            optionC: q.optionC === '-' ? '' : q.optionC,
-            optionD: q.optionD === '-' ? '' : q.optionD,
-            correctOption: q.correctOption || '',
-          }))
-        : [{
-      questionText: '',
-      optionA: '',
-      optionB: '',
-      optionC: '',
-      optionD: '',
-      correctOption: '',
-    }]
-    );
     if (fileRef.current) fileRef.current.value = '';
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -204,14 +185,15 @@ export default function AssignmentsManager({
   const [answerText, setAnswerText] = useState('');
   const [studentUrl, setStudentUrl] = useState('');
   const studentFileRef = useRef<HTMLInputElement>(null);
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, string>>({});
 
   async function reload() {
     const { ok, data } = await fetchJson<{
       groups?: GroupOption[];
       assignments?: AssignmentRow[];
+      studentId?: string;
     }>('/api/assignments');
     if (ok) {
+      setTargetStudentId(data.studentId ?? null);
       if (data.groups) {
         setGroups(data.groups);
         if (data.groups[0]?.id) setGroupId((prev) => prev || data.groups![0].id);
@@ -223,11 +205,12 @@ export default function AssignmentsManager({
 
   useEffect(() => {
     let ignore = false;
-    fetchJson<{ groups?: GroupOption[]; assignments?: AssignmentRow[] }>(
+    fetchJson<{ groups?: GroupOption[]; assignments?: AssignmentRow[]; studentId?: string }>(
       '/api/assignments'
     ).then(({ ok, data }) => {
       if (ignore) return;
       if (ok) {
+        setTargetStudentId(data.studentId ?? null);
         if (data.groups) {
           setGroups(data.groups);
           const first = data.groups[0]?.id;
@@ -241,25 +224,6 @@ export default function AssignmentsManager({
       ignore = true;
     };
   }, []);
-
-  async function handleQuizExcelImport(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    setError('');
-    const fd = new FormData();
-    fd.append('file', f);
-    const res = await fetch('/api/assignments/import-quiz', {
-      method: 'POST',
-      body: fd,
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Excel'dan o'qishda xatolik");
-    } else if (Array.isArray(data.questions)) {
-      setQuestions(data.questions);
-    }
-    if (quizExcelRef.current) quizExcelRef.current.value = '';
-  }
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -279,10 +243,6 @@ export default function AssignmentsManager({
       fd.append('title', title);
       if (description) fd.append('description', description);
       if (dueDate) fd.append('dueDate', dueDate);
-      if (type === 'QUIZ') {
-        fd.append('timeLimitMin', timeLimitMin);
-        if (!questionsLocked) fd.append('questionsJson', JSON.stringify(questions));
-      }
       if (externalUrl) fd.append('externalUrl', externalUrl);
       if (file) fd.append('file', file);
       if (editing && removeAttachment) fd.append('removeAttachment', '1');
@@ -351,18 +311,7 @@ export default function AssignmentsManager({
     setError('');
     setSubmitting(true);
     try {
-      if (a.type === 'QUIZ') {
-        const res = await fetch(`/api/assignments/${a.id}/submit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ answers: quizAnswers }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.error || 'Xatolik');
-          return;
-        }
-      } else {
+      {
         const file = studentFileRef.current?.files?.[0];
         if (file && file.size > 5 * 1024 * 1024) {
           setError('Fayl hajmi 5 MB dan oshmasligi kerak');
@@ -386,7 +335,6 @@ export default function AssignmentsManager({
       setActiveSubmitId(null);
       setAnswerText('');
       setStudentUrl('');
-      setQuizAnswers({});
       if (studentFileRef.current) studentFileRef.current.value = '';
       await reload();
     } catch {
@@ -416,12 +364,24 @@ export default function AssignmentsManager({
             type="button"
             onClick={() => {
               if (editing) resetForm();
+              setBuilder(null);
+              setType('HOMEWORK');
               setShowForm((v) => (editing ? true : !v));
             }}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Yangi vazifa / test
+            Yangi vazifa
+          </button>
+        )}
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => openBuilder(null)}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            Yangi onlayn test
           </button>
         )}
       </div>
@@ -430,6 +390,36 @@ export default function AssignmentsManager({
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
           {error}
         </div>
+      )}
+
+      {builder && canManage && (
+        <ExamBuilder
+          key={builder.id ?? 'new'}
+          groups={groups}
+          editingId={builder.id}
+          onClose={() => setBuilder(null)}
+          onSaved={async () => {
+            setBuilder(null);
+            await reload();
+          }}
+        />
+      )}
+
+      {taking && (
+        <ExamTaker
+          assignmentId={taking.id}
+          title={taking.title}
+          studentId={isParent ? targetStudentId : null}
+          readOnly={isParent}
+          onClose={async (changed) => {
+            setTaking(null);
+            if (changed) await reload();
+          }}
+        />
+      )}
+
+      {resultsFor && (
+        <ExamResults assignmentId={resultsFor.id} title={resultsFor.title} onClose={() => setResultsFor(null)} />
       )}
 
       {/* Ustoz uchun yaratish formasi */}
@@ -471,7 +461,7 @@ export default function AssignmentsManager({
             <button
               type="button"
               disabled={!!editing}
-              onClick={() => setType('QUIZ')}
+              onClick={() => openBuilder(null)}
               className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${
                 type === 'QUIZ'
                   ? 'bg-indigo-600 text-white'
@@ -526,21 +516,6 @@ export default function AssignmentsManager({
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"
                 />
               </div>
-              {type === 'QUIZ' && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Vaqt (daqiqa)
-                  </label>
-                  <input
-                    type="number"
-                    onFocus={(e) => e.currentTarget.select()}
-                    min={1}
-                    value={timeLimitMin}
-                    onChange={(e) => setTimeLimitMin(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none"
-                  />
-                </div>
-              )}
             </div>
           </div>
 
@@ -588,140 +563,6 @@ export default function AssignmentsManager({
             </div>
           </div>
 
-          {/* Test savollari */}
-          {type === 'QUIZ' && questionsLocked && (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-              Bu testni o&apos;quvchilar allaqachon yechgan, shuning uchun savollarni o&apos;zgartirib
-              bo&apos;lmaydi (natijalar buzilmasligi uchun). Sarlavha, muddat va boshqa
-              ma&apos;lumotlarni tahrirlash mumkin.
-            </div>
-          )}
-          {type === 'QUIZ' && !questionsLocked && (
-            <div className="space-y-4 pt-3 border-t border-slate-100">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-indigo-600" />
-                  Test savollari ({questions.length} ta)
-                </h3>
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href="/api/excel/export?type=template&target=quiz"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Test shabloni (.xlsx)
-                  </a>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 cursor-pointer hover:bg-emerald-100">
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    Excel&apos;dan yuklash
-                    <input
-                      ref={quizExcelRef}
-                      type="file"
-                      accept=".xlsx,.xls"
-                      className="hidden"
-                      onChange={handleQuizExcelImport}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {questions.map((q, idx) => (
-                <div
-                  key={idx}
-                  className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-600">
-                      {idx + 1}-savol
-                    </span>
-                    {questions.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setQuestions((prev) => prev.filter((_, i) => i !== idx))
-                        }
-                        className="text-rose-500 hover:text-rose-700 text-xs"
-                      >
-                        O&apos;chirish
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    required
-                    value={q.questionText}
-                    onChange={(e) =>
-                      setQuestions((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, questionText: e.target.value } : item
-                        )
-                      )
-                    }
-                    placeholder="Savol matni..."
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm"
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-                    {(['A', 'B', 'C', 'D'] as const).map((opt) => {
-                      const key = `option${opt}` as keyof QuizQuestion;
-                      return (
-                        <input
-                          key={opt}
-                          required={opt === 'A' || opt === 'B'}
-                          value={String(q[key] || '')}
-                          onChange={(e) =>
-                            setQuestions((prev) =>
-                              prev.map((item, i) =>
-                                i === idx ? { ...item, [key]: e.target.value } : item
-                              )
-                            )
-                          }
-                          placeholder={`${opt} varianti`}
-                          className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs"
-                        />
-                      );
-                    })}
-                    <select
-                      value={q.correctOption || ''}
-                      onChange={(e) =>
-                        setQuestions((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, correctOption: e.target.value } : item
-                          )
-                        )
-                      }
-                      className="px-3 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800"
-                    >
-                      <option value="" disabled>To&apos;g&apos;ri javobni tanlang</option>
-                      <option value="A">To&apos;g&apos;ri: A</option>
-                      <option value="B">To&apos;g&apos;ri: B</option>
-                      <option value="C">To&apos;g&apos;ri: C</option>
-                      <option value="D">To&apos;g&apos;ri: D</option>
-                    </select>
-                  </div>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={() =>
-                  setQuestions((prev) => [
-                    ...prev,
-                    {
-                      questionText: '',
-                      optionA: '',
-                      optionB: '',
-                      optionC: '',
-                      optionD: '',
-                      correctOption: '',
-                    },
-                  ])
-                }
-                className="text-xs font-semibold text-indigo-600 hover:underline"
-              >
-                + Yana savol qo&apos;shish
-              </button>
-            </div>
-          )}
-
           <div className="flex justify-end">
             <button
               type="submit"
@@ -766,7 +607,7 @@ export default function AssignmentsManager({
                         }`}
                       >
                         {a.type === 'QUIZ'
-                          ? `Onlayn test (${a.questions.length} savol)`
+                          ? `Onlayn test (${a.questionCount ?? a.questions.length} savol)`
                           : 'Uy vazifasi'}
                       </span>
                       <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
@@ -786,15 +627,26 @@ export default function AssignmentsManager({
 
                   {canManage && (
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setExpandedId((prev) => (prev === a.id ? null : a.id))
-                        }
-                        className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-                      >
-                        Javoblar ({a.submissions?.length || 0})
-                      </button>
+                      {a.type === 'QUIZ' ? (
+                        <button
+                          type="button"
+                          onClick={() => setResultsFor(a)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer"
+                        >
+                          <BarChart3 className="w-3.5 h-3.5" />
+                          Natijalar ({a.submissions?.length || 0})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedId((prev) => (prev === a.id ? null : a.id))
+                          }
+                          className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                        >
+                          Javoblar ({a.submissions?.length || 0})
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => startEdit(a)}
@@ -883,73 +735,32 @@ export default function AssignmentsManager({
                       </div>
                     )}
 
-                    {!isParent && !(a.type === 'QUIZ' && sub) && (
+                    {a.type === 'QUIZ' && (
+                      <button
+                        type="button"
+                        onClick={() => setTaking(a)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <PlayCircle className="w-3.5 h-3.5" />
+                        {isParent ? "Natijalarni ko'rish" : sub ? 'Natija va urinishlar' : 'Testni ochish'}
+                      </button>
+                    )}
+
+                    {!isParent && a.type !== 'QUIZ' && (
                       <div>
                         <button
                           type="button"
                           onClick={() => {
                             setActiveSubmitId((prev) => (prev === a.id ? null : a.id));
-                            setQuizAnswers({});
                           }}
                           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
                         >
                           <Send className="w-3.5 h-3.5" />
-                          {a.type === 'QUIZ'
-                            ? 'Testni boshlash'
-                            : sub
-                            ? 'Javobni yangilash'
-                            : 'Javob topshirish'}
+                          {sub ? 'Javobni yangilash' : 'Javob topshirish'}
                         </button>
 
                         {activeSubmitId === a.id && (
                           <div className="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                            {a.type === 'QUIZ' ? (
-                              <div className="space-y-4">
-                                {a.questions.map((q, idx) => (
-                                  <div key={q.id || idx} className="space-y-2">
-                                    <p className="text-sm font-semibold text-slate-800">
-                                      {idx + 1}. {q.questionText}
-                                    </p>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                      {(['A', 'B', 'C', 'D'] as const).map((opt) => {
-                                        const text = String(
-                                          q[`option${opt}` as keyof QuizQuestion] || ''
-                                        );
-                                        if (text === '-') return null;
-                                        const chosen = quizAnswers[q.id!] === opt;
-                                        return (
-                                          <button
-                                            key={opt}
-                                            type="button"
-                                            onClick={() =>
-                                              setQuizAnswers((prev) => ({
-                                                ...prev,
-                                                [q.id!]: opt,
-                                              }))
-                                            }
-                                            className={`text-left px-3 py-2 rounded-lg border text-xs font-medium transition cursor-pointer ${
-                                              chosen
-                                                ? 'bg-indigo-600 text-white border-indigo-600'
-                                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                                            }`}
-                                          >
-                                            <strong>{opt})</strong> {text}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                ))}
-                                <button
-                                  type="button"
-                                  disabled={submitting}
-                                  onClick={() => handleStudentSubmit(a)}
-                                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                                >
-                                  Testni yakunlash va tekshirish
-                                </button>
-                              </div>
-                            ) : (
                               <div className="space-y-3">
                                 <textarea
                                   rows={3}
@@ -981,7 +792,6 @@ export default function AssignmentsManager({
                                   </button>
                                 </div>
                               </div>
-                            )}
                           </div>
                         )}
                       </div>

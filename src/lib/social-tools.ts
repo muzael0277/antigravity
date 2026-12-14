@@ -208,6 +208,7 @@ async function studentAssignments(centerId: string, studentId: string) {
       title: true,
       type: true,
       dueDate: true,
+      showScore: true,
       group: { select: { name: true } },
       submissions: {
         where: { studentId },
@@ -219,15 +220,17 @@ async function studentAssignments(centerId: string, studentId: string) {
   return {
     vazifalar: assignments.map((a) => {
       const sub = a.submissions[0];
+      // Ustoz test natijasini yashirgan bo'lsa, ball ko'rsatilmaydi
+      const hide = a.type === 'QUIZ' && !a.showScore;
       return {
         nomi: a.title,
         turi: a.type === 'QUIZ' ? 'test' : 'uy vazifasi',
         guruh: a.group.name,
         muddat: a.dueDate,
         topshirildi: !!sub,
-        ball: sub?.score ?? null,
-        baho: sub?.homeworkGrade ? GRADE_UZ[sub.homeworkGrade] ?? sub.homeworkGrade : null,
-        test_natija: sub?.quizTotalCount ? `${sub.quizCorrectCount ?? 0}/${sub.quizTotalCount}` : null,
+        ball: hide ? null : (sub?.score ?? null),
+        baho: !hide && sub?.homeworkGrade ? GRADE_UZ[sub.homeworkGrade] ?? sub.homeworkGrade : null,
+        test_natija: !hide && sub?.quizTotalCount ? `${sub.quizCorrectCount ?? 0}/${sub.quizTotalCount}` : null,
         ustoz_izohi: clip(sub?.teacherComment, 200),
       };
     }),
