@@ -124,6 +124,8 @@ model Center {
   messageTemplates      MessageTemplate[]
   messageRules          MessageRule[]
   messageLogs           MessageLog[]
+  quizSections          QuizSection[]
+  quizAttempts          QuizAttempt[]
 
   @@map("centers")
 }
@@ -198,6 +200,7 @@ model User {
   debtorNotes           DebtorNote[]
   salaryRates           SalaryRate[]           @relation("StaffSalaryRates")
   birthDate             String?                @map("birth_date") // YYYY-MM-DD (tug'ilgan kun tabrigi uchun)
+  quizAttempts          QuizAttempt[]          @relation("StudentQuizAttempts")
 
   @@index([centerId])
   @@index([branchId])
@@ -537,11 +540,22 @@ model Assignment {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  center      Center                 @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  group       Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  teacher     User                   @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
-  questions   QuizQuestion[]
-  submissions AssignmentSubmission[]
+  center           Center                 @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group            Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  teacher          User                   @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Cascade)
+  questions        QuizQuestion[]
+  submissions      AssignmentSubmission[]
+  // Onlayn test sozlamalari (5-bosqich; eski testlar uchun standart qiymatlar eski xatti-harakatni saqlaydi)
+  shuffleQuestions Boolean                @default(false) @map("shuffle_questions")
+  shuffleOptions   Boolean                @default(false) @map("shuffle_options")
+  attemptsAllowed  Int                    @default(1) @map("attempts_allowed") // 0 = cheksiz
+  passPercent      Int?                   @map("pass_percent") // o'tish chegarasi, %
+  showScore        Boolean                @default(true) @map("show_score") // topshirgandan keyin ballni ko'rsatish
+  showAnswers      Boolean                @default(true) @map("show_answers") // to'g'ri javob va izohni ko'rsatish
+  availableFrom    DateTime?              @map("available_from")
+  availableTo      DateTime?              @map("available_to")
+  sections         QuizSection[]
+  attempts         QuizAttempt[]
 
   @@index([centerId, groupId])
   @@index([teacherId])
@@ -561,8 +575,17 @@ model QuizQuestion {
   optionD       String @map("option_d")
   correctOption String @map("correct_option") // A, B, C, D
 
-  center     Center     @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  center      Center       @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assignment  Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  // Boy savol turlari (5-bosqich). Eski A-D savollarda kind = SINGLE, payloadJson = null.
+  sectionId   String?      @map("section_id")
+  kind        String       @default("SINGLE") // SINGLE | MULTIPLE | TRUE_FALSE | SHORT | FILL_BLANK | MATCHING
+  payloadJson String?      @map("payload_json") // variantlar va to'g'ri javoblar (faqat serverda)
+  points      Int          @default(1)
+  explanation String?
+  imagePath   String?      @map("image_path") // db:<StoredFile id>
+  imageMime   String?      @map("image_mime")
+  section     QuizSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
 
   @@index([centerId, assignmentId])
   @@map("quiz_questions")
@@ -1006,4 +1029,60 @@ model MessageLog {
   @@index([centerId, createdAt])
   @@index([centerId, batchId])
   @@map("message_logs")
+}
+
+/// Onlayn test bo'limi: Listening (audio), Reading (matn) yoki oddiy
+model QuizSection {
+  id           String   @id @default(cuid())
+  centerId     String   @map("center_id")
+  assignmentId String   @map("assignment_id")
+  orderIndex   Int      @default(0) @map("order_index")
+  kind         String   @default("PLAIN") // PLAIN | LISTENING | READING
+  title        String?
+  passage      String? // Reading matni yoki ko'rsatma
+  audioUrl     String?  @map("audio_url")
+  audioPath    String?  @map("audio_path") // db:<StoredFile id>
+  audioName    String?  @map("audio_name")
+  audioMime    String?  @map("audio_mime")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  center     Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assignment Assignment     @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  questions  QuizQuestion[]
+
+  @@index([centerId, assignmentId])
+  @@map("quiz_sections")
+}
+
+/// O'quvchining test urinishi. Vaqt va baho faqat serverda hisoblanadi.
+model QuizAttempt {
+  id           String    @id @default(cuid())
+  centerId     String    @map("center_id")
+  assignmentId String    @map("assignment_id")
+  studentId    String    @map("student_id")
+  attemptNo    Int       @default(1) @map("attempt_no")
+  seed         Int       @default(0) // aralashtirish uchun
+  status       String    @default("IN_PROGRESS") // IN_PROGRESS | SUBMITTED
+  startedAt    DateTime  @default(now()) @map("started_at")
+  deadlineAt   DateTime? @map("deadline_at")
+  submittedAt  DateTime? @map("submitted_at")
+  autoFinished Boolean   @default(false) @map("auto_finished") // vaqt tugagach server yakunlagan
+  answersJson  String?   @map("answers_json")
+  savedAt      DateTime? @map("saved_at") // oxirgi avtosaqlash
+  resultJson   String?   @map("result_json") // savollar bo'yicha natija
+  score        Float?
+  maxScore     Float?    @map("max_score")
+  percent      Float?
+  passed       Boolean?
+  correctCount Int?      @map("correct_count")
+  totalCount   Int?      @map("total_count")
+
+  center     Center     @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User       @relation("StudentQuizAttempts", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId, attemptNo])
+  @@index([centerId, assignmentId])
+  @@index([centerId, studentId])
+  @@map("quiz_attempts")
 }

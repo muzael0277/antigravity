@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { hasPermission } from '@/lib/permissions';
 import { fileResponse, readCenterUpload, UploadError } from '@/lib/uploads';
+import { AUDIO_MIMES, IMAGE_MIMES, canViewExamMedia } from '@/lib/exam-service';
+import { inlineMediaResponse } from '@/lib/exam-http';
 
 const notFound = () => NextResponse.json({ error: 'Fayl topilmadi' }, { status: 404 });
 const forbidden = () => NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
@@ -114,6 +116,31 @@ export async function GET(
       if (!allowed) return forbidden();
       const buf = await readCenterUpload(centerId, s.filePath);
       return fileResponse(buf, s.fileName || 'javob', s.mimeType);
+    }
+
+    // Onlayn test: savol rasmi va Listening bo'limi audiosi (sahifada ko'rsatiladi)
+    if (kind === 'quiz-image' || kind === 'quiz-audio') {
+      const examUser = { id: user.id, role: user.role, centerId };
+      const media =
+        kind === 'quiz-image'
+          ? await prisma.quizQuestion
+              .findFirst({
+                where: { id, centerId },
+                select: { imagePath: true, imageMime: true, assignment: { select: { id: true, groupId: true } } },
+              })
+              .then((q) => q && { path: q.imagePath, mime: q.imageMime, assignment: q.assignment })
+          : await prisma.quizSection
+              .findFirst({
+                where: { id, centerId },
+                select: { audioPath: true, audioMime: true, assignment: { select: { id: true, groupId: true } } },
+              })
+              .then((x) => x && { path: x.audioPath, mime: x.audioMime, assignment: x.assignment });
+      if (!media?.path) return notFound();
+      if (!(await canViewExamMedia(examUser, media.assignment.id, media.assignment.groupId))) return forbidden();
+      const allowedMimes = kind === 'quiz-image' ? IMAGE_MIMES : AUDIO_MIMES;
+      const mime = media.mime && allowedMimes.includes(media.mime) ? media.mime : 'application/octet-stream';
+      const buf = await readCenterUpload(centerId, media.path);
+      return inlineMediaResponse(buf, mime);
     }
 
     return NextResponse.json({ error: "Noto'g'ri tur" }, { status: 400 });

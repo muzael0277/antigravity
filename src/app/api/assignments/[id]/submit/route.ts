@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { HomeworkGrade } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { saveCenterUpload } from '@/lib/uploads';
@@ -24,7 +23,6 @@ export async function POST(
     const assignment = await prisma.assignment.findFirst({
       where: { id: assignmentId, centerId },
       include: {
-        questions: { orderBy: { orderIndex: 'asc' } },
         group: {
           include: {
             students: {
@@ -40,69 +38,13 @@ export async function POST(
       return NextResponse.json({ error: 'Vazifa topilmadi' }, { status: 404 });
     }
 
-    // 1. Onlayn testni avtomatik tekshirish
+    // 1. Onlayn test endi urinishlar orqali yechiladi (vaqt va baho serverda):
+    //    POST /api/exams/[id]/attempts -> POST /api/exams/attempts/[attemptId]/submit
     if (assignment.type === 'QUIZ') {
-      // Test faqat bir marta topshiriladi (natijani ko'rib qayta urinib bo'lmaydi)
-      const already = await prisma.assignmentSubmission.findUnique({
-        where: { assignmentId_studentId: { assignmentId, studentId: user.id } },
-        select: { id: true },
-      });
-      if (already) {
-        return NextResponse.json(
-          { error: 'Bu test allaqachon topshirilgan' },
-          { status: 409 }
-        );
-      }
-      const body = await req.json().catch(() => null);
-      if (!body || typeof body !== 'object') {
-        return NextResponse.json({ error: "Javoblar formati noto'g'ri" }, { status: 400 });
-      }
-      const answers = (body.answers || {}) as Record<string, string>;
-
-      let correctCount = 0;
-      const totalCount = assignment.questions.length;
-
-      for (const q of assignment.questions) {
-        const picked = String(answers[q.id] || '').toUpperCase();
-        if (picked && picked === q.correctOption) {
-          correctCount++;
-        }
-      }
-
-      // 1-10 ballik bahoga o'girish
-      const score =
-        totalCount > 0 ? Math.max(1, Math.round((correctCount / totalCount) * 10)) : 10;
-      const pct = totalCount > 0 ? (correctCount / totalCount) * 100 : 100;
-      const homeworkGrade: HomeworkGrade =
-        pct >= 80 ? 'EXCELLENT' : pct >= 55 ? 'GOOD' : 'UNSATISFACTORY';
-
-      const submission = await prisma.assignmentSubmission.upsert({
-        where: {
-          assignmentId_studentId: { assignmentId, studentId: user.id },
-        },
-        update: {
-          quizAnswersJson: JSON.stringify(answers),
-          quizCorrectCount: correctCount,
-          quizTotalCount: totalCount,
-          score,
-          homeworkGrade,
-          submittedAt: new Date(),
-          gradedAt: new Date(),
-        },
-        create: {
-          centerId,
-          assignmentId,
-          studentId: user.id,
-          quizAnswersJson: JSON.stringify(answers),
-          quizCorrectCount: correctCount,
-          quizTotalCount: totalCount,
-          score,
-          homeworkGrade,
-          gradedAt: new Date(),
-        },
-      });
-
-      return NextResponse.json({ submission });
+      return NextResponse.json(
+        { error: "Testni \"Testni boshlash\" tugmasi orqali yeching" },
+        { status: 409 }
+      );
     }
 
     // 2. Uy vazifasi javobini topshirish (matn, havola, 5 MB gacha fayl)

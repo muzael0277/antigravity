@@ -275,6 +275,40 @@ every deploy.
   401 → qayta kirish, xato). Eskiz o'z nick uchun matnlarni oldindan tasdiqlashni talab qilishi mumkin.
   Yetkazib berish holati (callback) yo'q: SENT = Eskiz qabul qildi. SENDING holatida qolib ketgan yozuv
   (server o'chsa) qayta yuborilmaydi. Juda katta ommaviy yuborish Vercel funksiya vaqtiga sig'masligi mumkin.
+### 10. Onlayn testlar (imtihon), 5-bosqich
+
+- **Model (additive):** mavjud `Assignment` (type QUIZ) kengaytirildi: `shuffleQuestions`, `shuffleOptions`,
+  `attemptsAllowed` (0 = cheksiz, standart 1), `passPercent`, `showScore`, `showAnswers`, `availableFrom`,
+  `availableTo` (`timeLimitMin` avvaldan bor). `QuizQuestion` ga `kind`, `payloadJson`, `points`, `explanation`,
+  `imagePath`/`imageMime`, `sectionId` qo'shildi. Yangi jadvallar: `quiz_sections` (PLAIN | LISTENING | READING,
+  passage, audio havola yoki fayl) va `quiz_attempts` (har bir urinish: seed, startedAt, deadlineAt, javoblar,
+  natija). Eski A-D savollar (`payloadJson = null`) SINGLE sifatida o'qiladi va yangi oqimda yechiladi.
+- **Savol turlari:** SINGLE, MULTIPLE, TRUE_FALSE, SHORT (bir nechta javob), FILL_BLANK (matnda `{{javob|muqobil}}`),
+  MATCHING (o'ng tomon aralashtiriladi). Rasm (StoredFile) va izoh ixtiyoriy.
+- **Ball:** SINGLE/TF/SHORT — to'liq yoki 0. MULTIPLE — ball × max(0, (to'g'ri tanlangan − noto'g'ri tanlangan) /
+  to'g'ri soni). MATCHING va FILL_BLANK — to'g'ri qismlar ulushi. Matn solishtirish: harf, ortiqcha bo'sh joy va
+  apostrof turlari (o', o‘, oʻ) farqi e'tiborsiz. Hammasi `src/lib/exam.ts` da (testlar `exam.test.ts`).
+- **Vaqt (serverda):** urinish boshlanganda `deadlineAt = min(start + vaqt, availableTo)`. 30 s muhlatdan keyin
+  kelgan javob qabul qilinmaydi: urinish oxirgi avtosaqlangan javoblar bilan yakunlanadi (`autoFinished`).
+  Muddati o'tgan ochiq urinishlar har qanday o'qishda (holat, natija, boshlash) avtomatik yakunlanadi.
+- **Xavfsizlik:** baho faqat serverda, bazadagi savollardan. O'quvchiga beriladigan varaqda to'g'ri javoblar yo'q;
+  `/api/assignments` o'quvchiga test savollarini bermaydi. Boshlash advisory lock bilan (bitta ochiq urinish),
+  topshirish atomik (`updateMany where IN_PROGRESS`). Rasm/audio o'quvchiga faqat urinish boshlangandan keyin.
+- **Natija sinxroni:** har topshirishdan keyin eng yaxshi urinish `AssignmentSubmission` ga yoziladi (1-10 ball,
+  A'lo/Yaxshi/Qoniqarsiz) — eski sahifa, Telegram bot va AI vositalari shu yozuvni o'qiydi. `showScore=false`
+  bo'lsa o'quvchi/ota-ona ballni ko'rmaydi (`/api/assignments`, `social-tools.ts` ham yashiradi).
+- **API:** `POST /api/exams`, `GET|PATCH /api/exams/[id]` (konstruktor), `GET|POST /api/exams/[id]/attempts`
+  (holat / boshlash), `GET /api/exams/[id]/results`, `GET|PATCH /api/exams/attempts/[attemptId]` (ko'rish /
+  avtosaqlash), `POST /api/exams/attempts/[attemptId]/submit`, `POST /api/exams/upload`; media:
+  `/api/files/quiz-image/[questionId]`, `/api/files/quiz-audio/[sectionId]`. Eski
+  `POST /api/assignments/[id]/submit` QUIZ uchun endi 409 qaytaradi.
+- **Huquqlar:** yaratish/natijalar — `assignments:manage` (TEACHER faqat o'z guruhi, ADMIN/MANAGER markaz).
+  STUDENT — o'z guruhidagi test. PARENT — bog'langan farzand natijasi, faqat o'qish.
+- **UI:** `src/components/exam/` (ExamBuilder, ExamTaker, ExamResults, ExamReview), "Vazifalar" sahifasidan
+  ochiladi. O'quvchilar yechgan test savollari qulflanadi (sozlamalar o'zgaradi).
+- **Kod:** sof mantiq `src/lib/exam.ts`, DB `src/lib/exam-service.ts`, HTTP yordamchilar `src/lib/exam-http.ts`.
+- **Ochiq nuqtalar:** audio fayl 5 MB gacha (bazada), Range so'rovlari yo'q; Excel importi faqat A-D savollar;
+  qo'lda baholanadigan (esse) savol turi yo'q.
 
 ## Environment variables (Vercel)
 - `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish`, `/api/cron/charges`, `/api/cron/messages`).
