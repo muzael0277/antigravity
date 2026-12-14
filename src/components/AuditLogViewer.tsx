@@ -38,19 +38,19 @@ const SECTION_LABELS: Record<string, string> = {
 };
 
 const ACTION_CLS: Record<string, string> = {
-  CREATE: 'bg-emerald-50 text-emerald-700',
-  UPDATE: 'bg-blue-50 text-blue-700',
-  DELETE: 'bg-rose-50 text-rose-700',
-  ARCHIVE: 'bg-amber-50 text-amber-700',
+  CREATE: 'bg-success-soft text-success-ink',
+  UPDATE: 'bg-primary-soft text-primary-ink',
+  DELETE: 'bg-danger-soft text-danger-ink',
+  ARCHIVE: 'bg-warning-soft text-warning-ink',
   RESTORE: 'bg-teal-50 text-teal-700',
-  CANCEL: 'bg-rose-50 text-rose-700',
+  CANCEL: 'bg-danger-soft text-danger-ink',
   REFUND: 'bg-orange-50 text-orange-700',
-  SEND: 'bg-indigo-50 text-indigo-700',
-  LOGIN: 'bg-slate-100 text-slate-600',
+  SEND: 'bg-primary-soft text-primary-ink',
+  LOGIN: 'bg-surface-3 text-fg-2',
 };
 
 const inputCls =
-  'px-3 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 bg-white transition';
+  'px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 bg-surface transition';
 
 const fmtTime = (iso: string) =>
   new Date(iso).toLocaleString('ru-RU', {
@@ -80,36 +80,36 @@ function Changes({ item }: { item: AuditItem }) {
   const after = asRecord(item.after);
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   if (keys.length === 0) {
-    return <p className="text-xs text-slate-400">Qo&apos;shimcha ma&apos;lumot yo&apos;q.</p>;
+    return <p className="text-xs text-muted">Qo&apos;shimcha ma&apos;lumot yo&apos;q.</p>;
   }
   const hasBefore = item.before !== null && item.before !== undefined;
   const hasAfter = item.after !== null && item.after !== undefined;
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
-        <thead className="text-slate-400">
+        <thead className="text-muted">
           <tr>
             <th className="text-left font-semibold py-1 pr-3 w-48">Maydon</th>
             {hasBefore && <th className="text-left font-semibold py-1 pr-3">Oldin</th>}
             {hasAfter && <th className="text-left font-semibold py-1">Keyin</th>}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-border-subtle">
           {keys.map((k) => (
             <tr key={k} className="align-top">
-              <td className="py-1.5 pr-3 font-medium text-slate-600 break-all">{SECTION_LABELS[k] ?? k}</td>
+              <td className="py-1.5 pr-3 font-medium text-fg-2 break-all">{SECTION_LABELS[k] ?? k}</td>
               {hasBefore && (
-                <td className="py-1.5 pr-3 text-rose-700 break-all whitespace-pre-wrap">{fmtValue(before[k])}</td>
+                <td className="py-1.5 pr-3 text-danger-ink break-all whitespace-pre-wrap">{fmtValue(before[k])}</td>
               )}
               {hasAfter && (
-                <td className="py-1.5 text-emerald-700 break-all whitespace-pre-wrap">{fmtValue(after[k])}</td>
+                <td className="py-1.5 text-success-ink break-all whitespace-pre-wrap">{fmtValue(after[k])}</td>
               )}
             </tr>
           ))}
         </tbody>
       </table>
       {(item.entityType || item.ip) && (
-        <p className="mt-2 text-[11px] text-slate-400">
+        <p className="mt-2 text-[11px] text-muted">
           {item.entityType && `${item.entityType}${item.entityId ? ` · ${item.entityId}` : ''}`}
           {item.ip && ` · IP ${item.ip}`}
         </p>
@@ -189,18 +189,18 @@ export default function AuditLogViewer() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-          <History className="w-6 h-6 text-blue-600" />
+        <h1 className="text-2xl font-bold text-fg flex items-center gap-2.5">
+          <History className="w-6 h-6 text-primary-ink" />
           Faollik tarixi
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-muted mt-1">
           Kim, qachon, qaysi bo&apos;limda nima o&apos;zgartirgani. Parol va maxfiy kalitlar yozilmaydi.
         </p>
       </div>
 
       <form
         onSubmit={submit}
-        className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
+        className="bg-surface p-4 rounded-2xl border border-border/80 shadow-sm grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
       >
         <select
           aria-label="Xodim"
@@ -256,7 +256,7 @@ export default function AuditLogViewer() {
           onChange={(e) => setField('to', e.target.value, true)}
         />
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             placeholder="Qidirish..."
@@ -275,7 +275,7 @@ export default function AuditLogViewer() {
               setPage(1);
               setApplied(EMPTY);
             }}
-            className="text-xs text-slate-500 hover:text-slate-700 text-left cursor-pointer lg:col-span-6"
+            className="text-xs text-muted hover:text-fg-2 text-left cursor-pointer lg:col-span-6"
           >
             Filtrlarni tozalash
           </button>
@@ -283,21 +283,21 @@ export default function AuditLogViewer() {
       </form>
 
       {error && (
-        <div role="alert" className="p-3 rounded-xl text-sm border bg-red-50 border-red-200 text-red-700">
+        <div role="alert" className="p-3 rounded-xl text-sm border bg-danger-soft border-danger-line text-danger-ink">
           {error}
         </div>
       )}
 
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-        <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between text-sm">
-          <span className="text-slate-500">
+      <section className="bg-surface rounded-2xl border border-border/80 shadow-sm overflow-hidden">
+        <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between text-sm">
+          <span className="text-muted">
             {data ? `Jami: ${data.total.toLocaleString('ru-RU')} ta yozuv` : ''}
           </span>
-          {loading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
+          {loading && <Loader2 className="w-4 h-4 animate-spin text-muted" />}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-slate-500 text-xs">
+            <thead className="bg-surface-2 text-muted text-xs">
               <tr>
                 <th className="text-left font-semibold px-4 py-2.5 w-36">Vaqt</th>
                 <th className="text-left font-semibold px-4 py-2.5">Xodim</th>
@@ -307,10 +307,10 @@ export default function AuditLogViewer() {
                 <th className="w-10" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border-subtle">
               {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-10 text-center text-muted">
                     Yozuvlar topilmadi
                   </td>
                 </tr>
@@ -320,42 +320,42 @@ export default function AuditLogViewer() {
                 return (
                   <Fragment key={it.id}>
                     <tr
-                      className="hover:bg-slate-50/60 cursor-pointer"
+                      className="hover:bg-surface-2/60 cursor-pointer"
                       onClick={() => setOpen(expanded ? null : it.id)}
                     >
-                      <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">{fmtTime(it.createdAt)}</td>
+                      <td className="px-4 py-2.5 text-muted whitespace-nowrap">{fmtTime(it.createdAt)}</td>
                       <td className="px-4 py-2.5">
-                        <p className="font-medium text-slate-800">{it.actorName || 'Tizim'}</p>
+                        <p className="font-medium text-fg">{it.actorName || 'Tizim'}</p>
                         {it.actorRole && (
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs text-muted">
                             {ROLE_LABELS[it.actorRole as RoleName] ?? it.actorRole}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-2.5 text-slate-600">{SECTION_LABELS[it.section] ?? it.section}</td>
+                      <td className="px-4 py-2.5 text-fg-2">{SECTION_LABELS[it.section] ?? it.section}</td>
                       <td className="px-4 py-2.5">
                         <span
                           className={`px-2 py-0.5 rounded-lg text-xs font-semibold whitespace-nowrap ${
-                            ACTION_CLS[it.action] ?? 'bg-slate-100 text-slate-600'
+                            ACTION_CLS[it.action] ?? 'bg-surface-3 text-fg-2'
                           }`}
                         >
                           {AUDIT_ACTION_LABELS[it.action as AuditAction] ?? it.action}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-slate-700">{it.summary}</td>
+                      <td className="px-4 py-2.5 text-fg-2">{it.summary}</td>
                       <td className="px-2 py-2.5">
                         <button
                           type="button"
                           aria-label={expanded ? 'Yopish' : 'Batafsil'}
                           aria-expanded={expanded}
-                          className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 cursor-pointer"
+                          className="p-1 rounded-lg hover:bg-surface-3 text-muted cursor-pointer"
                         >
                           <ChevronDown className={`w-4 h-4 transition ${expanded ? 'rotate-180' : ''}`} />
                         </button>
                       </td>
                     </tr>
                     {expanded && (
-                      <tr className="bg-slate-50/70">
+                      <tr className="bg-surface-2/70">
                         <td colSpan={6} className="px-4 py-3">
                           <Changes item={it} />
                         </td>
@@ -368,23 +368,23 @@ export default function AuditLogViewer() {
           </table>
         </div>
         {data && data.pages > 1 && (
-          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-sm">
+          <div className="px-4 py-3 border-t border-border-subtle flex items-center justify-between text-sm">
             <button
               type="button"
               disabled={page <= 1 || loading}
               onClick={() => goto(page - 1)}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-xl border border-border text-fg-2 hover:bg-surface-2 inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-4 h-4" /> Oldingi
             </button>
-            <span className="text-slate-500">
+            <span className="text-muted">
               {page} / {data.pages}
             </span>
             <button
               type="button"
               disabled={page >= data.pages || loading}
               onClick={() => goto(page + 1)}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+              className="px-3 py-1.5 rounded-xl border border-border text-fg-2 hover:bg-surface-2 inline-flex items-center gap-1 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
             >
               Keyingi <ChevronRight className="w-4 h-4" />
             </button>

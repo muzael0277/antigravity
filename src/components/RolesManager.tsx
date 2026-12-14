@@ -204,13 +204,13 @@ export default function RolesManager() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 text-sm text-slate-500 p-6">
+      <div className="flex items-center gap-2 text-sm text-muted p-6">
         <Loader2 className="w-4 h-4 animate-spin" /> Yuklanmoqda...
       </div>
     );
   }
   if (!data) {
-    return <p className="p-6 text-sm text-red-600">{msg?.text || "Rollarni yuklab bo'lmadi"}</p>;
+    return <p className="p-6 text-sm text-danger-ink">{msg?.text || "Rollarni yuklab bo'lmadi"}</p>;
   }
 
   const activeCustom = data.custom.filter((c) => !c.archivedAt);
@@ -218,7 +218,7 @@ export default function RolesManager() {
 
   const roleBtn = (active: boolean) =>
     `w-full text-left px-3 py-2 rounded-xl text-sm flex items-center justify-between gap-2 cursor-pointer transition ${
-      active ? 'bg-blue-600 text-white' : 'hover:bg-slate-100 text-slate-700'
+      active ? 'bg-primary text-white' : 'hover:bg-surface-3 text-fg-2'
     }`;
 
   const title =
@@ -233,11 +233,11 @@ export default function RolesManager() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-          <ShieldCheck className="w-6 h-6 text-blue-600" />
+        <h1 className="text-2xl font-bold text-fg flex items-center gap-2.5">
+          <ShieldCheck className="w-6 h-6 text-primary-ink" />
           Rollar va huquqlar
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="text-sm text-muted mt-1">
           Har bir rol qaysi bo&apos;limni ko&apos;rishi, qo&apos;shishi, tahrirlashi va arxivlashi mumkinligini
           belgilang. O&apos;qituvchi baribir faqat o&apos;z guruhlarini ko&apos;radi.
         </p>
@@ -248,8 +248,8 @@ export default function RolesManager() {
           role={msg.kind === 'error' ? 'alert' : 'status'}
           className={`p-3 rounded-xl text-sm border ${
             msg.kind === 'ok'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-red-50 border-red-200 text-red-700'
+              ? 'bg-success-soft border-success-line text-success-ink'
+              : 'bg-danger-soft border-danger-line text-danger-ink'
           }`}
         >
           {msg.text}
@@ -257,9 +257,9 @@ export default function RolesManager() {
       )}
 
       <div className="grid lg:grid-cols-[260px_1fr] gap-4 items-start">
-        <aside className="bg-white p-3 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+        <aside className="bg-surface p-3 rounded-2xl border border-border/80 shadow-sm space-y-4">
           <div className="space-y-1">
-            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-slate-400">Asosiy rollar</p>
+            <p className="px-3 text-xs font-semibold uppercase tracking-wide text-muted">Asosiy rollar</p>
             <button type="button" className={roleBtn(selected.kind === 'admin')} onClick={() => select({ kind: 'admin' })}>
               <span className="inline-flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5" /> {ROLE_LABELS.ADMIN}
@@ -280,24 +280,24 @@ export default function RolesManager() {
                 <span className="text-xs opacity-70">{b.userCount}</span>
               </button>
             ))}
-            <p className="px-3 pt-1 text-xs text-slate-400">
+            <p className="px-3 pt-1 text-xs text-muted">
               O&apos;quvchi va ota-ona rollari o&apos;zgarmaydi (faqat shaxsiy kabinet).
             </p>
           </div>
 
           <div className="space-y-1">
             <div className="flex items-center justify-between px-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Maxsus rollar</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Maxsus rollar</p>
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs font-semibold text-primary-ink hover:text-primary-ink inline-flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Yangi
               </button>
             </div>
             {activeCustom.length === 0 && (
-              <p className="px-3 text-xs text-slate-400">Hali maxsus rol yo&apos;q.</p>
+              <p className="px-3 text-xs text-muted">Hali maxsus rol yo&apos;q.</p>
             )}
             {activeCustom.map((c) => (
               <button
@@ -315,7 +315,7 @@ export default function RolesManager() {
                 <button
                   type="button"
                   onClick={() => setShowArchived((v) => !v)}
-                  className="px-3 pt-1 text-xs text-slate-500 hover:text-slate-700 cursor-pointer"
+                  className="px-3 pt-1 text-xs text-muted hover:text-fg-2 cursor-pointer"
                 >
                   {showArchived ? 'Arxivni yashirish' : `Arxiv (${archivedCustom.length})`}
                 </button>
@@ -335,11 +335,11 @@ export default function RolesManager() {
           </div>
         </aside>
 
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <section className="bg-surface rounded-2xl border border-border/80 shadow-sm overflow-hidden">
+          <div className="p-4 sm:p-5 border-b border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="font-bold text-slate-900">{title}</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h2 className="font-bold text-fg">{title}</h2>
+              <p className="text-xs text-muted mt-0.5">
                 {selected.kind === 'admin'
                   ? "Admin har doim to'liq huquqqa ega — uni o'zgartirib yoki qulflab bo'lmaydi."
                   : selected.kind === 'custom' && current && 'custom' in current && current.custom
@@ -356,7 +356,7 @@ export default function RolesManager() {
                 <button
                   type="button"
                   onClick={() => setResetting(true)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-border text-sm text-fg-2 hover:bg-surface-2 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" /> Standartga qaytarish
                 </button>
@@ -367,7 +367,7 @@ export default function RolesManager() {
                     <button
                       type="button"
                       onClick={() => setRenaming(current.custom!)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      className="px-3 py-2 rounded-xl border border-border text-sm text-fg-2 hover:bg-surface-2 cursor-pointer"
                     >
                       Nomini o&apos;zgartirish
                     </button>
@@ -376,7 +376,7 @@ export default function RolesManager() {
                     <button
                       type="button"
                       onClick={() => setArchived(current.custom!, false)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-2 rounded-xl border border-border text-sm text-fg-2 hover:bg-surface-2 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Undo2 className="w-4 h-4" /> Tiklash
                     </button>
@@ -384,7 +384,7 @@ export default function RolesManager() {
                     <button
                       type="button"
                       onClick={() => setArchiving(current.custom!)}
-                      className="px-3 py-2 rounded-xl border border-rose-200 text-sm text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-2 rounded-xl border border-danger-line text-sm text-danger-ink hover:bg-danger-soft inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Archive className="w-4 h-4" /> Arxivlash
                     </button>
@@ -396,7 +396,7 @@ export default function RolesManager() {
 
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-slate-500 text-xs">
+              <thead className="bg-surface-2 text-muted text-xs">
                 <tr>
                   <th className="text-left font-semibold px-4 py-2.5">Bo&apos;lim</th>
                   {ACTIONS.map((a) => (
@@ -406,18 +406,18 @@ export default function RolesManager() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-border-subtle">
                 {SECTIONS.map((s) => (
-                  <tr key={s.key} className="hover:bg-slate-50/60">
+                  <tr key={s.key} className="hover:bg-surface-2/60">
                     <td className="px-4 py-2.5">
-                      <p className="font-medium text-slate-800">{s.label}</p>
-                      {'hint' in s && s.hint && <p className="text-xs text-slate-400">{s.hint}</p>}
+                      <p className="font-medium text-fg">{s.label}</p>
+                      {'hint' in s && s.hint && <p className="text-xs text-muted">{s.hint}</p>}
                     </td>
                     {ACTIONS.map((a) => {
                       const available = (s.actions as readonly Action[]).includes(a);
                       if (!available) {
                         return (
-                          <td key={a} className="px-3 py-2.5 text-center text-slate-300">
+                          <td key={a} className="px-3 py-2.5 text-center text-muted">
                             —
                           </td>
                         );
@@ -428,7 +428,7 @@ export default function RolesManager() {
                           <input
                             type="checkbox"
                             aria-label={`${s.label}: ${ACTION_LABELS[a]}`}
-                            className="w-4 h-4 accent-blue-600 cursor-pointer disabled:cursor-not-allowed"
+                            className="w-4 h-4 accent-primary cursor-pointer disabled:cursor-not-allowed"
                             checked={checked}
                             disabled={!current || current.locked}
                             onChange={(e) => setDraft((m) => toggle(m, s.key, a, e.target.checked))}
@@ -443,8 +443,8 @@ export default function RolesManager() {
           </div>
 
           {current && !current.locked && (
-            <div className="p-4 sm:p-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
+            <div className="p-4 sm:p-5 border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-muted">
                 {dirty
                   ? `O'zgarishlar: +${changes.added.length} / −${changes.removed.length}`
                   : "O'zgarish yo'q"}
@@ -454,7 +454,7 @@ export default function RolesManager() {
                   type="button"
                   disabled={!dirty || saving}
                   onClick={() => setDraft(current.matrix)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-xl border border-border text-sm text-fg-2 hover:bg-surface-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                 >
                   Bekor qilish
                 </button>
@@ -462,7 +462,7 @@ export default function RolesManager() {
                   type="button"
                   disabled={!dirty || saving}
                   onClick={save}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                   Saqlash

@@ -1005,7 +1005,7 @@ function BillingSettingsSection() {
 
 function AccessLinksSection() {
   const linkCls =
-    'flex-1 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition flex items-start gap-3';
+    'flex-1 p-4 rounded-xl border border-border hover:border-primary-line hover:bg-primary-soft/40 transition flex items-start gap-3';
   return (
     <Section
       icon={ShieldCheck}
@@ -1014,17 +1014,17 @@ function AccessLinksSection() {
     >
       <div className="flex flex-col sm:flex-row gap-3">
         <Link href="/dashboard/settings/roles" className={linkCls}>
-          <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+          <ShieldCheck className="w-5 h-5 text-primary-ink shrink-0 mt-0.5" />
           <span>
-            <span className="block font-semibold text-slate-900 text-sm">Rollar</span>
-            <span className="block text-xs text-slate-500">Huquqlar matritsasi va maxsus rollar</span>
+            <span className="block font-semibold text-fg text-sm">Rollar</span>
+            <span className="block text-xs text-muted">Huquqlar matritsasi va maxsus rollar</span>
           </span>
         </Link>
         <Link href="/dashboard/audit" className={linkCls}>
-          <History className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+          <History className="w-5 h-5 text-primary-ink shrink-0 mt-0.5" />
           <span>
-            <span className="block font-semibold text-slate-900 text-sm">Faollik tarixi</span>
-            <span className="block text-xs text-slate-500">Xodimlar amallari jurnali</span>
+            <span className="block font-semibold text-fg text-sm">Faollik tarixi</span>
+            <span className="block text-xs text-muted">Xodimlar amallari jurnali</span>
           </span>
         </Link>
       </div>
