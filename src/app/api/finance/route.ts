@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse, after } from 'next/server';
-import { notifyPayment } from '@/lib/notify';
+import { onPaymentCreated } from '@/lib/messages';
 import { PaymentMethod } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -189,8 +189,12 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // SMS/Telegram: avtomatik qoida bo'yicha (qoida Telegramni qamramasa — eski Telegram xabari)
+      const paymentCenterId = user.centerId;
       after(() =>
-        notifyPayment({
+        onPaymentCreated({
+          centerId: paymentCenterId,
+          paymentId: payment.id,
           studentId,
           studentName: payment.student.fullName,
           amount,

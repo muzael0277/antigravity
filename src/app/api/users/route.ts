@@ -5,6 +5,8 @@ import { getCurrentUser, hashPassword } from '@/lib/auth';
 import { getCreatableRoles, hasPermission } from '@/lib/permissions';
 import { branchInCenter } from '@/lib/tenant';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
+import { isValidBirthDate } from '@/lib/sms-core';
+import { todayYmd } from '@/lib/billing-service';
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -32,6 +34,7 @@ export async function GET() {
         role: true,
         isActive: true,
         createdAt: true,
+        birthDate: true,
         branch: {
           select: { id: true, name: true },
         },
@@ -205,7 +208,15 @@ export async function PATCH(req: NextRequest) {
       isActive?: boolean;
       passwordHash?: string;
       sessionVersion?: number;
+      birthDate?: string | null;
     } = {};
+
+    // Tug'ilgan sana (ixtiyoriy, YYYY-MM-DD): tug'ilgan kun tabrigi uchun
+    if (body.birthDate !== undefined) {
+      if (body.birthDate === null || body.birthDate === '') data.birthDate = null;
+      else if (isValidBirthDate(body.birthDate, todayYmd())) data.birthDate = body.birthDate;
+      else return NextResponse.json({ error: "Tug'ilgan sanani to'g'ri kiriting" }, { status: 400 });
+    }
 
     if (body.fullName !== undefined) {
       const fullName = String(body.fullName).trim();
@@ -319,6 +330,7 @@ export async function PATCH(req: NextRequest) {
         role: true,
         isActive: true,
         createdAt: true,
+        birthDate: true,
         branch: { select: { id: true, name: true } },
       },
     });

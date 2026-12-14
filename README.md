@@ -19,6 +19,9 @@ ma'lumotlari `center_id` bo'yicha to'liq ajratilgan.
 - **Google va Telegram orqali kirish / ro'yxatdan o'tish**
 - **Telegram bot** — davomat, to'lov va vazifalarni ko'rish; darsga kelmaganlik, to'lov,
   parolni tiklash va yangi buyruq haqida avtomatik xabarlar
+- **SMS va xabarlar** (Eskiz.uz) — shablonlar (belgi va SMS soni), avtomatik xabarlar (to'lov, guruhga
+  qo'shish, kelmadi, qarz eslatmasi, tug'ilgan kun; o'quvchi va ota-onaga, SMS va/yoki Telegram),
+  ommaviy yuborish (guruh, kurs, holat, qarzdorlar, lidlar) va yuborish tarixi. `SMS_DRY_RUN=1` — sinov rejimi
 
 ## Rollar
 
@@ -64,7 +67,10 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | yo'q | Platforma boti — login sahifasida Telegram orqali kirish uchun |
 | `ENCRYPTION_KEY` | yo'q | Markaz bot tokenlarini shifrlash kaliti (bo'lmasa `DATABASE_URL` dan hosil qilinadi) |
-| `CRON_SECRET` | ha (cron uchun) | `/api/cron/charges` (har kuni 00:30 Toshkent, avtomatik hisoblash) va `/api/cron/content-publish` himoyasi. Bo'lmasa cron so'rovlari rad etiladi |
+| `CRON_SECRET` | ha (cron uchun) | `/api/cron/charges` (har kuni 00:30 Toshkent, avtomatik hisoblash), `/api/cron/messages` (har kuni 10:00 Toshkent, qarz eslatmasi va tug'ilgan kun SMS) va `/api/cron/content-publish` himoyasi. Bo'lmasa cron so'rovlari rad etiladi |
+| `SMS_DRY_RUN` | yo'q | `1` bo'lsa SMS provayderga yuborilmaydi, faqat tarixga "Sinov" holatida yoziladi (pul sarflanmaydi). Eskiz kaliti umuman bo'lmasa ham shu rejim ishlaydi |
+| `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM` | yo'q | Zaxira Eskiz.uz hisobi: markaz Sozlamalar sahifasida o'z kalitini kiritmagan bo'lsa ishlatiladi (SMS puli shu hisobdan yechiladi) |
+| `ESKIZ_API_BASE` | yo'q | Faqat test uchun: Eskiz API o'rniga soxta (mock) server manzili |
 
 ## Google orqali kirishni yoqish
 

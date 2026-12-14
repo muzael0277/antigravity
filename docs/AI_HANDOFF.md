@@ -198,8 +198,51 @@ every deploy.
 - **Huquqlar:** yozish — `finance:manage` (ADMIN, MANAGER, RECEPTION, ACCOUNTANT); ko'rish —
   `finance:view`; sozlama — faqat ADMIN. Guruhga qo'shish/chiqarish — `groups:manage`.
 
+### 8. SMS va avtomatik xabarlar (3-bosqich)
+
+- **Sahifa:** `/dashboard/messages` "Xabarlar" (`MessagesManager.tsx`), ruxsat `messages:send`
+  (ADMIN, MANAGER, RECEPTION). Bo'limlar: Yuborish (ommaviy), Shablonlar, Avtomatik, Tarix.
+  SMS provayder: Sozlamalar → "SMS provayder (Eskiz.uz)" (`SmsSettingsSection.tsx`, faqat ADMIN).
+- **Kod:** sof funksiyalar `src/lib/sms-core.ts` (shablon, SMS uzunligi, telefon, kun tekshiruvlari;
+  testlar `sms-core.test.ts`), provayder `src/lib/sms.ts` (Eskiz: `/auth/login` email+parol → token,
+  `/message/sms/send` mobile_phone/message/from; token 25 kun keshlanadi, 401 da bir marta qayta
+  kiradi), yuborish va qoidalar `src/lib/messages.ts`, kirish `src/lib/messages-auth.ts`,
+  matn tekshiruvi `src/lib/messages-input.ts`.
+- **Kalitlar:** `MessageSettings` (markaz bo'yicha bitta): email, parol va token `sealSecret` bilan
+  shifrlangan, API faqat niqoblangan parolni qaytaradi. Saqlashda Eskiz'ga kirib tekshiriladi (SMS
+  yuborilmaydi). Markaz kaliti bo'lmasa `ESKIZ_EMAIL/ESKIZ_PASSWORD/ESKIZ_FROM` env zaxirasi.
+- **Sinov rejimi:** `SMS_DRY_RUN=1` yoki hech qanday kalit yo'q → provayderga so'rov yo'q, `MessageLog`
+  holati `DRY_RUN`. Testda `ESKIZ_API_BASE` va `TELEGRAM_API_BASE` bilan soxta server ulanadi.
+- **Jadvallar (additive):** `message_settings`, `message_templates`, `message_rules`
+  (markaz + hodisa UNIQUE), `message_logs` (har bir SMS/Telegram xabari: holat PENDING → SENDING →
+  SENT | DRY_RUN | FAILED | SKIPPED, qismlar soni, xato, `dedupeKey` UNIQUE); `users.birth_date`
+  (YYYY-MM-DD, Foydalanuvchilar → tahrirlash).
+- **Shablon o'zgaruvchilari:** `{student} {group} {date} {balance} {debt} {amount} {school}`. Noma'lum
+  o'zgaruvchi saqlanmaydi (400). SMS'da ʻ ʼ ‘ ’ “ ” oddiy ' va " ga almashtiriladi: matn GSM-7 bo'lib
+  160/153 belgili qoladi (kirill/Unicode 70/67).
+- **Avtomatik qoidalar** (Xabarlar → Avtomatik, faqat ADMIN o'zgartiradi): PAYMENT (to'lov kiritilganda,
+  `api/finance`), GROUP_ADD (guruhga qo'shish va ko'chirish), ABSENT (davomatda "Kelmadi", holat
+  o'zgarganda), DEBT va BIRTHDAY (cron). Har qoida: SMS va/yoki Telegram, o'quvchi va/yoki ota-ona,
+  alohida matnlar. Triggerlar `after()` ichida, so'rovni kechiktirmaydi va xato bo'lsa buzmaydi.
+  Qoidada Telegram yoqilgan bo'lsa, eski `notify.ts` Telegram xabari (to'lov, "Kelmadi") o'rniga qoida
+  matni ketadi; "Kechikdi" va o'chiq qoidalar uchun eski xabar o'zgarmagan.
+- **Takror yo'q:** avtomatik xabar `dedupeKey` = markaz:hodisa:manba:qabul qiluvchi:kanal (to'lov ID,
+  a'zolik ID, guruh/sana/o'quvchi, yoki kun/o'quvchi). Cron ikki marta ishlasa ham bir kunda bitta.
+- **Cron:** `/api/cron/messages` (Bearer `CRON_SECRET`), `vercel.json` da har kuni 05:00 UTC (10:00
+  Toshkent, hisob cronidan keyin). DEBT: oyning tanlangan kunlari (bo'sh = har kuni), eng kam qarz.
+- **Ommaviy yuborish:** auditoriya (guruhlar, kurslar, o'quvchi holati, qarzdorlar, lidlar) → avval
+  `POST /api/messages/audience` son hisoblaydi → tasdiqlash oynasi → `POST /api/messages/send`
+  (`confirm: true` va `expectedCount` talab qilinadi; son o'zgargan bo'lsa 409). Bir martada ≤ 3000
+  xabar, markaz bo'yicha soatiga 20 marta. Yozuvlar PENDING bo'lib yaratiladi va `after()` da yuboriladi.
+  Lidlarga faqat SMS. Telegram faqat Telegram ulagan foydalanuvchilarga (markaz boti, bo'lmasa platforma boti).
+- **Ochiq nuqtalar:** haqiqiy Eskiz hisobi bilan sinalmagan (soxta server bilan: kirish, yuborish,
+  401 → qayta kirish, xato). Eskiz o'z nick uchun matnlarni oldindan tasdiqlashni talab qilishi mumkin.
+  Yetkazib berish holati (callback) yo'q: SENT = Eskiz qabul qildi. SENDING holatida qolib ketgan yozuv
+  (server o'chsa) qayta yuborilmaydi. Juda katta ommaviy yuborish Vercel funksiya vaqtiga sig'masligi mumkin.
+
 ## Environment variables (Vercel)
-- `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish` va `/api/cron/charges`).
+- `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish`, `/api/cron/charges`, `/api/cron/messages`).
+- `SMS_DRY_RUN`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM`, `ESKIZ_API_BASE`: SMS (8-bo'lim).
 - `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).
 
 | Variable | Needed for |

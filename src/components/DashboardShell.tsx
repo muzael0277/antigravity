@@ -25,6 +25,7 @@ import {
   Send,
   UserCog,
   Settings,
+  MessagesSquare,
   Menu,
   X,
 } from 'lucide-react';
@@ -167,6 +168,13 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       label: 'AI chat',
       icon: Sparkles,
       show: canUseAiChat(user.role),
+      soon: false,
+    },
+    {
+      href: '/dashboard/messages',
+      label: 'Xabarlar',
+      icon: MessagesSquare,
+      show: hasPermission(user.role, 'messages:send'),
       soon: false,
     },
     {

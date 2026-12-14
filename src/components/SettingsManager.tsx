@@ -22,6 +22,7 @@ import { uz } from '@/i18n/uz';
 import { TelegramFlow } from '@/components/SocialButtons';
 import CenterInfoCard from '@/components/CenterInfoCard';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import SmsSettingsSection from '@/components/SmsSettingsSection';
 
 interface SettingsUser {
   fullName: string;
@@ -1025,6 +1026,7 @@ export default function SettingsManager({
       {isAdmin && <CenterBotSection />}
       {isAdmin && <SocialChannelsSection />}
       {isAdmin && <BillingSettingsSection />}
+      {isAdmin && <SmsSettingsSection />}
       <ProfileSection user={user} />
       <PasswordSection />
       {isAdmin && center && <CenterInfoCard center={center} />}

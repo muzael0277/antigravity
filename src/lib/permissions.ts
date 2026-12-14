@@ -20,6 +20,7 @@ export type Permission =
   | 'assignments:view'
   | 'assignments:manage'
   | 'ai:use'
+  | 'messages:send'
   | 'student:portal'
   | 'parent:portal';
 
@@ -45,6 +46,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'assignments:view',
     'assignments:manage',
     'ai:use',
+    'messages:send',
   ],
   MANAGER: [
     'branches:manage',
@@ -65,6 +67,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'assignments:view',
     'assignments:manage',
     'ai:use',
+    'messages:send',
   ],
   RECEPTION: [
     'users:view',
@@ -79,6 +82,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'orders:view',
     'chat:use',
     'ai:use',
+    'messages:send',
   ],
   MARKETER: [
     'leads:view',
