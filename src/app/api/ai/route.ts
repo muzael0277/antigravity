@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { buildCenterAiContext, type ProposedAiAction } from '@/lib/ai';
 
 export async function POST(req: NextRequest) {
@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'ai:use')) {
+    if (!(await can(user, 'ai', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 

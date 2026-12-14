@@ -29,6 +29,8 @@ interface UserRow {
   isActive: boolean;
   branch: { id: string; name: string } | null;
   birthDate?: string | null;
+  customRoleId?: string | null;
+  customRole?: { id: string; name: string; archivedAt?: string | null } | null;
 }
 
 interface BranchOption {
@@ -37,11 +39,19 @@ interface BranchOption {
   isMain: boolean;
 }
 
+const CUSTOM_ROLE_BASES: Role[] = ['MANAGER', 'RECEPTION', 'MARKETER', 'ACCOUNTANT', 'TEACHER'];
+
 export default function UsersManager({
   creatableRoles,
+  editableRoles,
+  customRoles = null,
   currentUserId,
 }: {
   creatableRoles: Role[];
+  /** Tahrirlash mumkin bo'lgan rollar (bo'lmasa creatableRoles) */
+  editableRoles?: Role[];
+  /** Faqat admin uchun: biriktiriladigan maxsus rollar */
+  customRoles?: { id: string; name: string }[] | null;
   currentUserId: string;
 }) {
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -65,7 +75,7 @@ export default function UsersManager({
   const [toggling, setToggling] = useState<UserRow | null>(null);
 
   const canManage = (u: UserRow) =>
-    u.id === currentUserId || creatableRoles.includes(u.role);
+    u.id === currentUserId || (editableRoles ?? creatableRoles).includes(u.role);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -100,6 +110,9 @@ export default function UsersManager({
       birthDate: values.birthDate || null,
     };
     if (values.role && values.role !== editing.role) payload.role = values.role;
+    if (customRoles && values.customRoleId !== (editing.customRoleId || '')) {
+      payload.customRoleId = values.customRoleId || null;
+    }
     if (values.password) payload.password = values.password;
     const { ok, data, error } = await sendJson<{ user: UserRow }>('/api/users', 'PATCH', payload);
     if (!ok) return error;
@@ -456,6 +469,7 @@ export default function UsersManager({
                     <td className="px-5 py-3.5">
                       <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 whitespace-nowrap">
                         {uz.roles[u.role]}
+                        {u.customRole && !u.customRole.archivedAt && ` · ${u.customRole.name}`}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-slate-600 hidden sm:table-cell">
@@ -525,6 +539,7 @@ export default function UsersManager({
           branchId: editing?.branch?.id || '',
           password: '',
           birthDate: editing?.birthDate || '',
+          customRoleId: editing?.customRoleId || '',
         }}
         fields={[
           { name: 'fullName', label: 'Ism va familiya', required: true, full: true },
@@ -540,6 +555,21 @@ export default function UsersManager({
                     value: r,
                     label: uz.roles[r],
                   })),
+                },
+              ]
+            : []),
+          ...(customRoles && editing && editing.id !== currentUserId
+            ? [
+                {
+                  name: 'customRoleId',
+                  label: 'Maxsus rol (huquqlar)',
+                  type: 'select' as const,
+                  showIf: (v: FormValues) => CUSTOM_ROLE_BASES.includes((v.role || editing.role) as Role),
+                  hint: "Bo'sh = asosiy rol huquqlari. Rollar: Sozlamalar → Rollar.",
+                  options: [
+                    { value: '', label: '— Asosiy rol huquqlari —' },
+                    ...customRoles.map((c) => ({ value: c.id, label: c.name })),
+                  ],
                 },
               ]
             : []),

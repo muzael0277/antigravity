@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
 import { checkGroupRules } from '@/lib/group-rules';
 import { parseGroupPricing } from '@/lib/billing';
@@ -40,7 +41,7 @@ export async function PATCH(
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'groups', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -151,10 +152,20 @@ export async function PATCH(
       }
     }
 
+    const beforeRow = await prisma.group.findUnique({ where: { id: group.id } });
     const updated = await prisma.group.update({
       where: { id: group.id },
       data,
       include: groupInclude,
+    });
+    audit(user, {
+      section: 'groups',
+      action: 'UPDATE',
+      entityType: 'Group',
+      entityId: group.id,
+      summary: `Guruh o'zgartirildi: ${updated.name}`,
+      before: beforeRow,
+      after: data,
     });
     return NextResponse.json({ group: updated });
   } catch (error) {
@@ -173,15 +184,25 @@ export async function DELETE(
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'groups', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
     const { id } = await context.params;
+    const old = await prisma.group.findFirst({ where: { id, centerId: user.centerId } });
     const { count } = await prisma.group.deleteMany({ where: { id, centerId: user.centerId } });
     if (count === 0) {
       return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
     }
+    audit(user, {
+      section: 'groups',
+      action: 'DELETE',
+      entityType: 'Group',
+      entityId: id,
+      summary: `Guruh o'chirildi: ${old?.name ?? id}`,
+      before: old,
+      ignore: ['id', 'centerId'],
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Delete group error:', error);

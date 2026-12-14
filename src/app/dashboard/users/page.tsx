@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
-import { getCreatableRoles, hasPermission } from '@/lib/permissions';
+import { getAccess, rolesUserCanManage } from '@/lib/permissions';
+import { prisma } from '@/lib/prisma';
 import UsersManager from '@/components/UsersManager';
 import ParentLinksCard from '@/components/ParentLinksCard';
 
@@ -10,17 +11,34 @@ export default async function UsersPage() {
     redirect('/login');
   }
 
-  if (!hasPermission(user.role, 'users:view')) {
+  const access = await getAccess(user);
+  if (!access.can('students', 'view') && !access.can('staff', 'view')) {
     redirect('/dashboard');
   }
 
-  const creatableRoles = getCreatableRoles(user.role);
-  const canCreate = hasPermission(user.role, 'users:create');
+  const [creatableRoles, editableRoles] = await Promise.all([
+    rolesUserCanManage(user, 'create'),
+    rolesUserCanManage(user, 'edit'),
+  ]);
+  // Maxsus rolni faqat ADMIN biriktiradi (Sozlamalar → Rollar)
+  const customRoles =
+    user.role === 'ADMIN'
+      ? await prisma.customRole.findMany({
+          where: { centerId: user.centerId, archivedAt: null },
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true },
+        })
+      : null;
 
   return (
     <div className="space-y-8">
-      <UsersManager creatableRoles={creatableRoles} currentUserId={user.id} />
-      {canCreate && <ParentLinksCard />}
+      <UsersManager
+        creatableRoles={creatableRoles}
+        editableRoles={editableRoles}
+        customRoles={customRoles}
+        currentUserId={user.id}
+      />
+      {access.can('students', 'edit') && <ParentLinksCard />}
     </div>
   );
 }

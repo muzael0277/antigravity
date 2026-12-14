@@ -3,7 +3,7 @@ import { notifyOrder } from '@/lib/notify';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
 import { userInCenter } from '@/lib/tenant';
 
@@ -21,11 +21,11 @@ export async function GET() {
   if (!user || !user.centerId) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
-  if (!hasPermission(user.role, 'orders:view')) {
+  if (!(await can(user, 'orders', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
-  const canManage = hasPermission(user.role, 'orders:manage');
+  const canManage = await can(user, 'orders', 'edit');
   const centerId = user.centerId;
 
   const [orders, staff] = await Promise.all([
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'orders:manage')) {
+    if (!(await can(user, 'orders', 'create'))) {
       return NextResponse.json(
         { error: "Sizda buyruq chiqarish huquqi yo'q" },
         { status: 403 }
@@ -195,7 +195,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'orders:view')) {
+    if (!(await can(user, 'orders', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -204,7 +204,7 @@ export async function PATCH(req: NextRequest) {
 
     // Buyruq matnini tahrirlash (faqat buyruq chiqarish huquqi borlar)
     if (payload.action === 'edit') {
-      if (!hasPermission(user.role, 'orders:manage')) {
+      if (!(await can(user, 'orders', 'edit'))) {
         return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
       }
       const title = String(payload.title || '').trim().slice(0, 200);
@@ -288,7 +288,7 @@ export async function DELETE(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'orders:manage')) {
+    if (!(await can(user, 'orders', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const id = new URL(req.url).searchParams.get('id') || '';

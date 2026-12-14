@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
+import { audit } from '@/lib/audit';
+import { can } from '@/lib/permissions';
 import { parseMessageText } from '@/lib/messages-input';
 import {
   DEFAULT_TEXTS,
@@ -34,7 +36,7 @@ export async function GET() {
       updatedAt: r?.updatedAt ?? null,
     };
   });
-  return NextResponse.json({ rules, canEdit: user.role === 'ADMIN' });
+  return NextResponse.json({ rules, canEdit: await can(user, 'settings', 'edit') });
 }
 
 /** Bitta qoidani saqlash (faqat ADMIN) */
@@ -93,10 +95,23 @@ export async function PATCH(req: NextRequest) {
     minDebt,
     updatedById: user.id,
   };
+  const old = await prisma.messageRule.findUnique({
+    where: { centerId_event: { centerId: user.centerId, event } },
+  });
   await prisma.messageRule.upsert({
     where: { centerId_event: { centerId: user.centerId, event } },
     create: { centerId: user.centerId, event, ...data },
     update: data,
+  });
+  audit(user, {
+    section: 'messages',
+    action: old ? 'UPDATE' : 'CREATE',
+    entityType: 'MessageRule',
+    entityId: event,
+    summary: `Avtomatik xabar qoidasi saqlandi: ${event}`,
+    before: old,
+    after: data,
+    ignore: ['id', 'centerId', 'event', 'updatedById', 'createdAt'],
   });
   return NextResponse.json({ ok: true });
 }

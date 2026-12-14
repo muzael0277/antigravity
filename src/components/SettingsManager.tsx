@@ -2,16 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import {
   Bot,
   CheckCircle2,
   Copy,
   ExternalLink,
+  History,
   KeyRound,
   Loader2,
   MessageCircle,
   Send,
   Settings,
+  ShieldCheck,
   TriangleAlert,
   UserCog,
   Wallet,
@@ -997,6 +1000,37 @@ function BillingSettingsSection() {
 
 // ---------------- Sahifa ----------------
 
+// ---------------- Rollar va faollik tarixi (admin) ----------------
+
+function AccessLinksSection() {
+  const linkCls =
+    'flex-1 p-4 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition flex items-start gap-3';
+  return (
+    <Section
+      icon={ShieldCheck}
+      title="Xodimlar huquqlari"
+      description="Rollar bo'yicha ruxsatlarni sozlash va kim nima o'zgartirganini kuzatish."
+    >
+      <div className="flex flex-col sm:flex-row gap-3">
+        <Link href="/dashboard/settings/roles" className={linkCls}>
+          <ShieldCheck className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+          <span>
+            <span className="block font-semibold text-slate-900 text-sm">Rollar</span>
+            <span className="block text-xs text-slate-500">Huquqlar matritsasi va maxsus rollar</span>
+          </span>
+        </Link>
+        <Link href="/dashboard/audit" className={linkCls}>
+          <History className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+          <span>
+            <span className="block font-semibold text-slate-900 text-sm">Faollik tarixi</span>
+            <span className="block text-xs text-slate-500">Xodimlar amallari jurnali</span>
+          </span>
+        </Link>
+      </div>
+    </Section>
+  );
+}
+
 export default function SettingsManager({
   user,
   botUsername,
@@ -1021,6 +1055,7 @@ export default function SettingsManager({
         </p>
       </div>
 
+      {isAdmin && <AccessLinksSection />}
       <MyTelegramSection linked={!!user.telegramId} botUsername={botUsername} isAdmin={isAdmin} />
       <MyChannelsSection />
       {isAdmin && <CenterBotSection />}

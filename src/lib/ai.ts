@@ -1,7 +1,7 @@
 import { debtSummary } from '@/lib/billing-service';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { hasPermission } from '@/lib/permissions';
+import { getAccess } from '@/lib/permissions';
 import { localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
 
 export interface ProposedQuizAction {
@@ -39,6 +39,9 @@ export async function buildCenterAiContext(user: {
   const month = localMonthString(tashkentNow());
   const { start, end } = monthRangeUtc(month);
 
+  // Rollar matritsasi: kontekstga faqat ruxsat etilgan bo'limlar ma'lumoti kiradi
+  const access = await getAccess(user);
+
   const lines: string[] = [
     `Markaz: ${user.centerName}`,
     `Foydalanuvchi: ${user.fullName} (Rol: ${user.role})`,
@@ -46,7 +49,7 @@ export async function buildCenterAiContext(user: {
   ];
 
   // Moliyaviy ma'lumotlar faqat finance:view ruxsati bor rollarga
-  if (hasPermission(user.role, 'finance:view')) {
+  if (access.can('finance', 'view')) {
     const [inc, exp, debt] = await Promise.all([
       prisma.payment.aggregate({
         where: { centerId, forMonth: month },
@@ -75,7 +78,7 @@ export async function buildCenterAiContext(user: {
 
   // Guruhlar (Ustozga faqat o'z guruhlari)
   let groupsList: { id: string; name: string; courseName: string }[] = [];
-  if (hasPermission(user.role, 'groups:view')) {
+  if (access.can('groups', 'view')) {
     const groups = await prisma.group.findMany({
       where: user.role === 'TEACHER' ? { centerId, teacherId: user.id } : { centerId },
       select: {
@@ -102,7 +105,7 @@ export async function buildCenterAiContext(user: {
   }
 
   // Lidlar (Marketer / Reception / Admin / Manager)
-  if (hasPermission(user.role, 'leads:view')) {
+  if (access.can('leads', 'view')) {
     const leads = await prisma.lead.findMany({
       where: { centerId },
       select: { status: true, source: true },
@@ -118,7 +121,7 @@ export async function buildCenterAiContext(user: {
   return {
     contextText: lines.join('\n'),
     groups: groupsList,
-    canCreateQuiz: hasPermission(user.role, 'assignments:manage'),
-    canCreateOrder: hasPermission(user.role, 'orders:manage'),
+    canCreateQuiz: access.can('tests', 'create'),
+    canCreateOrder: access.can('orders', 'create'),
   };
 }

@@ -3,7 +3,7 @@ import { onAbsences } from '@/lib/messages';
 import { AttendanceStatus, HomeworkGrade } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { isDateString, localDateString, tashkentNow } from '@/lib/dates';
 import { onAttendanceSaved } from '@/lib/billing-service';
 
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'attendance:mark')) {
+  if (!(await can(user, 'attendance', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'attendance:mark')) {
+    if (!(await can(user, 'attendance', 'create'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 

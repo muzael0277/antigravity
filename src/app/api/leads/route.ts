@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { LeadSource, LeadStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { normalizeUzPhone } from '@/lib/phone';
 
 const LEAD_STATUSES = ['NEW', 'CONTACTED', 'TRIAL', 'ENROLLED', 'LOST'];
@@ -38,7 +39,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'leads:view')) {
+  if (!(await can(user, 'leads', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'leads:manage')) {
+    if (!(await can(user, 'leads', 'create'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -117,6 +118,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    audit(user, {
+      section: 'leads',
+      action: 'CREATE',
+      entityType: 'Lead',
+      entityId: lead.id,
+      summary: `Lid qo'shildi: ${lead.fullName}`,
+      after: { fullName, phone, courseName, source, notes },
+    });
     return NextResponse.json({ lead }, { status: 201 });
   } catch (error) {
     console.error('Create lead error:', error);
@@ -134,7 +143,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'leads:manage')) {
+    if (!(await can(user, 'leads', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -187,6 +196,10 @@ export async function PATCH(req: NextRequest) {
       data.source = body.source as LeadSource;
     }
 
+    const old = await prisma.lead.findFirst({
+      where: { id, centerId: user.centerId },
+      select: { fullName: true, phone: true, courseName: true, notes: true, source: true, status: true },
+    });
     const { count } = await prisma.lead.updateMany({
       where: { id, centerId: user.centerId },
       data,
@@ -194,6 +207,18 @@ export async function PATCH(req: NextRequest) {
     if (count === 0) {
       return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 });
     }
+    audit(user, {
+      section: 'leads',
+      action: 'UPDATE',
+      entityType: 'Lead',
+      entityId: id,
+      summary:
+        data.status && old && data.status !== old.status
+          ? `Lid bosqichi: ${old.fullName} — ${STATUS_LABELS[old.status] ?? old.status} → ${STATUS_LABELS[data.status] ?? data.status}`
+          : `Lid o'zgartirildi: ${data.fullName ?? old?.fullName ?? ''}`,
+      before: old,
+      after: data,
+    });
 
     const lead = await prisma.lead.findUnique({
       where: { id },
@@ -215,14 +240,26 @@ export async function DELETE(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'leads:manage')) {
+    if (!(await can(user, 'leads', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const id = new URL(req.url).searchParams.get('id') || '';
+    const old = await prisma.lead.findFirst({
+      where: { id, centerId: user.centerId },
+      select: { fullName: true, phone: true, courseName: true, source: true, status: true },
+    });
     const { count } = await prisma.lead.deleteMany({ where: { id, centerId: user.centerId } });
     if (count === 0) {
       return NextResponse.json({ error: 'Lid topilmadi' }, { status: 404 });
     }
+    audit(user, {
+      section: 'leads',
+      action: 'DELETE',
+      entityType: 'Lead',
+      entityId: id,
+      summary: `Lid o'chirildi: ${old?.fullName ?? id}`,
+      before: old,
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Delete lead error:', error);

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { parseExcelRows, pickCol } from '@/lib/excel';
 
 export async function POST(req: NextRequest) {
@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'assignments:manage')) {
+    if (!(await can(user, 'tests', 'create'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 

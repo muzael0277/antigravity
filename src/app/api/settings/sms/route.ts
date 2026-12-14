@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
+import { audit } from '@/lib/audit';
 import { maskSecret } from '@/lib/social-core';
 import { openSecret, sealSecret } from '@/lib/secret-box';
 import { DEFAULT_ESKIZ_FROM, eskizLogin, isSmsDryRun, smsConfig } from '@/lib/sms';
@@ -76,6 +77,18 @@ export async function POST(req: NextRequest) {
     create: { centerId: user.centerId, ...data },
     update: data,
   });
+  audit(user, {
+    section: 'settings',
+    action: existing ? 'UPDATE' : 'CREATE',
+    entityType: 'MessageSettings',
+    entityId: user.centerId,
+    summary: 'SMS provayder (Eskiz) kalitlari saqlandi',
+    // Parol va token qiymatlari hech qachon yozilmaydi (kalit nomi bo'yicha yashiriladi)
+    before: existing
+      ? { eskizEmail: existing.eskizEmail, eskizFrom: existing.eskizFrom, eskizPasswordSealed: existing.eskizPasswordSealed }
+      : null,
+    after: { eskizEmail: email, eskizFrom: from, eskizPasswordSealed: data.eskizPasswordSealed },
+  });
   return NextResponse.json({
     ok: true,
     message: isSmsDryRun()
@@ -91,6 +104,13 @@ export async function DELETE() {
   await prisma.messageSettings.updateMany({
     where: { centerId: user.centerId },
     data: { eskizEmail: null, eskizPasswordSealed: null, eskizTokenSealed: null, eskizTokenAt: null },
+  });
+  audit(user, {
+    section: 'settings',
+    action: 'DELETE',
+    entityType: 'MessageSettings',
+    entityId: user.centerId,
+    summary: "SMS provayder kalitlari o'chirildi",
   });
   return NextResponse.json({ ok: true });
 }

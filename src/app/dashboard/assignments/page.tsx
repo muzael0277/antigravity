@@ -1,16 +1,17 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can, getAccess } from '@/lib/permissions';
+import { canWriteAny } from '@/lib/access-core';
 import AssignmentsManager from '@/components/AssignmentsManager';
 
 export default async function AssignmentsPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
-  if (!hasPermission(user.role, 'assignments:view')) redirect('/dashboard');
+  if (!(await can(user, 'tests', 'view'))) redirect('/dashboard');
 
   return (
     <AssignmentsManager
-      canManage={hasPermission(user.role, 'assignments:manage')}
+      canManage={canWriteAny((await getAccess(user)).matrix, 'tests')}
       isParent={user.role === 'PARENT'}
     />
   );

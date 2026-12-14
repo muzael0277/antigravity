@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
 import { checkGroupRules } from '@/lib/group-rules';
 import { parseGroupPricing } from '@/lib/billing';
@@ -12,7 +13,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'groups:view')) {
+  if (!(await can(user, 'groups', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'groups', 'create'))) {
       return NextResponse.json(
         { error: "Sizda guruh yaratish huquqi yo'q" },
         { status: 403 }
@@ -185,6 +186,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    audit(user, {
+      section: 'groups',
+      action: 'CREATE',
+      entityType: 'Group',
+      entityId: group.id,
+      summary: `Guruh yaratildi: ${group.name}`,
+      after: { name, courseId, teacherId, roomId: roomId || null, branchId, daysOfWeek, startTime, endTime, ...pricing.data },
+    });
     return NextResponse.json({ group }, { status: 201 });
   } catch (error) {
     console.error('Create group error:', error);

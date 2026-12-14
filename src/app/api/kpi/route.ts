@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { isMonthString, localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
 
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!user || !user.centerId) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
-  if (!hasPermission(user.role, 'kpi:view')) {
+  if (!(await can(user, 'kpi', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     ? rawMonth
     : localMonthString(tashkentNow());
   const { start, end } = monthRangeUtc(month);
-  const canManage = hasPermission(user.role, 'kpi:manage');
+  const canManage = await can(user, 'kpi', 'create');
   const centerId = user.centerId;
 
   const staff = await prisma.user.findMany({
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'kpi:manage')) {
+    if (!(await can(user, 'kpi', 'create'))) {
       return NextResponse.json(
         { error: "Sizda KPI belgilash huquqi yo'q" },
         { status: 403 }

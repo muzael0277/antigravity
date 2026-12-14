@@ -11,7 +11,7 @@ async function findOwn(id: string, centerId: string) {
 
 /** Matn, kanal, rejalashtirish. Nashr qilingan post o'zgarmaydi. */
 export async function PATCH(req: NextRequest, { params }: Ctx) {
-  const user = await requireAiChatUser();
+  const user = await requireAiChatUser('edit');
   if (!user) return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 });
   const { id } = await params;
   const post = await findOwn(id, user.centerId!);
@@ -46,7 +46,7 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
 
 /** Qoralamani o'chirish. Joylanayotgan postni o'chirib bo'lmaydi. */
 export async function DELETE(_req: NextRequest, { params }: Ctx) {
-  const user = await requireAiChatUser();
+  const user = await requireAiChatUser('archive');
   if (!user) return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 });
   const { id } = await params;
   const post = await findOwn(id, user.centerId!);

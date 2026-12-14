@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { canManageSalaries, isMonth } from '@/lib/salary';
+import { isMonth } from '@/lib/salary';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { SalaryError, paySalary } from '@/lib/salary-service';
 import { isDateString } from '@/lib/dates';
 import { MAX_MONEY, cleanText, parseMoney } from '@/lib/validate';
@@ -15,7 +17,7 @@ export async function POST(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!canManageSalaries(user.role)) {
+    if (!(await can(user, 'salaries', 'create'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const body = await req.json().catch(() => ({}));
@@ -43,6 +45,14 @@ export async function POST(req: NextRequest) {
       paidOn: body.paidOn || null,
       note: cleanText(body.note, 150),
       confirmOverpay: body.confirmOverpay === true,
+    });
+    audit(user, {
+      section: 'salaries',
+      action: 'CREATE',
+      entityType: 'Expense',
+      entityId: result.expense.id,
+      summary: `Ish haqi to'landi: ${result.expense.title}, ${amount.toLocaleString('ru-RU')} so'm`,
+      after: { userId, month: body.month, amount, paidOn: body.paidOn || null, overpay: body.confirmOverpay === true },
     });
     return NextResponse.json(result, { status: 201 });
   } catch (error) {

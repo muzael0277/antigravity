@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
+import { audit } from '@/lib/audit';
 import { parseTemplateInput } from '@/lib/messages-input';
 
 export async function GET() {
@@ -15,7 +16,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const { user, error } = await requireMessagesUser();
+  const { user, error } = await requireMessagesUser({ action: 'edit' });
   if (error) return error;
   const parsed = parseTemplateInput(await req.json().catch(() => ({})));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
@@ -33,6 +34,14 @@ export async function POST(req: NextRequest) {
   const template = await prisma.messageTemplate.create({
     data: { centerId: user.centerId, name: parsed.name, text: parsed.text, createdById: user.id },
     select: { id: true, name: true, text: true, updatedAt: true },
+  });
+  audit(user, {
+    section: 'messages',
+    action: 'CREATE',
+    entityType: 'MessageTemplate',
+    entityId: template.id,
+    summary: `SMS shablon qo'shildi: ${template.name}`,
+    after: { name: template.name, text: template.text },
   });
   return NextResponse.json({ template }, { status: 201 });
 }

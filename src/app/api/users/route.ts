@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
-import { getCreatableRoles, hasPermission } from '@/lib/permissions';
+import { getAccess, rolesUserCanManage } from '@/lib/permissions';
+import { canHaveCustomRole, userSection } from '@/lib/access-core';
+import { audit } from '@/lib/audit';
 import { branchInCenter } from '@/lib/tenant';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
 import { isValidBirthDate } from '@/lib/sms-core';
@@ -14,17 +16,27 @@ export async function GET() {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(currentUser.role, 'users:view')) {
+  const access = await getAccess(currentUser);
+  const seeStudents = access.can('students', 'view');
+  const seeStaff = access.can('staff', 'view');
+  if (!seeStudents && !seeStaff) {
     return NextResponse.json(
       { error: "Sizda foydalanuvchilarni ko'rish huquqi yo'q" },
       { status: 403 }
     );
   }
+  const STUDENT_ROLES: Role[] = ['STUDENT', 'PARENT'];
 
-  // Multi-tenant: faqat joriy markaz (centerId) foydalanuvchilari olinadi
+  // Multi-tenant: faqat joriy markaz (centerId) foydalanuvchilari olinadi.
+  // Rollar matritsasi: faqat ko'rish huquqi bor turdagi foydalanuvchilar.
   const [users, branches] = await Promise.all([
     prisma.user.findMany({
-      where: { centerId: currentUser.centerId },
+      where: {
+        centerId: currentUser.centerId,
+        ...(seeStudents && seeStaff
+          ? {}
+          : { role: seeStudents ? { in: STUDENT_ROLES } : { notIn: STUDENT_ROLES } }),
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -35,6 +47,8 @@ export async function GET() {
         isActive: true,
         createdAt: true,
         birthDate: true,
+        customRoleId: true,
+        customRole: { select: { id: true, name: true, archivedAt: true } },
         branch: {
           select: { id: true, name: true },
         },
@@ -57,7 +71,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(currentUser.role, 'users:create')) {
+    const allowedRoles = await rolesUserCanManage(currentUser, 'create');
+    if (allowedRoles.length === 0) {
       return NextResponse.json(
         { error: "Sizda yangi foydalanuvchi qo'shish huquqi yo'q" },
         { status: 403 }
@@ -95,7 +110,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const allowedRoles = getCreatableRoles(currentUser.role);
     if (!allowedRoles.includes(role)) {
       return NextResponse.json(
         { error: `Sizda "${role}" rolini yaratish huquqi yo'q` },
@@ -156,6 +170,20 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    audit(currentUser, {
+      section: userSection(newUser.role),
+      action: 'CREATE',
+      entityType: 'User',
+      entityId: newUser.id,
+      summary: `Foydalanuvchi qo'shildi: ${newUser.fullName} (${newUser.role})`,
+      after: {
+        fullName: newUser.fullName,
+        phone: newUser.phone,
+        email: newUser.email,
+        role: newUser.role,
+        branchId: branchId || null,
+      },
+    });
     return NextResponse.json({ user: newUser }, { status: 201 });
   } catch (error) {
     console.error('Create user error:', error);
@@ -176,7 +204,8 @@ export async function PATCH(req: NextRequest) {
     if (!currentUser || !currentUser.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(currentUser.role, 'users:create')) {
+    const access = await getAccess(currentUser);
+    if (!access.can('students', 'edit') && !access.can('staff', 'edit')) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -184,13 +213,24 @@ export async function PATCH(req: NextRequest) {
     const id = String(body.id || '');
     const target = await prisma.user.findFirst({
       where: { id, centerId: currentUser.centerId },
-      select: { id: true, role: true, phone: true, email: true, sessionVersion: true },
+      select: {
+        id: true,
+        role: true,
+        phone: true,
+        email: true,
+        sessionVersion: true,
+        fullName: true,
+        branchId: true,
+        isActive: true,
+        birthDate: true,
+        customRoleId: true,
+      },
     });
     if (!target) {
       return NextResponse.json({ error: 'Foydalanuvchi topilmadi' }, { status: 404 });
     }
 
-    const allowedRoles = getCreatableRoles(currentUser.role);
+    const allowedRoles = await rolesUserCanManage(currentUser, 'edit');
     const isSelf = target.id === currentUser.id;
     if (!isSelf && !allowedRoles.includes(target.role)) {
       return NextResponse.json(
@@ -209,6 +249,7 @@ export async function PATCH(req: NextRequest) {
       passwordHash?: string;
       sessionVersion?: number;
       birthDate?: string | null;
+      customRoleId?: string | null;
     } = {};
 
     // Tug'ilgan sana (ixtiyoriy, YYYY-MM-DD): tug'ilgan kun tabrigi uchun
@@ -293,7 +334,42 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         );
       }
+      // Faolsizlantirish / qayta faollashtirish = "Arxivlash" huquqi
+      if (
+        Boolean(body.isActive) !== target.isActive &&
+        !isSelf &&
+        !(await rolesUserCanManage(currentUser, 'archive')).includes(target.role)
+      ) {
+        return NextResponse.json({ error: "Faolsizlantirish huquqingiz yo'q" }, { status: 403 });
+      }
       data.isActive = Boolean(body.isActive);
+    }
+
+    // Maxsus rol (Rollar): faqat ADMIN biriktiradi, faqat xodimga (ADMIN emas)
+    if (body.customRoleId !== undefined && (body.customRoleId || null) !== target.customRoleId) {
+      if (currentUser.role !== 'ADMIN') {
+        return NextResponse.json({ error: 'Maxsus rolni faqat admin biriktiradi' }, { status: 403 });
+      }
+      const customRoleId = body.customRoleId ? String(body.customRoleId) : null;
+      const finalRole = data.role ?? target.role;
+      if (customRoleId) {
+        if (!canHaveCustomRole(finalRole)) {
+          return NextResponse.json(
+            { error: "Maxsus rol faqat xodimga (admin, o'quvchi va ota-onadan tashqari) biriktiriladi" },
+            { status: 400 }
+          );
+        }
+        const cr = await prisma.customRole.findFirst({
+          where: { id: customRoleId, centerId: currentUser.centerId, archivedAt: null },
+          select: { id: true },
+        });
+        if (!cr) return NextResponse.json({ error: 'Maxsus rol topilmadi' }, { status: 400 });
+      }
+      data.customRoleId = customRoleId;
+    }
+    // Rol xodim bo'lmagan rolga o'zgarsa, maxsus rol olib tashlanadi
+    if (data.role && !canHaveCustomRole(data.role) && (data.customRoleId ?? target.customRoleId)) {
+      data.customRoleId = null;
     }
 
     if (body.password) {
@@ -331,8 +407,23 @@ export async function PATCH(req: NextRequest) {
         isActive: true,
         createdAt: true,
         birthDate: true,
+        customRoleId: true,
+        customRole: { select: { id: true, name: true, archivedAt: true } },
         branch: { select: { id: true, name: true } },
       },
+    });
+
+    const archived = data.isActive !== undefined && data.isActive !== target.isActive;
+    audit(currentUser, {
+      section: userSection(target.role),
+      action: archived ? (data.isActive ? 'RESTORE' : 'ARCHIVE') : 'UPDATE',
+      entityType: 'User',
+      entityId: target.id,
+      summary: `${archived ? (data.isActive ? 'Faollashtirildi' : 'Faolsizlantirildi') : "Foydalanuvchi o'zgartirildi"}: ${updated.fullName}`,
+      before: { ...target, ...(data.passwordHash ? { passwordHash: 'old' } : {}) },
+      // Parol o'zgarsa faqat belgisi qoladi (qiymat yo'q, ikkala tomonda ham [yashirin])
+      after: { ...data, ...(data.passwordHash ? { passwordHash: 'changed' } : {}) },
+      ignore: ['id', 'sessionVersion'],
     });
 
     return NextResponse.json({ user: updated });

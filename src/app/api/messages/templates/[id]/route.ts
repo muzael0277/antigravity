@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
+import { audit } from '@/lib/audit';
 import { parseTemplateInput } from '@/lib/messages-input';
 
 export async function PATCH(req: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireMessagesUser();
+  const { user, error } = await requireMessagesUser({ action: 'edit' });
   if (error) return error;
   const { id } = await context.params;
   const existing = await prisma.messageTemplate.findFirst({
     where: { id, centerId: user.centerId },
-    select: { id: true },
+    select: { id: true, name: true, text: true },
   });
   if (!existing) return NextResponse.json({ error: 'Shablon topilmadi' }, { status: 404 });
 
@@ -26,14 +27,35 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     data: { name: parsed.name, text: parsed.text },
     select: { id: true, name: true, text: true, updatedAt: true },
   });
+  audit(user, {
+    section: 'messages',
+    action: 'UPDATE',
+    entityType: 'MessageTemplate',
+    entityId: id,
+    summary: `SMS shablon o'zgartirildi: ${template.name}`,
+    before: { name: existing.name, text: existing.text },
+    after: { name: template.name, text: template.text },
+  });
   return NextResponse.json({ template });
 }
 
 export async function DELETE(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const { user, error } = await requireMessagesUser();
+  const { user, error } = await requireMessagesUser({ action: 'archive' });
   if (error) return error;
   const { id } = await context.params;
+  const old = await prisma.messageTemplate.findFirst({
+    where: { id, centerId: user.centerId },
+    select: { name: true, text: true },
+  });
   const res = await prisma.messageTemplate.deleteMany({ where: { id, centerId: user.centerId } });
   if (res.count === 0) return NextResponse.json({ error: 'Shablon topilmadi' }, { status: 404 });
+  audit(user, {
+    section: 'messages',
+    action: 'DELETE',
+    entityType: 'MessageTemplate',
+    entityId: id,
+    summary: `SMS shablon o'chirildi: ${old?.name ?? id}`,
+    before: old,
+  });
   return NextResponse.json({ ok: true });
 }

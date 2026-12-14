@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getExamForEdit, saveExam } from '@/lib/exam-service';
+import { examAuditSnapshot, getExamForEdit, saveExam } from '@/lib/exam-service';
+import { audit } from '@/lib/audit';
 import { currentExamUser, readJson, serverError, svcResponse, unauthorized } from '@/lib/exam-http';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -24,7 +25,21 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     const { id } = await ctx.params;
     const body = await readJson(req);
     if (!body) return NextResponse.json({ error: "So'rov formati noto'g'ri" }, { status: 400 });
-    return svcResponse(await saveExam(user, body, id));
+    const before = await examAuditSnapshot(user.centerId, id);
+    const result = await saveExam(user, body, id);
+    if (result.ok) {
+      const after = await examAuditSnapshot(user.centerId, id);
+      audit(user, {
+        section: 'tests',
+        action: 'UPDATE',
+        entityType: 'Assignment',
+        entityId: id,
+        summary: `Onlayn test o'zgartirildi: ${after?.title ?? ''}`,
+        before,
+        after,
+      });
+    }
+    return svcResponse(result);
   } catch (err) {
     return serverError('Exam update', err);
   }

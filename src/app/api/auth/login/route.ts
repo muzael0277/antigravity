@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyPassword } from '@/lib/auth';
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rate-limit';
+import { audit } from '@/lib/audit';
 
 function normalizePhone(value: string) {
   return value.replace(/[\s()-]/g, '').trim();
@@ -71,6 +72,20 @@ export async function POST(req: NextRequest) {
     });
 
     response.cookies.set(AUTH_COOKIE_NAME, token, AUTH_COOKIE_OPTIONS);
+
+    // Faollik tarixi: muvaffaqiyatli kirish (faqat xodimlar; o'quvchi/ota-ona kirishlari yozilmaydi)
+    if (user.centerId && user.role !== 'STUDENT' && user.role !== 'PARENT') {
+      audit(
+        { id: user.id, role: user.role, centerId: user.centerId, fullName: user.fullName },
+        {
+          section: 'auth',
+          action: 'LOGIN',
+          entityType: 'User',
+          entityId: user.id,
+          summary: `Tizimga kirdi (${isEmail ? 'email' : 'telefon'} va parol)`,
+        }
+      );
+    }
 
     return response;
   } catch (error) {

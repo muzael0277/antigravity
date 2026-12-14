@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can, getAccess, type Action } from '@/lib/permissions';
+import { canWriteAny } from '@/lib/access-core';
+import { audit } from '@/lib/audit';
 import { isYmd } from '@/lib/billing';
 import {
   BillingError,
@@ -24,7 +26,7 @@ export async function GET(
   if (!user || !user.centerId) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
-  if (!hasPermission(user.role, 'finance:view')) {
+  if (!(await can(user, 'finance', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
   const { id } = await context.params;
@@ -32,6 +34,17 @@ export async function GET(
   if (!ledger) return NextResponse.json({ error: "O'quvchi topilmadi" }, { status: 404 });
   return NextResponse.json(ledger);
 }
+
+/** Har bir amal uchun Moliya bo'limidagi kerakli huquq */
+const ACTION_RIGHT: Record<string, Action> = {
+  manualCharge: 'create',
+  cancelCharge: 'archive',
+  refundPayment: 'archive',
+  freeze: 'edit',
+  cancelFreeze: 'edit',
+  setPrice: 'edit',
+  removePrice: 'edit',
+};
 
 /**
  * Amallar (body.action):
@@ -52,18 +65,21 @@ export async function POST(
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'finance:manage')) {
+    if (!canWriteAny((await getAccess(user)).matrix, 'finance')) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const centerId = user.centerId;
     const { id: studentId } = await context.params;
     const student = await prisma.user.findFirst({
       where: { id: studentId, centerId, role: 'STUDENT' },
-      select: { id: true },
+      select: { id: true, fullName: true },
     });
     if (!student) return NextResponse.json({ error: "O'quvchi topilmadi" }, { status: 404 });
 
     const body = await req.json();
+    if (!(await can(user, 'finance', ACTION_RIGHT[String(body.action)] ?? 'edit'))) {
+      return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
+    }
     const groupInCenter = async (groupId: string) =>
       !!(await prisma.group.findFirst({ where: { id: groupId, centerId }, select: { id: true } }));
 
@@ -79,23 +95,41 @@ export async function POST(
           return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 400 });
         }
         const charge = await manualCharge({ centerId, studentId, amount, comment, groupId, actorId: user.id });
+        audit(user, {
+          section: 'finance',
+          action: 'CREATE',
+          entityType: 'Charge',
+          entityId: charge.id,
+          summary: `Qo'lda hisob (balansdan yechish): ${student.fullName}, ${amount.toLocaleString('ru-RU')} so'm`,
+          after: { studentId, amount, comment, groupId, kind: 'MANUAL' },
+        });
         return NextResponse.json({ charge }, { status: 201 });
       }
       case 'cancelCharge': {
         const chargeId = String(body.chargeId || '');
         const owned = await prisma.charge.findFirst({
           where: { id: chargeId, centerId, studentId },
-          select: { id: true },
+          select: { id: true, status: true, amount: true, kind: true, period: true, comment: true },
         });
         if (!owned) return NextResponse.json({ error: 'Hisob topilmadi' }, { status: 404 });
-        await cancelCharge(centerId, chargeId, user.id, cleanText(body.reason, 500));
+        const reason = cleanText(body.reason, 500);
+        await cancelCharge(centerId, chargeId, user.id, reason);
+        audit(user, {
+          section: 'finance',
+          action: 'CANCEL',
+          entityType: 'Charge',
+          entityId: chargeId,
+          summary: `Hisob bekor qilindi: ${student.fullName}, ${owned.amount.toLocaleString('ru-RU')} so'm${owned.period ? ` (${owned.period})` : ''}`,
+          before: { status: owned.status, comment: owned.comment },
+          after: { status: 'CANCELLED', comment: reason ?? owned.comment },
+        });
         return NextResponse.json({ ok: true });
       }
       case 'refundPayment': {
         const paymentId = String(body.paymentId || '');
         const owned = await prisma.payment.findFirst({
           where: { id: paymentId, centerId, studentId },
-          select: { id: true },
+          select: { id: true, refundedAmount: true, refundNote: true },
         });
         if (!owned) return NextResponse.json({ error: "To'lov topilmadi" }, { status: 404 });
         const amount =
@@ -110,6 +144,15 @@ export async function POST(
           paymentId,
           amount,
           note: cleanText(body.note, 500),
+        });
+        audit(user, {
+          section: 'finance',
+          action: 'REFUND',
+          entityType: 'Payment',
+          entityId: paymentId,
+          summary: `To'lov qaytarildi: ${student.fullName}, ${(payment.refundedAmount - owned.refundedAmount).toLocaleString('ru-RU')} so'm`,
+          before: { refundedAmount: owned.refundedAmount, refundNote: owned.refundNote },
+          after: { refundedAmount: payment.refundedAmount, refundNote: payment.refundNote },
         });
         return NextResponse.json({ payment });
       }
@@ -128,16 +171,33 @@ export async function POST(
           reason: cleanText(body.reason, 500),
           actorId: user.id,
         });
+        audit(user, {
+          section: 'finance',
+          action: 'CREATE',
+          entityType: 'GroupFreeze',
+          entityId: freeze.id,
+          summary: `Muzlatish: ${student.fullName}, ${fromDate} — ${toDate}`,
+          after: { groupId, fromDate, toDate, reason: freeze.reason },
+        });
         return NextResponse.json({ freeze }, { status: 201 });
       }
       case 'cancelFreeze': {
         const freezeId = String(body.freezeId || '');
         const owned = await prisma.groupFreeze.findFirst({
           where: { id: freezeId, centerId, studentId },
-          select: { id: true },
+          select: { id: true, fromDate: true, toDate: true, cancelledAt: true },
         });
         if (!owned) return NextResponse.json({ error: 'Muzlatish topilmadi' }, { status: 404 });
         await cancelFreeze(centerId, freezeId, user.id);
+        audit(user, {
+          section: 'finance',
+          action: 'CANCEL',
+          entityType: 'GroupFreeze',
+          entityId: freezeId,
+          summary: `Muzlatish bekor qilindi: ${student.fullName}, ${owned.fromDate} — ${owned.toDate}`,
+          before: { cancelledAt: owned.cancelledAt },
+          after: { cancelledAt: new Date() },
+        });
         return NextResponse.json({ ok: true });
       }
       case 'setPrice': {
@@ -179,13 +239,33 @@ export async function POST(
             createdById: user.id,
           },
         });
+        audit(user, {
+          section: 'finance',
+          action: 'CREATE',
+          entityType: 'StudentPrice',
+          entityId: price.id,
+          summary: `Shaxsiy narx/chegirma: ${student.fullName}`,
+          after: price,
+          ignore: ['id', 'centerId', 'createdById', 'createdAt'],
+        });
         return NextResponse.json({ price }, { status: 201 });
       }
       case 'removePrice': {
+        const priceId = String(body.priceId || '');
+        const old = await prisma.studentPrice.findFirst({ where: { id: priceId, centerId, studentId } });
         const { count } = await prisma.studentPrice.deleteMany({
-          where: { id: String(body.priceId || ''), centerId, studentId },
+          where: { id: priceId, centerId, studentId },
         });
         if (count === 0) return NextResponse.json({ error: 'Narx topilmadi' }, { status: 404 });
+        audit(user, {
+          section: 'finance',
+          action: 'DELETE',
+          entityType: 'StudentPrice',
+          entityId: priceId,
+          summary: `Shaxsiy narx olib tashlandi: ${student.fullName}`,
+          before: old,
+          ignore: ['id', 'centerId', 'createdById', 'createdAt'],
+        });
         return NextResponse.json({ ok: true });
       }
       default:

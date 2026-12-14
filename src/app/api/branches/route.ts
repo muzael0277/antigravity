@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'branches:manage')) {
+    if (!(await can(user, 'branches', 'create'))) {
       return NextResponse.json(
         { error: "Sizda filial qo'shish huquqi yo'q" },
         { status: 403 }
@@ -71,6 +72,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    audit(user, {
+      section: 'branches',
+      action: 'CREATE',
+      entityType: 'Branch',
+      entityId: branch.id,
+      summary: `Filial qo'shildi: ${branch.name}`,
+      after: { name: branch.name, address: branch.address, phone: branch.phone },
+    });
     return NextResponse.json({ branch }, { status: 201 });
   } catch (error) {
     console.error('Create branch error:', error);
@@ -87,7 +96,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'branches:manage')) {
+    if (!(await can(user, 'branches', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -110,17 +119,31 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: `"${name}" nomli filial allaqachon mavjud` }, { status: 409 });
     }
 
+    const old = await prisma.branch.findFirst({
+      where: { id, centerId: user.centerId },
+      select: { name: true, address: true, phone: true },
+    });
+    const newData = {
+      name: name.slice(0, 120),
+      address: body.address ? String(body.address).trim().slice(0, 300) : null,
+      phone: body.phone ? String(body.phone).trim().slice(0, 40) : null,
+    };
     const { count } = await prisma.branch.updateMany({
       where: { id, centerId: user.centerId },
-      data: {
-        name: name.slice(0, 120),
-        address: body.address ? String(body.address).trim().slice(0, 300) : null,
-        phone: body.phone ? String(body.phone).trim().slice(0, 40) : null,
-      },
+      data: newData,
     });
     if (count === 0) {
       return NextResponse.json({ error: 'Filial topilmadi' }, { status: 404 });
     }
+    audit(user, {
+      section: 'branches',
+      action: 'UPDATE',
+      entityType: 'Branch',
+      entityId: id,
+      summary: `Filial o'zgartirildi: ${newData.name}`,
+      before: old,
+      after: newData,
+    });
 
     const branch = await prisma.branch.findUnique({
       where: { id },
@@ -139,7 +162,7 @@ export async function DELETE(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'branches:manage')) {
+    if (!(await can(user, 'branches', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -162,6 +185,14 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.branch.delete({ where: { id: branch.id } });
+    audit(user, {
+      section: 'branches',
+      action: 'DELETE',
+      entityType: 'Branch',
+      entityId: branch.id,
+      summary: `Filial o'chirildi: ${branch.name}`,
+      before: { name: branch.name, address: branch.address, phone: branch.phone },
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Delete branch error:', error);

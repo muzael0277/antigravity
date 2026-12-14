@@ -3,6 +3,7 @@ import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
 import { toolNamesFor } from '@/lib/social-policy';
+import type { Matrix } from '@/lib/access-core';
 
 /**
  * AI agent funksiyalari. Har bir funksiya:
@@ -13,7 +14,8 @@ import { toolNamesFor } from '@/lib/social-policy';
 
 export interface Identity {
   centerId: string;
-  user: { id: string; role: Role; fullName: string } | null;
+  /** `access`: markazning rollar matritsasi (bo'lmasa standart huquqlar) */
+  user: { id: string; role: Role; fullName: string; access?: Matrix | null } | null;
 }
 
 type Json = Record<string, unknown>;
@@ -26,7 +28,7 @@ const GRADE_UZ: Record<string, string> = { EXCELLENT: "a'lo", GOOD: 'yaxshi', UN
 
 /** Funksiyalar ro'yxati (modelga beriladi) */
 export function toolDeclarations(identity: Identity) {
-  const names = new Set(toolNamesFor(identity.user?.role ?? null));
+  const names = new Set(toolNamesFor(identity.user?.role ?? null, identity.user?.access));
   const all: { name: string; description: string; properties?: Json; required?: string[] }[] = [
     { name: 'get_my_schedule', description: "Mening guruhlarim va dars jadvalim" },
     { name: 'get_my_attendance', description: "Mening so'nggi darslardagi davomatim va baholarim" },
@@ -84,7 +86,7 @@ export function geminiFunctionDeclarations(identity: Identity) {
 
 /** Funksiyani ishga tushirish: avval ruxsat, keyin ma'lumot */
 export async function runTool(name: string, args: Record<string, unknown>, identity: Identity): Promise<Json> {
-  const allowed = toolNamesFor(identity.user?.role ?? null);
+  const allowed = toolNamesFor(identity.user?.role ?? null, identity.user?.access);
   if (!allowed.includes(name)) return { error: "Bu ma'lumot sizning hisobingiz uchun mavjud emas." };
   const str = (v: unknown) => String(v ?? '').trim().slice(0, 80);
   try {

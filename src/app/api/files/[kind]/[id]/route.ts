@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { fileResponse, readCenterUpload, UploadError } from '@/lib/uploads';
 import { AUDIO_MIMES, IMAGE_MIMES, canViewExamMedia } from '@/lib/exam-service';
 import { inlineMediaResponse } from '@/lib/exam-http';
@@ -33,9 +33,9 @@ export async function GET(
 
   try {
     if (kind === 'order') {
-      if (!hasPermission(user.role, 'orders:view')) return forbidden();
+      if (!(await can(user, 'orders', 'view'))) return forbidden();
       const order = await prisma.directorOrder.findFirst({
-        where: hasPermission(user.role, 'orders:manage')
+        where: (await can(user, 'orders', 'edit'))
           ? { id, centerId }
           : {
               id,
@@ -54,7 +54,7 @@ export async function GET(
     }
 
     if (kind === 'chat') {
-      if (!hasPermission(user.role, 'chat:use')) return forbidden();
+      if (!(await can(user, 'chat', 'view'))) return forbidden();
       const msg = await prisma.chatMessage.findFirst({
         where: { id, centerId },
         select: {
@@ -74,7 +74,7 @@ export async function GET(
     }
 
     if (kind === 'assignment') {
-      if (!hasPermission(user.role, 'assignments:view')) return forbidden();
+      if (!(await can(user, 'tests', 'view'))) return forbidden();
       const a = await prisma.assignment.findFirst({
         where: { id, centerId },
         select: {
@@ -90,7 +90,7 @@ export async function GET(
       if (user.role === 'TEACHER') allowed = a.group.teacherId === user.id;
       else if (user.role === 'STUDENT') allowed = enrolled.has(user.id);
       else if (user.role === 'PARENT') allowed = (await childIds()).some((c) => enrolled.has(c));
-      else allowed = hasPermission(user.role, 'assignments:manage');
+      else allowed = (await can(user, 'tests', 'edit'));
       if (!allowed) return forbidden();
       const buf = await readCenterUpload(centerId, a.attachmentPath);
       return fileResponse(buf, a.attachmentName || 'vazifa', a.attachmentMime);
@@ -112,7 +112,7 @@ export async function GET(
       if (user.role === 'STUDENT') allowed = s.studentId === user.id;
       else if (user.role === 'PARENT') allowed = (await childIds()).includes(s.studentId);
       else if (user.role === 'TEACHER') allowed = s.assignment.group.teacherId === user.id;
-      else allowed = hasPermission(user.role, 'assignments:manage');
+      else allowed = (await can(user, 'tests', 'edit'));
       if (!allowed) return forbidden();
       const buf = await readCenterUpload(centerId, s.filePath);
       return fileResponse(buf, s.fileName || 'javob', s.mimeType);

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { CONTACT_STATUSES, type ContactStatus } from '@/lib/billing';
 import { listDebtors } from '@/lib/billing-service';
 import { cleanText } from '@/lib/validate';
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
   if (!user || !user.centerId) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
-  if (!hasPermission(user.role, 'finance:view')) {
+  if (!(await can(user, 'debtors', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
   const { searchParams } = new URL(req.url);
@@ -44,7 +45,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'finance:manage')) {
+    if (!(await can(user, 'debtors', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const body = await req.json();
@@ -57,16 +58,29 @@ export async function PATCH(req: NextRequest) {
     }
     const student = await prisma.user.findFirst({
       where: { id: studentId, centerId: user.centerId, role: 'STUDENT' },
-      select: { id: true },
+      select: { id: true, fullName: true },
     });
     if (!student) {
       return NextResponse.json({ error: "O'quvchi topilmadi" }, { status: 404 });
     }
     const note = cleanText(body.note, 1000);
+    const old = await prisma.debtorNote.findUnique({
+      where: { centerId_studentId: { centerId: user.centerId, studentId } },
+      select: { contactStatus: true, note: true },
+    });
     const saved = await prisma.debtorNote.upsert({
       where: { centerId_studentId: { centerId: user.centerId, studentId } },
       update: { contactStatus, note, updatedById: user.id },
       create: { centerId: user.centerId, studentId, contactStatus, note, updatedById: user.id },
+    });
+    audit(user, {
+      section: 'debtors',
+      action: old ? 'UPDATE' : 'CREATE',
+      entityType: 'DebtorNote',
+      entityId: saved.id,
+      summary: `Qarzdor izohi: ${student.fullName} (${contactStatus})`,
+      before: old,
+      after: { contactStatus, note },
     });
     return NextResponse.json({ note: saved });
   } catch (error) {

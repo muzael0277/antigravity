@@ -44,7 +44,7 @@ export async function GET() {
 
 /** AI qoralama yaratadi. Hech narsa joylanmaydi. */
 export async function POST(req: NextRequest) {
-  const user = await requireAiChatUser();
+  const user = await requireAiChatUser('create');
   if (!user) return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   if (!isContentKind(body.kind)) return NextResponse.json({ error: "Kanal turini tanlang" }, { status: 400 });

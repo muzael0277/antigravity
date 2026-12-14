@@ -2,7 +2,8 @@ import { parseCoursePricing } from '@/lib/billing';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { branchInCenter } from '@/lib/tenant';
 
 export async function GET() {
@@ -11,7 +12,8 @@ export async function GET() {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'groups:view')) {
+  // Ro'yxat guruh formalari uchun ham kerak: kurs yoki guruh ko'rish huquqi yetarli
+  if (!(await can(user, 'courses', 'view')) && !(await can(user, 'groups', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -34,7 +36,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'courses', 'create'))) {
       return NextResponse.json(
         { error: "Sizda kurs yaratish huquqi yo'q" },
         { status: 403 }
@@ -89,6 +91,15 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    audit(user, {
+      section: 'courses',
+      action: 'CREATE',
+      entityType: 'Course',
+      entityId: course.id,
+      summary: `Kurs qo'shildi: ${course.name}`,
+      after: course,
+      ignore: ['id', 'centerId', 'createdAt', 'branch', '_count'],
+    });
     return NextResponse.json({ course }, { status: 201 });
   } catch (error) {
     console.error('Create course error:', error);
@@ -105,7 +116,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'courses', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -139,6 +150,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: `"${name}" nomli kurs allaqachon mavjud` }, { status: 409 });
     }
 
+    const beforeRow = await prisma.course.findFirst({ where: { id, centerId: user.centerId } });
     const { count } = await prisma.course.updateMany({
       where: { id, centerId: user.centerId },
       data: {
@@ -160,6 +172,16 @@ export async function PATCH(req: NextRequest) {
         _count: { select: { groups: true } },
       },
     });
+    audit(user, {
+      section: 'courses',
+      action: 'UPDATE',
+      entityType: 'Course',
+      entityId: id,
+      summary: `Kurs o'zgartirildi: ${course?.name ?? name}`,
+      before: beforeRow,
+      after: course,
+      ignore: ['id', 'centerId', 'createdAt', 'branch', '_count'],
+    });
     return NextResponse.json({ course });
   } catch (error) {
     console.error('Update course error:', error);
@@ -173,7 +195,7 @@ export async function DELETE(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'courses', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -193,6 +215,15 @@ export async function DELETE(req: NextRequest) {
     }
 
     await prisma.course.delete({ where: { id: course.id } });
+    audit(user, {
+      section: 'courses',
+      action: 'DELETE',
+      entityType: 'Course',
+      entityId: course.id,
+      summary: `Kurs o'chirildi: ${course.name}`,
+      before: course,
+      ignore: ['id', 'centerId', '_count'],
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Delete course error:', error);

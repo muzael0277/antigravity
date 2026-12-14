@@ -37,7 +37,7 @@ export async function GET() {
 
 /** Qabul qiluvchilar sonini oldindan hisoblash (hech narsa yuborilmaydi) */
 export async function POST(req: NextRequest) {
-  const { user, error } = await requireMessagesUser();
+  const { user, error } = await requireMessagesUser({ action: 'create' });
   if (error) return error;
   const body = await req.json().catch(() => ({}));
   const parsed = parseAudience(body.audience);

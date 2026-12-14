@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -9,7 +9,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'users:view')) {
+  if (!(await can(user, 'students', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'users:create')) {
+    if (!(await can(user, 'students', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -99,7 +99,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'users:create')) {
+  if (!(await can(user, 'students', 'edit'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 

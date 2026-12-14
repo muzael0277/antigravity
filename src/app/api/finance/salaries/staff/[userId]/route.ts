@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { canOpenPayroll, canViewAllPayroll, isMonth } from '@/lib/salary';
+import { isMonth } from '@/lib/salary';
+import { can } from '@/lib/permissions';
 import { currentMonth, getPayrollDetail } from '@/lib/salary-service';
 
 /** Xodimning oy bo'yicha tafsiloti: guruhlar bo'yicha hisob, to'lovlar, stavkalar */
@@ -10,7 +11,8 @@ export async function GET(req: NextRequest, context: { params: Promise<{ userId:
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
   const { userId } = await context.params;
-  if (!canOpenPayroll(user.role) || (!canViewAllPayroll(user.role) && userId !== user.id)) {
+  const viewAll = await can(user, 'salaries', 'view');
+  if (!viewAll && !(user.role === 'TEACHER' && userId === user.id)) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
   const raw = new URL(req.url).searchParams.get('month');

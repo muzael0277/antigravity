@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { normalizeQuizQuestions } from '@/lib/quiz';
 
 export async function POST(req: NextRequest) {
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
 
     // 1. Onlayn testni bazaga saqlash
     if (action.type === 'CREATE_QUIZ') {
-      if (!hasPermission(user.role, 'assignments:manage')) {
+      if (!(await can(user, 'tests', 'create'))) {
         return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
       }
       const groupId = String(action.groupId || '');
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Direktor buyrug'ini yuborish
     if (action.type === 'CREATE_ORDER') {
-      if (!hasPermission(user.role, 'orders:manage')) {
+      if (!(await can(user, 'orders', 'create'))) {
         return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
       }
       const title = String(action.title || '').trim();

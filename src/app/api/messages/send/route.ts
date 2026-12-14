@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
+import { audit } from '@/lib/audit';
 import { parseMessageText } from '@/lib/messages-input';
 import {
   MAX_BULK_MESSAGES,
@@ -19,7 +20,7 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
  * o'zgargan bo'lsa (son farq qilsa) yuborilmaydi.
  */
 export async function POST(req: NextRequest) {
-  const { user, error } = await requireMessagesUser();
+  const { user, error } = await requireMessagesUser({ action: 'create' });
   if (error) return error;
   const body = await req.json().catch(() => ({}));
   if (body.confirm !== true) {
@@ -80,6 +81,14 @@ export async function POST(req: NextRequest) {
     channels,
   });
   after(() => deliverBatch(user.centerId, batch.batchId));
+  audit(user, {
+    section: 'messages',
+    action: 'SEND',
+    entityType: 'MessageBatch',
+    entityId: batch.batchId,
+    summary: `Ommaviy xabar: ${batch.count} ta (${[channels.sms && 'SMS', channels.telegram && 'Telegram'].filter(Boolean).join(', ')})`,
+    after: { audience: parsed.audience, count: batch.count, sms: channels.sms, telegram: channels.telegram, text: text.text },
+  });
 
   return NextResponse.json(
     {

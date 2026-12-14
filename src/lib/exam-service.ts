@@ -14,7 +14,7 @@
  */
 import { Prisma, type Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { hasPermission } from '@/lib/permissions';
+import { can, type Action } from '@/lib/permissions';
 import { deleteCenterUpload } from '@/lib/uploads';
 import { safeUrl } from '@/lib/validate';
 import { isDateString } from '@/lib/dates';
@@ -34,8 +34,9 @@ const ok = <T>(data: T): SvcResult<T> => ({ ok: true, data });
 export const IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const AUDIO_MIMES = ['audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/webm'];
 
-function canManage(user: ExamUser) {
-  return hasPermission(user.role, 'assignments:manage');
+/** "Vazifalar va testlar" bo'limini boshqarish huquqi (rollar matritsasi) */
+async function canManage(user: ExamUser, action: Action = 'edit') {
+  return can(user, 'tests', action);
 }
 
 function manageWhere(user: ExamUser, id: string): Prisma.AssignmentWhereInput {
@@ -98,7 +99,7 @@ async function isLocked(assignmentId: string) {
 // ---------------------------------------------------------------------------
 
 export async function getExamForEdit(user: ExamUser, id: string) {
-  if (!canManage(user)) return fail(403, "Huquq yo'q");
+  if (!(await canManage(user))) return fail(403, "Huquq yo'q");
   const a = await prisma.assignment.findFirst({ where: manageWhere(user, id), include: defInclude });
   if (!a) return fail(404, 'Test topilmadi');
   const { questions } = toDef(a);
@@ -246,7 +247,7 @@ function legacyColumns(q: E.QuestionInput) {
 
 /** Testni yaratish (id yo'q) yoki tahrirlash */
 export async function saveExam(user: ExamUser, body: Record<string, unknown>, id?: string) {
-  if (!canManage(user)) return fail(403, "Sizda test yaratish huquqi yo'q");
+  if (!(await canManage(user, id ? 'edit' : 'create'))) return fail(403, "Sizda test yaratish huquqi yo'q");
   const centerId = user.centerId;
 
   let current: { id: string; groupId: string; locked: boolean; files: string[] } | null = null;
@@ -682,7 +683,7 @@ async function viewerAccess(user: ExamUser, at: AttemptRow, a: AssignmentWithDef
     });
     return link ? 'parent' : null;
   }
-  if (!canManage(user)) return null;
+  if (!(await canManage(user))) return null;
   if (user.role === 'TEACHER') {
     const g = await prisma.group.findFirst({ where: { id: a.groupId, centerId: user.centerId, teacherId: user.id }, select: { id: true } });
     return g ? 'staff' : null;
@@ -800,7 +801,7 @@ export async function submitAttempt(user: ExamUser, attemptId: string, rawAnswer
 // ---------------------------------------------------------------------------
 
 export async function getExamResults(user: ExamUser, assignmentId: string) {
-  if (!canManage(user)) return fail(403, "Huquq yo'q");
+  if (!(await canManage(user))) return fail(403, "Huquq yo'q");
   const exists = await prisma.assignment.findFirst({ where: manageWhere(user, assignmentId), select: { id: true } });
   if (!exists) return fail(404, 'Test topilmadi');
   const a = (await loadAssignmentDef(assignmentId, user.centerId))!;
@@ -902,10 +903,43 @@ export async function canViewExamMedia(user: ExamUser, assignmentId: string, gro
     });
     return !!at;
   }
-  if (!canManage(user)) return false;
+  if (!(await canManage(user))) return false;
   if (user.role === 'TEACHER') {
     const g = await prisma.group.findFirst({ where: { id: groupId, centerId: user.centerId, teacherId: user.id }, select: { id: true } });
     return !!g;
   }
   return true;
+}
+
+// ---------------------------------------------------------------------------
+// Faollik tarixi uchun qisqa holat (savollar matnisiz: soni va jami ball)
+// ---------------------------------------------------------------------------
+
+export async function examAuditSnapshot(centerId: string, id: string) {
+  const a = await prisma.assignment.findFirst({
+    where: { id, centerId },
+    select: {
+      title: true,
+      description: true,
+      groupId: true,
+      dueDate: true,
+      timeLimitMin: true,
+      shuffleQuestions: true,
+      shuffleOptions: true,
+      attemptsAllowed: true,
+      passPercent: true,
+      showScore: true,
+      showAnswers: true,
+      availableFrom: true,
+      availableTo: true,
+      questions: { select: { points: true } },
+    },
+  });
+  if (!a) return null;
+  const { questions, ...rest } = a;
+  return {
+    ...rest,
+    questionCount: questions.length,
+    totalPoints: questions.reduce((s, q) => s + (q.points ?? 1), 0),
+  };
 }

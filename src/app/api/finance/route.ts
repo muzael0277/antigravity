@@ -3,7 +3,8 @@ import { onPaymentCreated } from '@/lib/messages';
 import { PaymentMethod } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { isMonthString, localMonthString, tashkentNow, todayRangeUtc } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
 import { MAX_MONEY, parseMoney } from '@/lib/validate';
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'finance:view')) {
+  if (!(await can(user, 'finance', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -111,7 +112,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'finance:manage')) {
+    if (!(await can(user, 'finance', 'create'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -204,6 +205,14 @@ export async function POST(req: NextRequest) {
         })
       );
 
+      audit(user, {
+        section: 'finance',
+        action: 'CREATE',
+        entityType: 'Payment',
+        entityId: payment.id,
+        summary: `To'lov qabul qilindi: ${payment.student.fullName}, ${amount.toLocaleString('ru-RU')} so'm (${forMonth})`,
+        after: { studentId, amount, discount, method, forMonth, notes },
+      });
       return NextResponse.json({ payment }, { status: 201 });
     }
 
@@ -276,6 +285,20 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      audit(user, {
+        section: expense.category === 'SALARY' ? 'salaries' : 'finance',
+        action: 'CREATE',
+        entityType: 'Expense',
+        entityId: expense.id,
+        summary: `Xarajat: ${expense.title}, ${amount.toLocaleString('ru-RU')} so'm`,
+        after: {
+          title: expense.title,
+          category: expense.category,
+          amount: expense.amount,
+          teacherId: expense.teacherId,
+          salaryMonth: expense.salaryMonth,
+        },
+      });
       return NextResponse.json({ expense }, { status: 201 });
     }
 
@@ -296,7 +319,7 @@ export async function DELETE(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'finance:manage')) {
+    if (!(await can(user, 'finance', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const { searchParams } = new URL(req.url);
@@ -304,6 +327,12 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get('id') || '';
 
     const where = { id, centerId: user.centerId };
+    // Faollik tarixi uchun o'chirishdan oldingi holat
+    const oldPayment =
+      type === 'payment'
+        ? await prisma.payment.findFirst({ where, include: { student: { select: { fullName: true } } } })
+        : null;
+    const oldExpense = type === 'expense' ? await prisma.expense.findFirst({ where }) : null;
     const { count } =
       type === 'payment'
         ? await prisma.payment.deleteMany({ where })
@@ -316,6 +345,29 @@ export async function DELETE(req: NextRequest) {
     }
     if (count === 0) {
       return NextResponse.json({ error: 'Yozuv topilmadi' }, { status: 404 });
+    }
+    if (oldPayment) {
+      const { student, ...row } = oldPayment;
+      audit(user, {
+        section: 'finance',
+        action: 'DELETE',
+        entityType: 'Payment',
+        entityId: id,
+        summary: `To'lov o'chirildi: ${student.fullName}, ${row.amount.toLocaleString('ru-RU')} so'm`,
+        before: row,
+        ignore: ['id', 'centerId'],
+      });
+    }
+    if (oldExpense) {
+      audit(user, {
+        section: oldExpense.category === 'SALARY' ? 'salaries' : 'finance',
+        action: 'DELETE',
+        entityType: 'Expense',
+        entityId: id,
+        summary: `Xarajat o'chirildi: ${oldExpense.title}, ${oldExpense.amount.toLocaleString('ru-RU')} so'm`,
+        before: oldExpense,
+        ignore: ['id', 'centerId'],
+      });
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
@@ -333,7 +385,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'finance:manage')) {
+    if (!(await can(user, 'finance', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const body = await req.json();
@@ -394,6 +446,15 @@ export async function PATCH(req: NextRequest) {
           student: { select: { id: true, fullName: true, phone: true } },
         },
       });
+      audit(user, {
+        section: 'finance',
+        action: 'UPDATE',
+        entityType: 'Payment',
+        entityId: payment.id,
+        summary: `To'lov o'zgartirildi: ${payment.student.fullName}`,
+        before: current,
+        after: { studentId, amount, discount, forMonth, method, notes },
+      });
       return NextResponse.json({ payment });
     }
 
@@ -437,6 +498,15 @@ export async function PATCH(req: NextRequest) {
         where: { id: current.id },
         data: { title, category, amount, teacherId, salaryMonth },
         include: { teacher: { select: { id: true, fullName: true } } },
+      });
+      audit(user, {
+        section: category === 'SALARY' || current.category === 'SALARY' ? 'salaries' : 'finance',
+        action: 'UPDATE',
+        entityType: 'Expense',
+        entityId: expense.id,
+        summary: `Xarajat o'zgartirildi: ${expense.title}`,
+        before: current,
+        after: { title, category, amount, teacherId, salaryMonth },
       });
       return NextResponse.json({ expense });
     }

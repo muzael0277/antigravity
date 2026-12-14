@@ -11,6 +11,7 @@ import {
 import { hashLinkCode, isLinkCodeShape } from '@/lib/link-code';
 import { ROLE_LABELS } from '@/lib/social-policy';
 import { geminiFunctionDeclarations, runTool, type Identity } from '@/lib/social-tools';
+import { getAccess } from '@/lib/permissions';
 
 /**
  * Ijtimoiy tarmoq AI agenti: mijoz yozgan xabarga markaz nomidan javob beradi.
@@ -276,7 +277,8 @@ export async function resolveSocialIdentity(
   });
   const u = link?.user;
   if (!u || !u.isActive || u.centerId !== centerId) return { centerId, user: null };
-  return { centerId, user: { id: u.id, role: u.role, fullName: u.fullName } };
+  const { matrix } = await getAccess({ id: u.id, role: u.role, centerId: u.centerId });
+  return { centerId, user: { id: u.id, role: u.role, fullName: u.fullName, access: matrix } };
 }
 
 /** Ulash kodini tekshiradi va kontaktni hisobga bog'laydi. Kod bir marta ishlaydi. */

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { appOrigin } from '@/lib/social-auth';
 import {
   CHANNEL_LABELS,
@@ -17,9 +19,10 @@ import {
 
 const GRAPH_BASE = () => (process.env.GRAPH_API_BASE || 'https://graph.facebook.com/v21.0').replace(/\/+$/, '');
 
+/** Markaz sozlamalari huquqi (standart: faqat ADMIN) */
 async function requireAdmin() {
   const user = await getCurrentUser();
-  return user && user.role === 'ADMIN' && user.centerId ? user : null;
+  return user && user.centerId && (await can(user, 'settings', 'edit')) ? user : null;
 }
 
 /** Kalit to'g'riligini Meta'dan so'rab tekshirish */
@@ -146,6 +149,14 @@ export async function POST(req: NextRequest) {
   });
 
   const subscribed = await subscribeMessages(externalId, accessToken);
+  audit(user, {
+    section: 'settings',
+    action: 'UPDATE',
+    entityType: 'SocialChannel',
+    entityId: channel,
+    summary: `${CHANNEL_LABELS[channel]} ulandi`,
+    after: { channel, externalId, enabled: true, accessToken: 'set', appSecret: 'set' },
+  });
 
   return NextResponse.json({
     ok: true,
@@ -175,6 +186,14 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Avval markaz Telegram botini ulang' }, { status: 400 });
     }
     await prisma.center.update({ where: { id: user.centerId! }, data: { aiReplyTelegram: body.enabled } });
+    audit(user, {
+      section: 'settings',
+      action: 'UPDATE',
+      entityType: 'SocialChannel',
+      entityId: 'TELEGRAM',
+      summary: `Telegram AI javobi ${body.enabled ? 'yoqildi' : "o'chirildi"}`,
+      after: { aiReplyTelegram: body.enabled },
+    });
     return NextResponse.json({ ok: true });
   }
   if (!isSocialChannel(channel)) {
@@ -185,6 +204,14 @@ export async function PATCH(req: NextRequest) {
     data: { enabled: body.enabled },
   });
   if (res.count === 0) return NextResponse.json({ error: 'Kanal ulanmagan' }, { status: 404 });
+  audit(user, {
+    section: 'settings',
+    action: 'UPDATE',
+    entityType: 'SocialChannel',
+    entityId: channel,
+    summary: `${CHANNEL_LABELS[channel]} AI javobi ${body.enabled ? 'yoqildi' : "o'chirildi"}`,
+    after: { enabled: body.enabled },
+  });
   return NextResponse.json({ ok: true });
 }
 
@@ -201,5 +228,12 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "Noto'g'ri kanal" }, { status: 400 });
   }
   await prisma.socialChannel.deleteMany({ where: { centerId: user.centerId!, channel } });
+  audit(user, {
+    section: 'settings',
+    action: 'DELETE',
+    entityType: 'SocialChannel',
+    entityId: channel,
+    summary: `${CHANNEL_LABELS[channel]} uzildi`,
+  });
   return NextResponse.json({ ok: true });
 }

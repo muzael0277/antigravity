@@ -6,7 +6,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 /** Odam "Joylash" tugmasini bosdi: darhol nashr. AI bu yo'lni o'zi chaqirmaydi. */
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const user = await requireAiChatUser();
+  const user = await requireAiChatUser('edit');
   if (!user) return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 });
   const { id } = await params;
   const origin = process.env.APP_URL?.trim() || req.nextUrl.origin;

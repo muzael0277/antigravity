@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
+import { getAccess } from '@/lib/permissions';
 import DashboardShell from '@/components/DashboardShell';
 import DashboardLoading from './loading';
 
@@ -17,7 +18,12 @@ async function AuthenticatedDashboard({
     redirect('/onboarding/create-center');
   }
 
-  return <DashboardShell user={user}>{children}</DashboardShell>;
+  const access = await getAccess(user);
+  return (
+    <DashboardShell user={user} access={access.matrix}>
+      {children}
+    </DashboardShell>
+  );
 }
 
 export default function DashboardLayout({

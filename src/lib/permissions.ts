@@ -1,144 +1,124 @@
-import { Role } from '@prisma/client';
+import { cache } from 'react';
+import { NextResponse } from 'next/server';
+import { prisma } from './prisma';
+import {
+  type Action,
+  type Matrix,
+  type Permission,
+  type RoleName,
+  type Section,
+  allows,
+  canHaveCustomRole,
+  defaultMatrix,
+  fullMatrix,
+  legacyHasPermission,
+  manageableRoles,
+  resolveBuiltinMatrix,
+  sanitizeMatrix,
+} from './access-core';
 
-export type Permission =
-  | 'center:manage'
-  | 'branches:manage'
-  | 'users:view'
-  | 'users:create'
-  | 'leads:view'
-  | 'leads:manage'
-  | 'groups:view'
-  | 'groups:manage'
-  | 'attendance:mark'
-  | 'finance:view'
-  | 'finance:manage'
-  | 'kpi:view'
-  | 'kpi:manage'
-  | 'orders:view'
-  | 'orders:manage'
-  | 'chat:use'
-  | 'assignments:view'
-  | 'assignments:manage'
-  | 'ai:use'
-  | 'messages:send'
-  | 'student:portal'
-  | 'parent:portal';
+/**
+ * Yagona huquq tekshiruvi (serverda).
+ *
+ * Markazning rollar matritsasini o'qiydi (bir so'rov ichida keshlanadi), bo'lmasa
+ * standart matritsaga qaytadi (`access-core.ts`, eski jadvalni aynan takrorlaydi).
+ *  - ADMIN: har doim to'liq (o'zgartirib bo'lmaydi, o'zini qulflay olmaydi).
+ *  - STUDENT / PARENT: portal rollari, standart (o'zgarmaydi).
+ *  - Boshqa xodimlar: biriktirilgan faol maxsus rol → uning matritsasi;
+ *    aks holda markaz saqlagan o'rnatilgan rol matritsasi; aks holda standart.
+ *
+ * Matritsa faqat bo'limga kirishni beradi yoki yopadi. Doiraviy qoidalar
+ * (markaz, o'qituvchi faqat o'z guruhi va h.k.) route'larda o'zgarmay qoladi.
+ */
 
-// Har bir rolning ruxsatlari jadvali
-export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
-  ADMIN: [
-    'center:manage',
-    'branches:manage',
-    'users:view',
-    'users:create',
-    'leads:view',
-    'leads:manage',
-    'groups:view',
-    'groups:manage',
-    'attendance:mark',
-    'finance:view',
-    'finance:manage',
-    'kpi:view',
-    'kpi:manage',
-    'orders:view',
-    'orders:manage',
-    'chat:use',
-    'assignments:view',
-    'assignments:manage',
-    'ai:use',
-    'messages:send',
-  ],
-  MANAGER: [
-    'branches:manage',
-    'users:view',
-    'users:create',
-    'leads:view',
-    'leads:manage',
-    'groups:view',
-    'groups:manage',
-    'attendance:mark',
-    'finance:view',
-    'finance:manage',
-    'kpi:view',
-    'kpi:manage',
-    'orders:view',
-    'orders:manage',
-    'chat:use',
-    'assignments:view',
-    'assignments:manage',
-    'ai:use',
-    'messages:send',
-  ],
-  RECEPTION: [
-    'users:view',
-    'users:create',
-    'leads:view',
-    'leads:manage',
-    'groups:view',
-    'groups:manage',
-    'finance:view',
-    'finance:manage',
-    'kpi:view',
-    'orders:view',
-    'chat:use',
-    'ai:use',
-    'messages:send',
-  ],
-  MARKETER: [
-    'leads:view',
-    'leads:manage',
-    'kpi:view',
-    'orders:view',
-    'chat:use',
-    'ai:use',
-  ],
-  ACCOUNTANT: [
-    'users:view',
-    'finance:view',
-    'finance:manage',
-    'kpi:view',
-    'orders:view',
-    'chat:use',
-    'ai:use',
-  ],
-  TEACHER: [
-    'groups:view',
-    'attendance:mark',
-    'kpi:view',
-    'orders:view',
-    'chat:use',
-    'assignments:view',
-    'assignments:manage',
-    'ai:use',
-  ],
-  STUDENT: ['student:portal', 'assignments:view'],
-  PARENT: ['parent:portal', 'assignments:view'],
-};
+export type { Action, Matrix, Permission, Section };
 
-export function hasPermission(role: Role, permission: Permission): boolean {
-  return ROLE_PERMISSIONS[role]?.includes(permission) ?? false;
+export interface AccessUser {
+  id: string;
+  role: string;
+  centerId: string | null;
 }
 
-// Qabulxona (RECEPTION) faqat o'quvchi, ota-ona va o'qituvchi qo'sha oladi;
-// ADMIN esa istalgan rolni qo'sha oladi.
-export function getCreatableRoles(actorRole: Role): Role[] {
-  if (actorRole === 'ADMIN') {
-    return [
-      'MANAGER',
-      'RECEPTION',
-      'MARKETER',
-      'ACCOUNTANT',
-      'TEACHER',
-      'STUDENT',
-      'PARENT',
-      'ADMIN',
-    ];
+export interface Access {
+  role: string;
+  matrix: Matrix;
+  /** ADMIN: o'zgartirib bo'lmaydigan to'liq huquq */
+  locked: boolean;
+  customRole: { id: string; name: string } | null;
+  can(section: Section, action: Action): boolean;
+}
+
+function makeAccess(role: string, matrix: Matrix, customRole: Access['customRole'] = null): Access {
+  return {
+    role,
+    matrix,
+    locked: role === 'ADMIN',
+    customRole,
+    can: (section, action) => allows(matrix, section, action),
+  };
+}
+
+const loadAccess = cache(async (userId: string, role: string, centerId: string | null): Promise<Access> => {
+  if (role === 'ADMIN') return makeAccess(role, fullMatrix());
+  if (!centerId || !canHaveCustomRole(role)) return makeAccess(role, defaultMatrix(role));
+
+  const row = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      centerId: true,
+      customRole: { select: { id: true, name: true, centerId: true, archivedAt: true, permissions: true } },
+      center: {
+        select: { rolePermissions: { where: { role: role as RoleName }, select: { permissions: true } } },
+      },
+    },
+  });
+  if (!row || row.centerId !== centerId) return makeAccess(role, defaultMatrix(role));
+
+  const custom = row.customRole;
+  if (custom && !custom.archivedAt && custom.centerId === centerId) {
+    return makeAccess(role, sanitizeMatrix(custom.permissions), { id: custom.id, name: custom.name });
   }
-  if (actorRole === 'MANAGER') {
-    return ['RECEPTION', 'MARKETER', 'ACCOUNTANT', 'TEACHER', 'STUDENT', 'PARENT'];
+  const stored = row.center?.rolePermissions[0]?.permissions;
+  return makeAccess(role, stored ? resolveBuiltinMatrix(role, stored) : defaultMatrix(role));
+});
+
+// Route handler'larda React `cache` so'rov doirasida ishlamasligi mumkin: bir xil
+// foydalanuvchi obyekti uchun natija shu obyektga bog'lab saqlanadi (so'rov tugagach yo'qoladi).
+const memo = new WeakMap<object, Promise<Access>>();
+
+export function getAccess(user: AccessUser): Promise<Access> {
+  let p = memo.get(user);
+  if (!p) {
+    p = loadAccess(user.id, user.role, user.centerId);
+    memo.set(user, p);
   }
-  if (actorRole === 'RECEPTION') {
-    return ['STUDENT', 'PARENT'];
-  }
-  return [];
+  return p;
+}
+
+export async function can(user: AccessUser, section: Section, action: Action): Promise<boolean> {
+  return (await getAccess(user)).can(section, action);
+}
+
+/** Huquq bo'lmasa 403 javob, bo'lsa null */
+export async function denyUnless(
+  user: AccessUser,
+  section: Section,
+  action: Action,
+  message = "Huquq yo'q"
+): Promise<NextResponse | null> {
+  if (await can(user, section, action)) return null;
+  return NextResponse.json({ error: message }, { status: 403 });
+}
+
+/** Foydalanuvchi qo'sha/o'zgartira oladigan rollar (ierarxiya ∩ matritsa) */
+export async function rolesUserCanManage(user: AccessUser, action: Action): Promise<RoleName[]> {
+  return manageableRoles(user.role, (await getAccess(user)).matrix, action);
+}
+
+/**
+ * Eski (matritsasiz) tekshiruv: faqat portal huquqlari (`student:portal`, `parent:portal`)
+ * uchun. Bo'lim huquqlari uchun `can()` ishlating.
+ */
+export function hasPermission(role: string, permission: Permission): boolean {
+  return legacyHasPermission(role, permission);
 }

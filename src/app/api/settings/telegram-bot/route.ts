@@ -2,13 +2,16 @@ import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { BOT_COMMANDS, centerBot, tgApi } from '@/lib/telegram';
 import { sealSecret } from '@/lib/secret-box';
 import { appOrigin } from '@/lib/social-auth';
 
+/** Markaz sozlamalari huquqi (standart: faqat ADMIN) */
 async function requireAdmin() {
   const user = await getCurrentUser();
-  return user && user.role === 'ADMIN' && user.centerId ? user : null;
+  return user && user.centerId && (await can(user, 'settings', 'edit')) ? user : null;
 }
 
 /** Markaz botining holati */
@@ -108,6 +111,14 @@ export async function POST(req: NextRequest) {
       telegramWebhookSecret: secret,
     },
   });
+  audit(user, {
+    section: 'settings',
+    action: 'UPDATE',
+    entityType: 'TelegramBot',
+    entityId: centerId,
+    summary: `Markaz Telegram boti ulandi: @${username}`,
+    after: { telegramBotUsername: username, telegramBotToken: 'set' },
+  });
   return NextResponse.json({ ok: true, username });
 }
 
@@ -120,6 +131,13 @@ export async function DELETE() {
   await prisma.center.update({
     where: { id: user.centerId! },
     data: { telegramBotToken: null, telegramBotUsername: null, telegramWebhookSecret: null },
+  });
+  audit(user, {
+    section: 'settings',
+    action: 'DELETE',
+    entityType: 'TelegramBot',
+    entityId: user.centerId,
+    summary: 'Markaz Telegram boti uzildi',
   });
   return NextResponse.json({ ok: true });
 }

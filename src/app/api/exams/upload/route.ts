@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { mediaKindOf } from '@/lib/exam-service';
 import { currentExamUser, serverError, unauthorized } from '@/lib/exam-http';
 import { isTooLarge, saveCenterUpload } from '@/lib/uploads';
@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await currentExamUser();
     if (!user) return unauthorized();
-    if (!hasPermission(user.role, 'assignments:manage')) {
+    if (!(await can(user, 'tests', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const form = await req.formData();

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { branchInCenter } from '@/lib/tenant';
 
 export async function GET() {
@@ -10,7 +10,8 @@ export async function GET() {
     return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
   }
 
-  if (!hasPermission(user.role, 'groups:view')) {
+  // Ro'yxat guruh formalari uchun ham kerak: kurs yoki guruh ko'rish huquqi yetarli
+  if (!(await can(user, 'courses', 'view')) && !(await can(user, 'groups', 'view'))) {
     return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
   }
 
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'courses', 'create'))) {
       return NextResponse.json(
         { error: "Sizda xona qo'shish huquqi yo'q" },
         { status: 403 }
@@ -88,7 +89,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'courses', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -145,7 +146,7 @@ export async function DELETE(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'courses', 'archive'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 

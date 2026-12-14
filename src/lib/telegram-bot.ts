@@ -7,6 +7,7 @@ import { parseDays } from '@/lib/schedule';
 import { uz } from '@/i18n/uz';
 import { generateAgentReply, storeInbound, storeOutbound } from '@/lib/social-agent';
 import type { Identity } from '@/lib/social-tools';
+import { getAccess } from '@/lib/permissions';
 import { clampReply } from '@/lib/social-core';
 
 /** LXCRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
@@ -416,7 +417,14 @@ async function replyWithAgent(chat: Chat, msg: TgMessage, text: string, user: Li
   if (!fresh) return true; // takroriy yuborilgan xabar: javob bermaymiz
   const identity: Identity = {
     centerId,
-    user: user ? { id: user.id, role: user.role, fullName: user.fullName } : null,
+    user: user
+      ? {
+          id: user.id,
+          role: user.role,
+          fullName: user.fullName,
+          access: (await getAccess({ id: user.id, role: user.role, centerId })).matrix,
+        }
+      : null,
   };
   const reply = clampReply(await generateAgentReply(centerId, 'TELEGRAM', contactId, text, identity));
   await say(chat, e(reply));

@@ -126,6 +126,9 @@ model Center {
   messageLogs           MessageLog[]
   quizSections          QuizSection[]
   quizAttempts          QuizAttempt[]
+  rolePermissions       RolePermission[]
+  customRoles           CustomRole[]
+  auditLogs             AuditLog[]
 
   @@map("centers")
 }
@@ -201,6 +204,8 @@ model User {
   salaryRates           SalaryRate[]           @relation("StaffSalaryRates")
   birthDate             String?                @map("birth_date") // YYYY-MM-DD (tug'ilgan kun tabrigi uchun)
   quizAttempts          QuizAttempt[]          @relation("StudentQuizAttempts")
+  customRoleId          String?                @map("custom_role_id") // Rollar: maxsus rol (faqat xodim)
+  customRole            CustomRole?            @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
 
   @@index([centerId])
   @@index([branchId])
@@ -240,9 +245,9 @@ model Course {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  groups Group[]
+  center      Center       @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch      Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  groups      Group[]
   salaryRates SalaryRate[]
 
   @@index([centerId])
@@ -1085,4 +1090,68 @@ model QuizAttempt {
   @@index([centerId, assignmentId])
   @@index([centerId, studentId])
   @@map("quiz_attempts")
+}
+
+// ---------------------------------------------------------------------------
+// Rollar matritsasi va faollik tarixi (4-bosqich)
+// ---------------------------------------------------------------------------
+
+/// O'rnatilgan xodim rolining markazdagi matritsasi (yozuv bo'lmasa standart)
+model RolePermission {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  role        Role
+  permissions Json // { bo'lim: ["view","create","edit","archive"] }
+  updatedById String?  @map("updated_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, role])
+  @@map("role_permissions")
+}
+
+/// Markaz yaratgan maxsus rol (xodimga biriktiriladi, asosiy rol doirasi saqlanadi)
+model CustomRole {
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  name        String
+  baseRole    Role?     @map("base_role") // qaysi rol namunasi asosida yaratilgan (ma'lumot uchun)
+  permissions Json
+  archivedAt  DateTime? @map("archived_at")
+  createdById String?   @map("created_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  users  User[]
+
+  @@index([centerId])
+  @@map("custom_roles")
+}
+
+/// Kim, qachon, qaysi bo'limda nima qildi (o'zgargan maydonlar: oldin → keyin)
+model AuditLog {
+  id         String   @id @default(cuid())
+  centerId   String   @map("center_id")
+  actorId    String?  @map("actor_id")
+  actorName  String?  @map("actor_name")
+  actorRole  String?  @map("actor_role")
+  section    String
+  action     String // CREATE | UPDATE | DELETE | ARCHIVE | RESTORE | CANCEL | REFUND | SEND | LOGIN
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  summary    String
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, createdAt])
+  @@index([centerId, actorId, createdAt])
+  @@index([centerId, section, createdAt])
+  @@map("audit_logs")
 }

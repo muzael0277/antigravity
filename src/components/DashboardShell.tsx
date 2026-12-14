@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { canUseAiChat } from '@/lib/content-core';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@prisma/client';
@@ -29,9 +28,9 @@ import {
   Menu,
   X,
   Banknote,
+  History,
 } from 'lucide-react';
-import { hasPermission } from '@/lib/permissions';
-import { canOpenPayroll } from '@/lib/salary';
+import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
 import AiAssistant from '@/components/AiAssistant';
 
@@ -46,10 +45,13 @@ interface DashboardShellProps {
     center: { id: string; name: string } | null;
     branch: { id: string; name: string } | null;
   };
+  /** Rollar matritsasi (serverda hisoblangan): menyu ko'rinishi uchun */
+  access: Matrix;
   children: React.ReactNode;
 }
 
-export default function DashboardShell({ user, children }: DashboardShellProps) {
+export default function DashboardShell({ user, access, children }: DashboardShellProps) {
+  const can = (section: Section, action: Action) => allows(access, section, action);
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -71,119 +73,126 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
       href: '/dashboard/users',
       label: uz.nav.users,
       icon: Users,
-      show: hasPermission(user.role, 'users:view'),
+      show: can('students', 'view') || can('staff', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/branches',
       label: uz.nav.branches,
       icon: Building2,
-      show: hasPermission(user.role, 'branches:manage'),
+      show: can('branches', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/courses',
       label: uz.nav.courses,
       icon: BookOpen,
-      show: hasPermission(user.role, 'groups:manage'),
+      show: can('courses', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/groups',
       label: uz.nav.groups,
       icon: GraduationCap,
-      show: hasPermission(user.role, 'groups:view'),
+      show: can('groups', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/leads',
       label: uz.nav.leads,
       icon: Megaphone,
-      show: hasPermission(user.role, 'leads:view'),
+      show: can('leads', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/attendance',
       label: uz.nav.attendance,
       icon: ClipboardCheck,
-      show: hasPermission(user.role, 'attendance:mark'),
+      show: can('attendance', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/finance',
       label: uz.nav.finance,
       icon: Wallet,
-      show: hasPermission(user.role, 'finance:view'),
+      show: can('finance', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/debtors',
       label: 'Qarzdorlar',
       icon: AlertCircle,
-      show: hasPermission(user.role, 'finance:view'),
+      show: can('debtors', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/salaries',
       label: 'Ish haqi',
       icon: Banknote,
-      show: canOpenPayroll(user.role),
+      show: can('salaries', 'view') || user.role === 'TEACHER',
       soon: false,
     },
     {
       href: '/dashboard/kpi',
       label: uz.nav.kpi,
       icon: Award,
-      show: hasPermission(user.role, 'kpi:view'),
+      show: can('kpi', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/orders',
       label: uz.nav.orders,
       icon: ScrollText,
-      show: hasPermission(user.role, 'orders:view'),
+      show: can('orders', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/chat',
       label: uz.nav.chat,
       icon: MessageSquare,
-      show: hasPermission(user.role, 'chat:use'),
+      show: can('chat', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/assignments',
       label: uz.nav.assignments,
       icon: BookOpenCheck,
-      show: hasPermission(user.role, 'assignments:view'),
+      show: can('tests', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/student',
       label: uz.nav.studentPortal,
       icon: GraduationCap,
-      show: hasPermission(user.role, 'student:portal'),
+      show: user.role === 'STUDENT',
       soon: false,
     },
     {
       href: '/dashboard/parent',
       label: uz.nav.parentPortal,
       icon: HeartHandshake,
-      show: hasPermission(user.role, 'parent:portal'),
+      show: user.role === 'PARENT',
       soon: false,
     },
     {
       href: '/dashboard/ai-chat',
       label: 'AI chat',
       icon: Sparkles,
-      show: canUseAiChat(user.role),
+      show: can('aiChat', 'view'),
       soon: false,
     },
     {
       href: '/dashboard/messages',
       label: 'Xabarlar',
       icon: MessagesSquare,
-      show: hasPermission(user.role, 'messages:send'),
+      show: can('messages', 'view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/audit',
+      label: 'Faollik tarixi',
+      icon: History,
+      show: can('audit', 'view'),
       soon: false,
     },
     {
@@ -331,7 +340,7 @@ export default function DashboardShell({ user, children }: DashboardShellProps) 
         </main>
       </div>
 
-      {hasPermission(user.role, 'ai:use') && <AiAssistant role={user.role} />}
+      {can('ai', 'view') && <AiAssistant role={user.role} />}
     </div>
   );
 }

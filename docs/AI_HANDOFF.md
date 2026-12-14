@@ -310,6 +310,53 @@ every deploy.
 - **Ochiq nuqtalar:** audio fayl 5 MB gacha (bazada), Range so'rovlari yo'q; Excel importi faqat A-D savollar;
   qo'lda baholanadigan (esse) savol turi yo'q.
 
+### 11. Rollar va faollik tarixi (4-bosqich)
+
+- **Huquqlar matritsasi:** bo'lim × amal (Ko'rish / Qo'shish / Tahrirlash / Arxivlash). Bo'limlar va har
+  bo'limda ma'noli amallar `src/lib/access-core.ts` dagi `SECTIONS` da (leads, students, staff, groups,
+  courses, attendance, finance, debtors, salaries, messages, tests, kpi, orders, chat, reports, branches,
+  ai, aiChat, settings, audit). Yozish amali belgilansa "Ko'rish" avtomatik qo'shiladi.
+- **Standart = eski huquqlar:** 8 ta rolning standart matritsasi eski `ROLE_PERMISSIONS` jadvalidan
+  (`deriveDefault`) aynan hosil qilinadi, jumladan alohida qoidalar: kurslar/xonalar `groups:manage`,
+  ish haqini ko'rish ADMIN/MANAGER/ACCOUNTANT/RECEPTION, boshqarish ADMIN/MANAGER/ACCOUNTANT, AI chat
+  ADMIN + MARKETER, markaz sozlamalari va faollik tarixi faqat ADMIN, xodim qo'shish faqat ADMIN/MANAGER.
+  Tekshiruv: 8 rol × 84 endpoint (672 so'rov) o'zgarishdan oldin va keyin bir xil 200/403.
+- **Yagona tekshiruv:** `src/lib/permissions.ts` → `getAccess(user)`, `can(user, section, action)`,
+  `rolesUserCanManage(user, action)`. Tartib: faol maxsus rol (shu markaz) → markazning o'rnatilgan rol
+  sozlamasi (`role_permissions`, saqlanmagan bo'lim standartda qoladi) → standart. ADMIN har doim to'liq
+  (qulflanmaydi), STUDENT/PARENT o'zgarmaydi (portal eski `hasPermission` bilan). So'rov ichida
+  `React.cache` + WeakMap bilan bir marta o'qiladi; baza xatosida ruxsat berilmaydi. Scoping o'zgarmagan:
+  o'qituvchi faqat o'z guruhlari, o'z ish haqi qatori; hamma joyda `centerId` sessiyadan.
+- **Jadvallar (additive):** `role_permissions` (markaz + rol UNIQUE, `permissions` JSON),
+  `custom_roles` (nom, `baseRole` namuna, `permissions`, `archivedAt`), `users.custom_role_id` (nullable,
+  rol o'chsa NULL), `audit_logs`.
+- **Sozlamalar → Rollar** (`/dashboard/settings/roles`, faqat ADMIN, API `GET|PUT|DELETE|POST|PATCH
+  /api/roles`): o'rnatilgan xodim rollari (MANAGER, RECEPTION, MARKETER, ACCOUNTANT, TEACHER) matritsasini
+  tahrirlash va standartga qaytarish; maxsus rol yaratish (bo'sh yoki namunadan nusxa), nomini o'zgartirish,
+  arxivlash/tiklash. Maxsus rol Foydalanuvchilar → tahrirlash formasida biriktiriladi (faqat ADMIN, faqat
+  xodimga, ADMIN'ga emas). Arxivlangan rolga biriktirilgan xodim asosiy rol huquqi bilan ishlaydi.
+  Foydalanuvchi qo'shish/tahrirlash: eski ierarxiya saqlangan (MANAGER ADMIN/MANAGER yarata olmaydi),
+  matritsa `students.*` / `staff.*` orqali toraytiradi yoki kengaytiradi.
+- **Menyu:** `DashboardShell` `access` matritsasini oladi va bo'limlarni shu bo'yicha ko'rsatadi.
+  Sozlamalar sahifasidagi admin bo'limlari (bot, SMS, hisob-kitob) UI'da hali `role === 'ADMIN'` bilan
+  ko'rsatiladi; API'lari `settings.edit` ni tekshiradi.
+- **Faollik tarixi** (`/dashboard/audit`, `GET /api/audit`, `audit.view` huquqi: standart faqat ADMIN,
+  boshqa rolga matritsada berish mumkin): filtrlar xodim, bo'lim, amal, sana oralig'i (Toshkent kuni),
+  qidiruv; sahifalash (≤ 100); qatorni bosganda "Oldin → Keyin".
+- **Yozish:** `src/lib/audit.ts` → `audit(actor, {section, action, entityType, entityId, summary, before,
+  after})`. Farq (`diffFields`, `src/lib/audit-core.ts`, testlar `audit.test.ts`) chaqiruv paytida
+  hisoblanadi, bazaga `after()` da yoziladi; xato so'rovni buzmaydi (faqat log). O'zgarishsiz UPDATE
+  yozilmaydi. Maxfiy kalitlar (parol, hash, token, secret, sealed, apiKey, cookie, otp, pin, passport...)
+  so'z bo'yicha aniqlanadi va qiymat o'rniga `[yashirin]` yoziladi. Yoziladigan joylar: to'lov/xarajat
+  (qo'shish, o'zgartirish, o'chirish), hisob (qo'lda, bekor qilish, qaytarish, muzlatish, individual narx,
+  avtomatik hisoblash), qarzdor izohi, guruh (yaratish, o'zgartirish, o'chirish, qo'shish, ko'chirish,
+  chiqarish), kurs, lid, filial, foydalanuvchi (yaratish, o'zgartirish, faolsizlantirish, parol — qiymatsiz),
+  ish haqi stavkasi va to'lovi, SMS shablon/qoida/yuborish, markaz va bot/kanal/SMS sozlamalari,
+  test (imtihon) yaratish/o'zgartirish, rollar, xodim kirishi (LOGIN).
+- **Ochiq nuqtalar:** xonalar, davomat, vazifa baholash, buyruq/KPI va Excel importi hali audit
+  qilinmaydi. Huquq o'zgarishi joriy sahifada emas, keyingi so'rovda kuchga kiradi. Audit jadvalini
+  tozalash (saqlash muddati) yo'q.
+
 ## Environment variables (Vercel)
 - `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish`, `/api/cron/charges`, `/api/cron/messages`).
 - `SMS_DRY_RUN`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM`, `ESKIZ_API_BASE`: SMS (8-bo'lim).

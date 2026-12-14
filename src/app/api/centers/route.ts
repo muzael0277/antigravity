@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, getCurrentUser, signToken } from '@/lib/auth';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 
 function slugify(text: string) {
   const base = text
@@ -100,7 +102,7 @@ export async function PATCH(req: NextRequest) {
     if (!user || !user.centerId) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
-    if (user.role !== 'ADMIN') {
+    if (!(await can(user, 'settings', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const body = await req.json();
@@ -113,10 +115,23 @@ export async function PATCH(req: NextRequest) {
         { status: 400 }
       );
     }
+    const old = await prisma.center.findUnique({
+      where: { id: user.centerId },
+      select: { id: true, name: true, phone: true, address: true },
+    });
     const center = await prisma.center.update({
       where: { id: user.centerId },
       data: { name, phone, address },
       select: { id: true, name: true, phone: true, address: true },
+    });
+    audit(user, {
+      section: 'settings',
+      action: 'UPDATE',
+      entityType: 'Center',
+      entityId: center.id,
+      summary: "Markaz ma'lumotlari o'zgartirildi",
+      before: old,
+      after: center,
     });
     return NextResponse.json({ center });
   } catch (error) {

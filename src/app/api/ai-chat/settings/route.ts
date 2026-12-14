@@ -4,7 +4,7 @@ import { requireAiChatUser } from '@/lib/content-access';
 
 /** Post yuboriladigan Telegram kanal ID'si: @kanal yoki -100... */
 export async function PATCH(req: NextRequest) {
-  const user = await requireAiChatUser();
+  const user = await requireAiChatUser('edit');
   if (!user) return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 });
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const raw = typeof body.telegramChannelId === 'string' ? body.telegramChannelId.trim() : '';

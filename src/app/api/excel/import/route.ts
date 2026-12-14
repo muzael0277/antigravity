@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { LeadSource, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
-import { getCreatableRoles, hasPermission } from '@/lib/permissions';
+import { can, rolesUserCanManage } from '@/lib/permissions';
 import { joinName, parseExcelRows, pickCol } from '@/lib/excel';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
 
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
 
     // 1. Lidlar importi
     if (target === 'leads') {
-      if (!hasPermission(user.role, 'leads:manage')) {
+      if (!(await can(user, 'reports', 'create')) || !(await can(user, 'leads', 'create'))) {
         return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
       }
       let imported = 0;
@@ -121,8 +121,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (
-      !hasPermission(user.role, 'users:create') ||
-      !getCreatableRoles(user.role).includes(targetRole)
+      !(await can(user, 'reports', 'create')) ||
+      !(await rolesUserCanManage(user, 'create')).includes(targetRole)
     ) {
       return NextResponse.json(
         { error: "Sizda bu rolni ommaviy yuklash huquqi yo'q" },

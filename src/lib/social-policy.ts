@@ -1,5 +1,5 @@
 import type { Role } from '@prisma/client';
-import { hasPermission } from './permissions';
+import { type Matrix, allows, defaultMatrix } from './access-core';
 
 /**
  * AI agent qaysi funksiyalarni chaqira olishi (rolga qarab).
@@ -8,8 +8,10 @@ import { hasPermission } from './permissions';
  *
  * ulanmagan (null) odam: funksiya yo'q, faqat umumiy markaz ma'lumoti (prompt'da).
  */
-export function toolNamesFor(role: Role | null): string[] {
+export function toolNamesFor(role: Role | null, matrix?: Matrix | null): string[] {
   if (!role) return [];
+  // Markazning rollar matritsasi berilsa shu, aks holda standart huquqlar
+  const m = matrix ?? defaultMatrix(role);
   const names: string[] = [];
   switch (role) {
     case 'STUDENT':
@@ -24,12 +26,13 @@ export function toolNamesFor(role: Role | null): string[] {
     default:
       break;
   }
-  if (role !== 'STUDENT' && role !== 'PARENT' && hasPermission(role, 'groups:view') && role !== 'TEACHER') {
+  if (role !== 'STUDENT' && role !== 'PARENT' && allows(m, 'groups', 'view') && role !== 'TEACHER') {
     names.push('get_all_groups');
   }
-  if (hasPermission(role, 'finance:view')) names.push('get_finance_summary', 'get_recent_payments');
-  if (hasPermission(role, 'leads:view')) names.push('get_leads_summary');
-  if (hasPermission(role, 'users:view')) names.push('get_staff_list', 'search_students');
+  if (allows(m, 'finance', 'view')) names.push('get_finance_summary', 'get_recent_payments');
+  if (allows(m, 'leads', 'view')) names.push('get_leads_summary');
+  if (allows(m, 'staff', 'view')) names.push('get_staff_list');
+  if (allows(m, 'students', 'view')) names.push('search_students');
   return names;
 }
 

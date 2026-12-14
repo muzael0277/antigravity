@@ -2,7 +2,7 @@ import { debtSummary } from '@/lib/billing-service';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
 import { buildWorkbookBuffer, splitFullName } from '@/lib/excel';
 import {
   isMonthString,
@@ -157,9 +157,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Noto'g'ri shablon turi" }, { status: 400 });
   }
 
+  // Eksport (shablondan tashqari): "Eksport va import" bo'limi ko'rish huquqi
+  if (!(await can(user, 'reports', 'view'))) {
+    return NextResponse.json({ error: "Eksport huquqi yo'q" }, { status: 403 });
+  }
+
   // 2. O'quvchilar eksporti
   if (type === 'students') {
-    if (!hasPermission(user.role, 'users:view')) {
+    if (!(await can(user, 'students', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const students = await prisma.user.findMany({
@@ -217,7 +222,7 @@ export async function GET(req: NextRequest) {
 
   // 3. O'qituvchilar eksporti
   if (type === 'teachers') {
-    if (!hasPermission(user.role, 'users:view')) {
+    if (!(await can(user, 'staff', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const teachers = await prisma.user.findMany({
@@ -258,7 +263,7 @@ export async function GET(req: NextRequest) {
 
   // 4. Ota-onalar eksporti
   if (type === 'parents') {
-    if (!hasPermission(user.role, 'users:view')) {
+    if (!(await can(user, 'students', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const parents = await prisma.user.findMany({
@@ -294,7 +299,7 @@ export async function GET(req: NextRequest) {
 
   // 5. Lidlar eksporti
   if (type === 'leads') {
-    if (!hasPermission(user.role, 'leads:view')) {
+    if (!(await can(user, 'leads', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const leads = await prisma.lead.findMany({
@@ -321,7 +326,7 @@ export async function GET(req: NextRequest) {
 
   // 6. Moliya eksporti (To'lovlar + Xarajatlar + Qarzdorlar)
   if (type === 'finance') {
-    if (!hasPermission(user.role, 'finance:view')) {
+    if (!(await can(user, 'finance', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const rawMonth = searchParams.get('month');
@@ -390,7 +395,7 @@ export async function GET(req: NextRequest) {
 
   // 7. Davomat eksporti
   if (type === 'attendance') {
-    if (!hasPermission(user.role, 'attendance:mark')) {
+    if (!(await can(user, 'attendance', 'view'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
     const groupId = searchParams.get('groupId') || '';

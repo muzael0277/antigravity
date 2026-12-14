@@ -2,7 +2,8 @@ import { NextRequest, NextResponse, after } from 'next/server';
 import { onGroupJoined } from '@/lib/messages';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { hasPermission } from '@/lib/permissions';
+import { can } from '@/lib/permissions';
+import { audit } from '@/lib/audit';
 import { addDays, isYmd } from '@/lib/billing';
 import {
   BillingError,
@@ -37,7 +38,7 @@ export async function POST(
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'groups', 'edit'))) {
       return NextResponse.json(
         { error: "Sizda guruhga o'quvchi qo'shish huquqi yo'q" },
         { status: 403 }
@@ -97,6 +98,15 @@ export async function POST(
           startDate: date,
         })
       );
+      audit(user, {
+        section: 'groups',
+        action: 'UPDATE',
+        entityType: 'GroupStudent',
+        entityId: enrollment.id,
+        summary: `Ko'chirildi: ${student.fullName}, ${group.name} → ${toGroup?.name ?? ''} (${date})`,
+        before: { groupId },
+        after: { groupId: toGroupId, date },
+      });
       return NextResponse.json({ enrollment, charged }, { status: 201 });
     }
 
@@ -125,6 +135,14 @@ export async function POST(
       onGroupJoined({ centerId, enrollmentId: enrollment.id, groupName: group.name, studentId, startDate })
     );
 
+    audit(user, {
+      section: 'groups',
+      action: 'CREATE',
+      entityType: 'GroupStudent',
+      entityId: enrollment.id,
+      summary: `Guruhga qo'shildi: ${student.fullName} → ${group.name} (${startDate})`,
+      after: { groupId, studentId, startDate, charged },
+    });
     return NextResponse.json({ enrollment, charged }, { status: 201 });
   } catch (error) {
     if (error instanceof BillingError) {
@@ -152,7 +170,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!hasPermission(user.role, 'groups:manage')) {
+    if (!(await can(user, 'groups', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
@@ -166,12 +184,25 @@ export async function DELETE(
     }
     if (!lastDay) return NextResponse.json({ error: DATE_ERROR }, { status: 400 });
 
+    const [g, st] = await Promise.all([
+      prisma.group.findFirst({ where: { id: groupId, centerId: user.centerId }, select: { name: true } }),
+      prisma.user.findFirst({ where: { id: studentId, centerId: user.centerId }, select: { fullName: true } }),
+    ]);
     await leaveGroup({
       centerId: user.centerId,
       groupId,
       studentId,
       lastDay,
       actorId: user.id,
+    });
+    audit(user, {
+      section: 'groups',
+      action: 'DELETE',
+      entityType: 'GroupStudent',
+      entityId: `${groupId}:${studentId}`,
+      summary: `Guruhdan chiqarildi: ${st?.fullName ?? studentId} ← ${g?.name ?? groupId} (oxirgi kun ${lastDay})`,
+      before: { groupId, studentId },
+      after: { lastDay },
     });
 
     return NextResponse.json({ ok: true });
