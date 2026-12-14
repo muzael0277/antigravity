@@ -19,6 +19,15 @@ import * as B from '@/lib/billing';
 
 export type ChargeSource = 'ENROLL' | 'CRON' | 'BUTTON' | 'ATTENDANCE' | 'MANUAL';
 
+/**
+ * Avtomatik hisoblash (tungi cron, guruhga qo'shilganda va davomat saqlanganda) faqat
+ * BILLING_AUTO_CHARGE=1 bo'lganda ishlaydi. Beta davrida o'chiq. Qo'lda hisoblash
+ * ("Muddati kelganlarni hisoblash" tugmasi va qo'lda hisob) har doim ishlaydi.
+ */
+export function autoChargingEnabled(): boolean {
+  return process.env.BILLING_AUTO_CHARGE?.trim() === '1';
+}
+
 export function todayYmd(): string {
   return localDateString(tashkentNow());
 }
@@ -472,6 +481,7 @@ export async function onAttendanceSaved(
   lessonDate: string,
   records: { studentId: string; status: string }[]
 ) {
+  if (!autoChargingEnabled()) return;
   const group = await prisma.group.findFirst({
     where: { id: groupId, centerId },
     select: groupBillingSelect,
@@ -649,6 +659,7 @@ export async function enrollStudent(params: {
     include: { student: { select: { id: true, fullName: true, phone: true } } },
   });
   let charged = 0;
+  if (!autoChargingEnabled()) return { enrollment, charged };
   try {
     charged = await syncOneEnrollment(centerId, enrollment, 'ENROLL', actorId);
   } catch (e) {

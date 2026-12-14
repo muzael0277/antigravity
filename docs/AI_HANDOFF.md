@@ -190,6 +190,7 @@ every deploy.
   to'lovlar (paidAt yoki forMonth oldin) balansga kirmaydi, undan oldingi davrlar hisoblanmaydi.
 - **To'lov qaytarish:** `Payment.refundedAmount/refundedAt/refundNote` (qisman ham mumkin).
 - **Cron:** `/api/cron/charges` (Bearer `CRON_SECRET`), `vercel.json` da har kuni 19:30 UTC
+- **Yoqish/o'chirish:** avtomatik hisoblash (cron, ENROLL, ATTENDANCE) faqat `BILLING_AUTO_CHARGE=1` bo'lsa ishlaydi (`autoChargingEnabled()`). 2026-12-14 dan beta davrida o'chiq; qo'lda hisoblash (BUTTON, MANUAL) ishlaydi.
   (00:30 Toshkent). Admin tugmasi: Moliya sahifasida "Muddati kelganlarni hisoblash"
   (`POST /api/finance/charges`). Ikkalasi ham idempotent.
 - **UI:** `/dashboard/users/[id]` o'quvchi profili (balans, to'lovlar, hisoblar, yechish,
@@ -412,6 +413,7 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
    banner gradientlari bundan mustasno).
 
 ## Environment variables (Vercel)
+- `BILLING_AUTO_CHARGE`: `1` bo'lsa avtomatik hisoblash yoqiladi; bo'sh bo'lsa o'chiq.
 - `CRON_SECRET`: cron himoyasi (`/api/cron/content-publish`, `/api/cron/charges`, `/api/cron/messages`).
 - `SMS_DRY_RUN`, `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM`, `ESKIZ_API_BASE`: SMS (8-bo'lim).
 - `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).
