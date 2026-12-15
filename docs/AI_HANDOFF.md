@@ -117,9 +117,9 @@ every deploy.
   Javob `after()` ichida yuboriladi.
 - Kod: `src/lib/social-core.ts` (sof: imzo, xabar ajratish; testlari bor),
   Telegram AI: `src/lib/telegram-bot.ts` (`replyWithAgent`),
-  `src/lib/social-agent.ts` (kalitlar, Graph API javobi, Gemini agenti),
+  `src/lib/social-agent.ts` (kalitlar, Graph API javobi, AI agenti),
   `src/app/api/settings/social-channels/route.ts` (ulash, yoqish/o'chirish, uzish).
-- AI: mavjud `GEMINI_API_KEY` ishlatiladi. Ulanmagan odamga ko'rsatmada faqat ochiq ma'lumot
+- AI: barcha chaqiruvlar `llm` router orqali (7-bo'lim). Ulanmagan odamga ko'rsatmada faqat ochiq ma'lumot
   bor (markaz, filiallar, kurslar, guruhlar jadvali). Shaxsiy ma'lumot KIRMAYDI.
 - Rol bo'yicha kirish (ulangan hisob):
   - Ulanish: CRM'da Sozlamalar → "Mening Instagram / Facebook hisobim" → kod olish
@@ -133,7 +133,8 @@ every deploy.
   - Rollar: ADMIN/MANAGER/RECEPTION/MARKETER/ACCOUNTANT (ruxsatga qarab markaz ma'lumoti),
     TEACHER (o'z guruhlari, davomat, maosh/KPI), STUDENT (o'z jadvali, davomati, vazifalari,
     to'lovlari), PARENT (bog'langan farzandlar).
-  - Gemini function calling: `askAgent(prompt, history, tools)`, 4 tagacha aylanish.
+  - Funksiya chaqiruvi: `askAgent(prompt, history, tools)` → `llm.runWithTools`, 4 tagacha aylanish.
+    Funksiya e'lonlari neytral JSON Schema (`toolSpecs`), router uni provayder formatiga o'giradi.
 - Kod: `src/lib/link-code.ts` (kod, hash; testlari bor), `src/app/api/social/link-code/route.ts`.
 - Takror javob yo'q: bir xil `mid` ikkinchi marta kelsa, saqlanmaydi.
 - Meta 24 soat qoidasi: Messenger/Instagram 24 soatdan keyin javob bermaydi.
@@ -146,8 +147,8 @@ every deploy.
 ### 6. AI chat (admin va marketing): post yozish, ko'rib chiqish, joylash
 - Sidebar'da "AI chat" faqat ADMIN va MARKETER ga ko'rinadi (`canUseAiChat`, `src/lib/content-core.ts`).
   Sahifa: `/dashboard/ai-chat`, komponent `src/components/AiChatManager.tsx`.
-- Oqim: mavzu yoziladi → Gemini matn yozadi (markaz kurslari, narxlari, guruhlari bilan) va
-  rasm yaratadi (`gemini-2.5-flash-image`). Natija faqat QORALAMA (`ContentPost.status = DRAFT`).
+- Oqim: mavzu yoziladi → AI matn yozadi (markaz kurslari, narxlari, guruhlari bilan) va
+  rasm yaratadi (`generateImage`, hozircha faqat Gemini). Natija faqat QORALAMA (`ContentPost.status = DRAFT`).
 - AI hech narsani o'zi joylamaydi. Joylash faqat odam "Hozir joylash" yoki rejalashtirishni
   bosganda. Yagona avtomatik yo'l: `/api/cron/content-publish`, u faqat odam rejalashtirgan
   (`SCHEDULED`) postlarni, vaqti kelganda joylaydi. Himoya: `CRON_SECRET`.
@@ -166,6 +167,23 @@ every deploy.
 - Ochiq nuqtalar: Vercel'da cron jadvali (`vercel.json`) qo'shilmagan; Hobby rejasida cron
   kuniga bir marta. Minutlik rejalashtirish uchun Pro reja yoki tashqi cron kerak.
 
+### 7. AI provayderlari (`src/lib/llm/`)
+- Qatlam: `types.ts` (umumiy turlar), `providers.ts` (adapterlar: Gemini, DeepSeek, OpenAI, Claude),
+  `router.ts` (marshrut, navbat, funksiya sikli). Tarmoq chaqiruvlari faqat `providers.ts` da.
+- Tartib (`ROUTES`), maqsad va murakkablik bo'yicha. Oddiy savol: Gemini birinchi, keyin DeepSeek,
+  OpenAI, Claude. Murakkab: Claude birinchi. Provayder xato bersa (kalit, limit, tarmoq, timeout)
+  keyingisiga avtomatik o'tadi. Kaliti yo'q provayder o'tkazib yuboriladi. Hammasi ishlamasa `AiUnavailableError`.
+- Maqsadlar: `chat` (assistant), `agent` (ijtimoiy agent, funksiyalar), `content` (AI chat matni),
+  `image` (rasm, hozircha faqat Gemini).
+- Gemini: `LXCRM_GEMINI_KEY` yoki `GEMINI_API_KEY`. `AQ.` bilan boshlanadigan kalit (Vertex Express)
+  generativelanguage da 400/401/403 bersa, aiplatform ga o'tadi.
+- Claude adapteri funksiya chaqiruvini qo'llamaydi, shuning uchun agent marshrutiga kirmaydi.
+- Yangi provayder: `providers.ts` dagi `ADAPTERS` ga adapter, `router.ts` dagi `ROUTES` ga nom.
+  Yangi maqsad (video, buxgalteriya, chatbot): `types.ts` dagi `Purpose` ga nom va `ROUTES` ga qator.
+- Test: `src/lib/llm-router.test.ts` (marshrut tartibi, xatoda o'tish, kalitsiz o'tkazish, funksiya sikli,
+  Gemini `AQ.` fallback, DeepSeek so'rov shakli). DeepSeek modeli `deepseek-flash` hali haqiqiy
+  chaqiruv bilan tasdiqlanmagan: birinchi haqiqiy kalit bilan bitta so'rov yuborib tekshirish kerak.
+
 ## Environment variables (Vercel)
 - `CRON_SECRET`: rejalashtirilgan postlar uchun cron himoyasi (AI chat).
 - `APP_URL`: ochiq manzil (rasm URL'lari uchun, Telegram/Meta shu yerdan oladi).
@@ -178,6 +196,10 @@ every deploy.
 | `APP_URL` | The public https URL, used for OAuth redirects and webhooks. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | The platform bot, only for "sign in with Telegram". Center bots work without it. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. |
+| `GEMINI_API_KEY` (or `LXCRM_GEMINI_KEY`) | Gemini, the first provider. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`), `IMAGE_MODEL` (default `gemini-2.5-flash-image`). |
+| `DEEPSEEK_API_KEY` | DeepSeek, the second provider. Optional: `DEEPSEEK_MODEL` (default `deepseek-flash`), `DEEPSEEK_API_BASE`. |
+| `OPENAI_API_KEY` | OpenAI, the third provider. Optional: `OPENAI_MODEL` (default `gpt-4.1-mini`), `OPENAI_API_BASE`. |
+| `ANTHROPIC_API_KEY` | Claude, first for complex requests. Optional: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`), `ANTHROPIC_API_BASE`. |
 
 ## State and known open points
 

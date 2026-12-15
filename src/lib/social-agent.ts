@@ -10,7 +10,9 @@ import {
 } from '@/lib/social-core';
 import { hashLinkCode, isLinkCodeShape } from '@/lib/link-code';
 import { ROLE_LABELS } from '@/lib/social-policy';
-import { geminiFunctionDeclarations, runTool, type Identity } from '@/lib/social-tools';
+import { runTool, toolSpecs, type Identity } from '@/lib/social-tools';
+import { llm } from '@/lib/llm/router';
+import type { ChatRequest, ToolSpec, Turn } from '@/lib/llm/types';
 
 /**
  * Ijtimoiy tarmoq AI agenti: mijoz yozgan xabarga markaz nomidan javob beradi.
@@ -33,10 +35,6 @@ export interface ChannelSecrets {
 }
 
 const GRAPH_BASE = () => (process.env.GRAPH_API_BASE || 'https://graph.facebook.com/v21.0').replace(/\/+$/, '');
-const GEMINI_BASE = () =>
-  (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
-const AGENT_MODEL = 'gemini-2.5-flash';
-
 export function sealChannelSecrets(secrets: ChannelSecrets): string {
   return sealSecret(JSON.stringify(secrets));
 }
@@ -94,74 +92,42 @@ export async function sendChannelText(
   }
 }
 
-type GeminiPart = {
-  text?: string;
-  functionCall?: { name: string; args?: Record<string, unknown> };
-  functionResponse?: { name: string; response: Record<string, unknown> };
-};
-type GeminiContent = { role: 'user' | 'model'; parts: GeminiPart[] };
 export interface AgentTools {
-  declarations: unknown[];
+  specs: ToolSpec[];
   run: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
-/** Bir necha marta funksiya chaqirishga ruxsat (cheksiz sikl bo'lmasin) */
-const MAX_TOOL_ROUNDS = 4;
-
-async function callGemini(apiKey: string, body: unknown): Promise<{ candidates?: { content?: GeminiContent }[] } | null> {
-  try {
-    const res = await fetch(`${GEMINI_BASE()}/models/${AGENT_MODEL}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) return null;
-    return (await res.json()) as { candidates?: { content?: GeminiContent }[] };
-  } catch {
-    return null;
-  }
-}
-
 /**
- * Gemini bilan suhbat. tools berilsa, model funksiya so'rasa ishga tushiriladi
- * va natijasi modelga qaytariladi (ruxsat va cheklov funksiya ichida).
+ * AI bilan suhbat (router orqali: Gemini -> DeepSeek -> OpenAI, biri xato bersa keyingisi).
+ * tools berilsa, model funksiya so'rasa ishga tushiriladi va natijasi modelga qaytariladi
+ * (ruxsat va cheklov funksiya ichida). Hech bir provayder ishlamasa null.
  */
 export async function askAgent(
   systemPrompt: string,
   history: { role: 'user' | 'model'; text: string }[],
   tools: AgentTools | null = null
 ): Promise<string | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  const contents: GeminiContent[] = history.map((h) => ({ role: h.role, parts: [{ text: h.text }] }));
-
-  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-    const body: Record<string, unknown> = {
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: { maxOutputTokens: 500, temperature: 0.4 },
-    };
-    if (tools && tools.declarations.length) body.tools = [{ functionDeclarations: tools.declarations }];
-
-    const data = await callGemini(apiKey, body);
-    const parts = data?.candidates?.[0]?.content?.parts ?? [];
-    if (!data) return null;
-    const calls = parts.filter((p) => p.functionCall);
-    if (calls.length === 0 || !tools) {
-      const text = parts.map((p) => p.text ?? '').join('').trim();
-      return text || null;
-    }
-
-    contents.push({ role: 'model', parts });
-    const responses: GeminiPart[] = [];
-    for (const part of calls) {
-      const call = part.functionCall!;
-      const result = await tools.run(call.name, call.args ?? {});
-      responses.push({ functionResponse: { name: call.name, response: result } });
-    }
-    contents.push({ role: 'user', parts: responses });
+  const turns: Turn[] = history.map((h): Turn =>
+    h.role === 'user' ? { role: 'user', text: h.text } : { role: 'assistant', text: h.text }
+  );
+  const req: ChatRequest = {
+    purpose: 'agent',
+    complexity: 'simple',
+    system: systemPrompt,
+    turns,
+    maxTokens: 500,
+    temperature: 0.4,
+  };
+  try {
+    const result =
+      tools && tools.specs.length
+        ? await llm.runWithTools({ ...req, tools: tools.specs }, (call) => tools.run(call.name, call.args))
+        : await llm.chat(req);
+    return result.text || null;
+  } catch (error) {
+    console.error('Agent AI failed:', error instanceof Error ? error.message : error);
+    return null;
   }
-  return null;
 }
 
 /**
@@ -348,7 +314,7 @@ export async function generateAgentReply(
 
   const system = await buildAgentPrompt(centerId, channel, identity);
   const tools: AgentTools = {
-    declarations: geminiFunctionDeclarations(identity),
+    specs: toolSpecs(identity),
     run: (name, args) => runTool(name, args, identity),
   };
   return (
