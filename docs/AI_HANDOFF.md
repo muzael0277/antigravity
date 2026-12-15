@@ -427,8 +427,10 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
 - Yangi provayder: `providers.ts` dagi `ADAPTERS` ga adapter, `router.ts` dagi `ROUTES` ga nom.
   Yangi maqsad (video, buxgalteriya, chatbot): `types.ts` dagi `Purpose` ga nom va `ROUTES` ga qator.
 - Test: `src/lib/llm-router.test.ts` (marshrut tartibi, xatoda o'tish, kalitsiz o'tkazish, funksiya sikli,
-  Gemini `AQ.` fallback, DeepSeek so'rov shakli). DeepSeek modeli `deepseek-flash` hali haqiqiy
-  chaqiruv bilan tasdiqlanmagan: birinchi haqiqiy kalit bilan bitta so'rov yuborib tekshirish kerak.
+  Gemini `AQ.` fallback, DeepSeek so'rov shakli, bo'sh javob). Production'da DeepSeek kaliti qabul
+  qilindi, lekin javob bo'sh chiqdi: ehtimoliy sabab DeepSeek V4 ning fikrlash rejimi (`reasoning_content`
+  max_tokens ni yeydi; hali haqiqiy so'rovda tasdiqlanmagan). Endi DeepSeek uchun `thinking: disabled` yuboriladi, bo'sh javob xato hisoblanib
+  keyingi provayderga o'tiladi. Tuzatishdan keyin haqiqiy so'rov bilan tekshirish kerak.
 
 ## Environment variables (Vercel)
 - `BILLING_AUTO_CHARGE`: `1` bo'lsa avtomatik hisoblash yoqiladi; bo'sh bo'lsa o'chiq.
@@ -446,7 +448,7 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. |
 | `RESEND_API_KEY` or `SMTP_HOST` (+ `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`), `EMAIL_FROM` | Sending password reset emails. |
 | `GEMINI_API_KEY` (or `LXCRM_GEMINI_KEY`) | Gemini, the first provider. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`), `IMAGE_MODEL` (default `gemini-2.5-flash-image`). |
-| `DEEPSEEK_API_KEY` | DeepSeek, the second provider. Optional: `DEEPSEEK_MODEL` (default `deepseek-flash`), `DEEPSEEK_API_BASE`. |
+| `DEEPSEEK_API_KEY` | DeepSeek, the second provider. Optional: `DEEPSEEK_MODEL` (default `deepseek-v4-flash`), `DEEPSEEK_API_BASE`. |
 | `OPENAI_API_KEY` | OpenAI, the third provider. Optional: `OPENAI_MODEL` (default `gpt-4.1-mini`), `OPENAI_API_BASE`. |
 | `ANTHROPIC_API_KEY` | Claude, first for complex requests. Optional: `ANTHROPIC_MODEL` (default `claude-haiku-5-5`), `ANTHROPIC_API_BASE`. |
 

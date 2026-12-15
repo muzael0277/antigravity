@@ -291,7 +291,7 @@ test('DeepSeek: OpenAI mosligida /chat/completions, Bearer kalit bilan', async (
   try {
     const deepseek = ADAPTERS.find((a) => a.id === 'deepseek')!;
     const [cred] = deepseek.credentials({ DEEPSEEK_API_KEY: ' sk-test ' });
-    assert.equal(cred.model, 'deepseek-flash');
+    assert.equal(cred.model, 'deepseek-v4-flash');
     assert.equal(cred.key, 'sk-test');
     const result = await deepseek.chat({ purpose: 'chat', turns: [{ role: 'user', text: 'q' }] }, cred);
     assert.equal(seenUrl, 'https://api.deepseek.com/chat/completions');
@@ -301,6 +301,55 @@ test('DeepSeek: OpenAI mosligida /chat/completions, Bearer kalit bilan', async (
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+test('parseOpenAIResponse: reasoning_content javob hisoblanmaydi, finish_reason qaytadi', () => {
+  const parsed = parseOpenAIResponse({
+    choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'Fikrlayapman...' } }],
+  });
+  assert.equal(parsed.text, '');
+  assert.equal(parsed.finishReason, 'length');
+});
+
+test('DeepSeek: fikrlash o\'chirilgan, JSON rejimi yuboriladi; bo\'sh content xato bo\'ladi', async () => {
+  const realFetch = globalThis.fetch;
+  let sentBody: Record<string, unknown> = {};
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    sentBody = JSON.parse(String(init?.body));
+    return new Response(
+      JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '', reasoning_content: 'uzun fikr' } }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    );
+  }) as typeof fetch;
+  try {
+    const deepseek = ADAPTERS.find((a) => a.id === 'deepseek')!;
+    const [cred] = deepseek.credentials({ DEEPSEEK_API_KEY: 'sk-test' });
+    await assert.rejects(
+      () => deepseek.chat({ purpose: 'chat', turns: [{ role: 'user', text: 'q' }], json: true }, cred),
+      (error: unknown) =>
+        error instanceof ProviderError && error.message.includes('bo\'sh javob') && error.message.includes('max_tokens')
+    );
+    assert.deepEqual(sentBody.thinking, { type: 'disabled' });
+    assert.deepEqual(sentBody.response_format, { type: 'json_object' });
+    assert.equal(sentBody.model, 'deepseek-v4-flash');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('router: bo\'sh javob bergan provayder keyingisiga o\'tadi (foydalanuvchiga bo\'sh javob chiqmaydi)', async () => {
+  const router = createRouter({
+    adapters: [
+      fake('gemini', { behave: async () => ({ text: '', toolCalls: [], provider: 'gemini', model: 'm' }) }),
+      fake('deepseek', { behave: async () => ({ text: '', toolCalls: [], provider: 'deepseek', model: 'm' }) }),
+      fake('openai'),
+      fake('anthropic', { supportsTools: false }),
+    ],
+    env: () => ({}),
+  });
+  const result = await router.chat({ purpose: 'chat', turns: [{ role: 'user', text: 'q' }] });
+  assert.equal(result.provider, 'openai');
+  assert.ok(result.text.length > 0);
 });
 
 test('ADAPTERS: kalit yo\'q bo\'lsa hech qanday credential chiqmaydi', () => {

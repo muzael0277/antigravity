@@ -225,29 +225,48 @@ export function buildOpenAIBody(req: ChatRequest, model: string): Record<string,
   return body;
 }
 
-export function parseOpenAIResponse(data: Record<string, unknown>): { text: string; toolCalls: ToolCall[] } {
+/**
+ * Javobni ajratadi. `reasoning_content` (fikrlash zanjiri) javob emas, shuning uchun o'qilmaydi:
+ * faqat `content` javob hisoblanadi.
+ */
+export function parseOpenAIResponse(data: Record<string, unknown>): {
+  text: string;
+  toolCalls: ToolCall[];
+  finishReason: string | null;
+} {
   const choices = data.choices as
-    | { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: unknown } }[] } }[]
+    | {
+        finish_reason?: string | null;
+        message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: unknown } }[] };
+      }[]
     | undefined;
-  const msg = choices?.[0]?.message;
+  const choice = choices?.[0];
+  const msg = choice?.message;
   const toolCalls: ToolCall[] = (msg?.tool_calls ?? []).map((c) => ({
     id: c.id,
     name: c.function.name,
     args: safeArgs(c.function.arguments),
   }));
-  return { text: (msg?.content ?? '').trim(), toolCalls };
+  return { text: (msg?.content ?? '').trim(), toolCalls, finishReason: choice?.finish_reason ?? null };
 }
 
 async function openAiCompatChat(provider: ProviderId, req: ChatRequest, cred: Credential): Promise<ChatResult> {
-  const res = await post(
-    `${cred.base}/chat/completions`,
-    { Authorization: `Bearer ${cred.key}` },
-    buildOpenAIBody(req, cred.model),
-    provider
-  );
+  const body = buildOpenAIBody(req, cred.model);
+  // DeepSeek V4 standart holatda fikrlash (thinking) rejimida ishlaydi: fikrlash max_tokens ni yeydi
+  // va content bo'sh qoladi. Oddiy javob uchun fikrlashni o'chiramiz.
+  if (provider === 'deepseek') body.thinking = { type: 'disabled' };
+  const res = await post(`${cred.base}/chat/completions`, { Authorization: `Bearer ${cred.key}` }, body, provider);
   const data = await readJson(res, provider);
-  const { text, toolCalls } = parseOpenAIResponse(data);
-  if (!text && toolCalls.length === 0) throw new ProviderError(provider, null, `${provider}: bo'sh javob`);
+  const { text, toolCalls, finishReason } = parseOpenAIResponse(data);
+  if (!text && toolCalls.length === 0) {
+    const reason =
+      finishReason === 'length'
+        ? ' (javob max_tokens chegarasida kesildi)'
+        : finishReason
+          ? ` (finish_reason: ${finishReason})`
+          : '';
+    throw new ProviderError(provider, null, `${provider}: bo'sh javob${reason}`);
+  }
   return { text, toolCalls, provider, model: cred.model };
 }
 
@@ -324,7 +343,7 @@ export const ADAPTERS: ProviderAdapter[] = [
       return one(
         'DEEPSEEK_API_KEY',
         env.DEEPSEEK_API_KEY,
-        clean(env.DEEPSEEK_MODEL) || 'deepseek-flash',
+        clean(env.DEEPSEEK_MODEL) || 'deepseek-v4-flash',
         (clean(env.DEEPSEEK_API_BASE) || 'https://api.deepseek.com').replace(/\/+$/, '')
       );
     },

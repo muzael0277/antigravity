@@ -1,6 +1,7 @@
 import { ADAPTERS, geminiImage } from './providers.ts';
 import {
   AiUnavailableError,
+  ProviderError,
   type ChatRequest,
   type ChatResult,
   type Complexity,
@@ -82,7 +83,12 @@ export function createRouter(opts: RouterOptions = {}): Router {
     const tried: string[] = [];
     for (const { adapter, cred } of plan(req)) {
       try {
-        return await adapter.chat(req, cred);
+        const result = await adapter.chat(req, cred);
+        // Bo'sh javob ham xato: keyingi provayderga o'tiladi, foydalanuvchiga bo'sh javob chiqmaydi
+        if (!result.text && result.toolCalls.length === 0) {
+          throw new ProviderError(adapter.id, null, `${adapter.id}: bo'sh javob`);
+        }
+        return result;
       } catch (error) {
         const status = (error as { status?: number | null }).status ?? null;
         const message = error instanceof Error ? error.message : "Noma'lum xato";
