@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { featureBlock } from '@/lib/plan-service';
 import type { Prisma, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -182,6 +183,10 @@ export async function POST(req: NextRequest) {
   const auth = await requireOwner();
   if ('error' in auth) return auth.error;
   const { user } = auth;
+  {
+    const blocked = await featureBlock(user.centerId!, 'customRoles');
+    if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
+  }
   const body = await req.json().catch(() => ({}));
   const name = cleanName(body.name);
   if (name.length < 2) return NextResponse.json({ error: 'Rol nomini kiriting' }, { status: 400 });

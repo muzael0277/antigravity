@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
-import { BOT_COMMANDS, centerBot, tgApi } from '@/lib/telegram';
+import { BOT_ALLOWED_UPDATES, BOT_COMMANDS, centerBot, tgApi } from '@/lib/telegram';
 import { sealSecret } from '@/lib/secret-box';
 import { appOrigin } from '@/lib/social-auth';
 
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
   const hook = await tgApi(token, 'setWebhook', {
     url: `${origin}/api/telegram/webhook/${centerId}`,
     secret_token: secret,
-    allowed_updates: ['message'],
+    allowed_updates: BOT_ALLOWED_UPDATES,
     drop_pending_updates: true,
   });
   if (!hook.ok) {

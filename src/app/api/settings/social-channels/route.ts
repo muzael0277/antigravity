@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { featureBlock } from '@/lib/plan-service';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
@@ -106,6 +107,10 @@ export async function POST(req: NextRequest) {
   const user = await requireAdmin();
   if (!user) return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
 
+  {
+    const blocked = await featureBlock(user.centerId!, 'aiAgent');
+    if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
+  }
   const body = await req.json().catch(() => ({}));
   const channel = String(body.channel || '').toUpperCase();
   if (!isSocialChannel(channel)) {
@@ -184,6 +189,10 @@ export async function PATCH(req: NextRequest) {
     });
     if (body.enabled && !center?.telegramBotToken) {
       return NextResponse.json({ error: 'Avval markaz Telegram botini ulang' }, { status: 400 });
+    }
+    if (body.enabled) {
+      const blocked = await featureBlock(user.centerId!, 'aiAgent');
+      if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
     }
     await prisma.center.update({ where: { id: user.centerId! }, data: { aiReplyTelegram: body.enabled } });
     audit(user, {

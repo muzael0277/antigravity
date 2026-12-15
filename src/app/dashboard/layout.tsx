@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { getAccess } from '@/lib/permissions';
 import DashboardShell from '@/components/DashboardShell';
+import { isPlatformAdmin } from '@/lib/platform-auth';
 import DashboardLoading from './loading';
 
 async function AuthenticatedDashboard({
@@ -18,9 +19,9 @@ async function AuthenticatedDashboard({
     redirect('/onboarding/create-center');
   }
 
-  const access = await getAccess(user);
+  const [access, platformAdmin] = await Promise.all([getAccess(user), isPlatformAdmin(user)]);
   return (
-    <DashboardShell user={user} access={access.matrix}>
+    <DashboardShell user={user} access={access.matrix} platformAdmin={platformAdmin}>
       {children}
     </DashboardShell>
   );

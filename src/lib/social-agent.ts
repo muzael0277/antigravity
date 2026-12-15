@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { agentGate } from '@/lib/agent-runtime';
 import { openSecret, sealSecret } from '@/lib/secret-box';
 import {
   CHANNEL_LABELS,
@@ -138,10 +139,15 @@ export async function askAgent(
 export async function buildAgentPrompt(
   centerId: string,
   channel: MessageChannel,
-  identity: Identity | null = null
+  identity: Identity | null = null,
+  /** Kanalga xos qo'shimcha ko'rsatma (guruh, shaxsiy Telegram akkaunt nomidan va h.k.) */
+  context: string | null = null
 ): Promise<string> {
   const [center, branches, courses, groups] = await Promise.all([
-    prisma.center.findUnique({ where: { id: centerId }, select: { name: true, phone: true, address: true } }),
+    prisma.center.findUnique({
+      where: { id: centerId },
+      select: { name: true, phone: true, address: true, aiInstructions: true },
+    }),
     prisma.branch.findMany({ where: { centerId }, select: { name: true, address: true, phone: true } }),
     prisma.course.findMany({
       where: { centerId },
@@ -181,6 +187,14 @@ export async function buildAgentPrompt(
     for (const g of groups) {
       lines.push(`- ${g.course.name} (${g.name}): ${g.daysOfWeek}, ${g.startTime}-${g.endTime}`);
     }
+  }
+  if (context) lines.push('', 'SUHBAT TURI:', context);
+  if (center?.aiInstructions?.trim()) {
+    lines.push(
+      '',
+      "BOSH ADMIN KO'RSATMALARI (yuqoridagi xavfsizlik qoidalariga zid bo'lsa, xavfsizlik qoidalari ustun):",
+      center.aiInstructions.trim().slice(0, 2000)
+    );
   }
   lines.push('', 'SUHBATDOSH:');
   if (identity?.user) {
@@ -301,7 +315,8 @@ export async function generateAgentReply(
   channel: MessageChannel,
   contactId: string,
   incomingText: string,
-  identity: Identity
+  identity: Identity,
+  context: string | null = null
 ): Promise<string> {
   const recent = await prisma.socialMessage.findMany({
     where: { centerId, channel, contactId },
@@ -314,7 +329,7 @@ export async function generateAgentReply(
     .map((m) => ({ role: (m.direction === 'IN' ? 'user' : 'model') as 'user' | 'model', text: m.body }));
   if (history.length === 0) history.push({ role: 'user', text: incomingText });
 
-  const system = await buildAgentPrompt(centerId, channel, identity);
+  const system = await buildAgentPrompt(centerId, channel, identity, context);
   const tools: AgentTools = {
     specs: toolSpecs(identity),
     run: (name, args) => runTool(name, args, identity),
@@ -345,6 +360,15 @@ export async function handleInbound(centerId: string, cfg: ChannelConfig, msg: I
   } else if (text === null) {
     reply = "Xabaringiz uchun rahmat! Iltimos, savolingizni matn ko'rinishida yozing.";
   } else {
+    const gate = await agentGate({
+      centerId,
+      source: msg.channel === 'INSTAGRAM' ? 'INSTAGRAM' : 'FACEBOOK',
+      chatId: msg.contactId,
+      channelEnabled: true,
+      feature: 'aiAgent',
+      defaultOn: true,
+    });
+    if (!gate.reply) return; // pauza, tarif yoki shu chat o'chirilgan: xabar saqlandi, javob yo'q
     const identity = await resolveSocialIdentity(centerId, msg.channel, msg.contactId);
     reply = await generateAgentReply(centerId, msg.channel, msg.contactId, text, identity);
   }

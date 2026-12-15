@@ -445,7 +445,11 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
 | `ENCRYPTION_KEY` | Encrypting bot tokens. Do not change it later: saved tokens become unreadable and admins must reconnect their bots. |
 | `APP_URL` | The public https URL, used for OAuth redirects and webhooks. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | The platform bot, only for "sign in with Telegram". Center bots work without it. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. Disabled unless `GOOGLE_SIGNIN_ENABLED=1` (routes) and `NEXT_PUBLIC_GOOGLE_SIGNIN=1` (button). |
+| `PLANS_ENABLED` | `1` turns tariffs on. Off by default: `getCenterPlan` returns unlimited Premium and new centers get no plan. |
+| `PLAN_PRICE_STANDARD`, `PLAN_PRICE_PREMIUM`, `TRIAL_DAYS` | Plan prices (so'm/month) and new-center trial days. |
+| `PLATFORM_ADMINS` | Comma list of phones/emails of the platform owner(s): `/dashboard/platform`, confirming invoices. |
+| `PLATFORM_SUPPORT_TELEGRAM` | Payment contact shown on the plan page. |
 | `RESEND_API_KEY` or `SMTP_HOST` (+ `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`), `EMAIL_FROM` | Sending password reset emails. |
 | `GEMINI_API_KEY` (or `LXCRM_GEMINI_KEY`) | Gemini, the first provider. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`), `IMAGE_MODEL` (default `gemini-2.5-flash-image`). |
 | `DEEPSEEK_API_KEY` | DeepSeek, the second provider. Optional: `DEEPSEEK_MODEL` (default `deepseek-v4-flash`), `DEEPSEEK_API_BASE`. |
@@ -474,3 +478,25 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
   - a test for the Google flow with real credentials;
   - multi-language UI (`uz` / `ru` / `en`).
 
+
+## Telegram registration, tariffs, AI agent (Dec 2026, branch feature/telegram-tariffs-agent)
+
+- **Telegram registration**: `/start <token>` for an unknown Telegram ID asks for the contact
+  (`request_contact`); `completeRegistration` in `src/lib/telegram-bot.ts` stores the phone on
+  `TelegramLoginRequest.phone` and confirms. `status/route.ts` → `registerByPhone`: links an existing
+  user with that phone or creates an ADMIN (platform bot only; a center bot never creates accounts).
+- **Tariffs**: pure rules `src/lib/plans.ts` (+ tests), DB helpers `src/lib/plan-service.ts`
+  (`featureBlock`, `limitBlock` return 402 `{planLimit:true}`), `/api/settings/plan`,
+  `/api/platform/invoices[/id]`, pages `/dashboard/settings/plan`, `/dashboard/platform`.
+  `Center.plan` null = pre-tariff center = Premium (LEGACY). Kill switch `PLANS_ENABLED`.
+  Rules are proposals waiting for the owner's agreement.
+- **AI agent**: one decision function `decideAgent` (`src/lib/agent-gate.ts`, tests), DB wrapper
+  `agentGate` (`src/lib/agent-runtime.ts`) that also records `AgentChat`. Used by the Telegram bot
+  (TG_BOT), groups (TG_GROUP, `Center.aiGroupMode`), Telegram Business (TG_BUSINESS,
+  `TelegramBusinessConnection`, owner message pauses the chat for `aiOwnerPauseMin`) and Meta
+  `handleInbound`. Settings API `/api/ai-agent`, chat API `/api/ai-agent/chats/[id]`, page `/dashboard/ai-agent`.
+  `Center.aiInstructions` is appended to every agent prompt below the safety rules.
+  Webhooks now subscribe to `BOT_ALLOWED_UPDATES` (message, business_connection, business_message);
+  existing center bots need "Botni yangilash" once (POST `/api/ai-agent` `{action:'refresh_webhook'}`).
+  MTProto userbots were rejected: they need an always-on process (not Vercel) and risk account bans.
+- **New channels**: `src/lib/channels/registry.ts` lists sources; VOICE (AI call center) is planned only.

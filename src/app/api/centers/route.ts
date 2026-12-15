@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, getCurrentUser, signToken } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
+import { newCenterPlanData } from '@/lib/plan-service';
 
 function slugify(text: string) {
   const base = text
@@ -46,6 +47,7 @@ export async function POST(req: NextRequest) {
           slug: slugify(name),
           phone,
           address,
+          ...newCenterPlanData(),
         },
       });
 

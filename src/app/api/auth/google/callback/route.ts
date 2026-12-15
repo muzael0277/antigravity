@@ -9,6 +9,7 @@ function fail(req: NextRequest, code: string) {
 
 /** Google qaytargan kodni tokenga almashtirib, foydalanuvchini tizimga kiritish */
 export async function GET(req: NextRequest) {
+  if (process.env.GOOGLE_SIGNIN_ENABLED !== '1') return fail(req, 'google_disabled');
   const { searchParams } = req.nextUrl;
   const code = searchParams.get('code');
   const state = searchParams.get('state');

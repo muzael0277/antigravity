@@ -9,6 +9,7 @@ import { branchInCenter } from '@/lib/tenant';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
 import { isValidBirthDate } from '@/lib/sms-core';
 import { todayYmd } from '@/lib/billing-service';
+import { limitBlock } from '@/lib/plan-service';
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -122,6 +123,11 @@ export async function POST(req: NextRequest) {
         { error: 'Tanlangan filial topilmadi' },
         { status: 400 }
       );
+    }
+
+    if (role !== 'PARENT') {
+      const blocked = await limitBlock(currentUser.centerId, role === 'STUDENT' ? 'students' : 'staff');
+      if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
     }
 
     if (rawPhone) {

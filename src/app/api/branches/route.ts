@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
+import { limitBlock } from '@/lib/plan-service';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -56,6 +57,9 @@ export async function POST(req: NextRequest) {
     if (sameBranch) {
       return NextResponse.json({ error: `"${name}" nomli filial allaqachon mavjud` }, { status: 409 });
     }
+
+    const blocked = await limitBlock(user.centerId, 'branches');
+    if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
 
     const branch = await prisma.branch.create({
       data: {

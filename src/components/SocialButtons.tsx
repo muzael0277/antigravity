@@ -9,6 +9,7 @@ import Modal from '@/components/ui/Modal';
 export const SOCIAL_ERRORS: Record<string, string> = {
   google_not_configured:
     'Google orqali kirish hali sozlanmagan. Administrator GOOGLE_CLIENT_ID va GOOGLE_CLIENT_SECRET ni kiritishi kerak.',
+  google_disabled: 'Google orqali kirish hozircha o‘chirilgan. Telegram orqali kiring.',
   google_cancelled: 'Google orqali kirish bekor qilindi.',
   google_state: 'Sessiya muddati tugadi. Qaytadan urinib ko‘ring.',
   google_failed: 'Google bilan bog‘lanishda xatolik. Qaytadan urinib ko‘ring.',
@@ -176,29 +177,34 @@ function TelegramFlowBody({
   );
 }
 
-/** Google va Telegram tugmalari (login va register sahifalari uchun) */
-export default function SocialButtons() {
+/** Google kirish faqat NEXT_PUBLIC_GOOGLE_SIGNIN=1 bo'lsa ko'rinadi (hozircha o'chirilgan) */
+const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
+
+/** Telegram (asosiy) va ixtiyoriy Google tugmasi (login va register sahifalari uchun) */
+export default function SocialButtons({ mode = 'login' }: { mode?: 'login' | 'register' }) {
   const router = useRouter();
   const [tgOpen, setTgOpen] = useState(false);
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-3">
-        <a
-          href="/api/auth/google"
-          className="py-2.5 px-3 rounded-xl border border-border hover:bg-surface-2 text-xs font-medium text-fg-2 flex items-center justify-center gap-2 transition"
-        >
-          <GoogleIcon />
-          Google
-        </a>
+      <div className="space-y-3">
         <button
           type="button"
           onClick={() => setTgOpen(true)}
-          className="py-2.5 px-3 rounded-xl border border-border hover:bg-surface-2 text-xs font-medium text-fg-2 flex items-center justify-center gap-2 transition cursor-pointer"
+          className="w-full py-3 px-3 rounded-xl bg-info hover:bg-info-hover text-white text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
         >
-          <Send className="w-3.5 h-3.5 text-info-ink" />
-          Telegram
+          <Send className="w-4 h-4" />
+          {mode === 'register' ? 'Telegram orqali ro‘yxatdan o‘tish' : 'Telegram orqali kirish'}
         </button>
+        {GOOGLE_ON && (
+          <a
+            href="/api/auth/google"
+            className="w-full py-2.5 px-3 rounded-xl border border-border hover:bg-surface-2 text-xs font-medium text-fg-2 flex items-center justify-center gap-2 transition"
+          >
+            <GoogleIcon />
+            Google
+          </a>
+        )}
       </div>
       <TelegramFlow
         open={tgOpen}

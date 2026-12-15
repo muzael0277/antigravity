@@ -4,6 +4,10 @@ import { appOrigin } from '@/lib/social-auth';
 
 /** Google orqali kirish: foydalanuvchini Google ruxsat sahifasiga yo'naltirish */
 export async function GET(req: NextRequest) {
+  // Google orqali kirish hozircha o'chirilgan (Telegram asosiy usul). Qayta yoqish: GOOGLE_SIGNIN_ENABLED=1
+  if (process.env.GOOGLE_SIGNIN_ENABLED !== '1') {
+    return NextResponse.redirect(new URL('/login?error=google_disabled', req.url));
+  }
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   if (!clientId || !process.env.GOOGLE_CLIENT_SECRET?.trim()) {
     return NextResponse.redirect(new URL('/login?error=google_not_configured', req.url));

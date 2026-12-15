@@ -64,8 +64,13 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `RESEND_API_KEY` | yo'q | Parolni tiklash xatlarini Resend orqali yuborish |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | yo'q | Parolni tiklash xatlarini standart SMTP orqali yuborish |
 | `EMAIL_FROM` | yo'q | Yuboruvchi manzil (masalan `LXCRM <noreply@markaz.uz>`) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | yo'q | Platforma boti — login sahifasida Telegram orqali kirish uchun |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish (hozircha o'chiq) |
+| `GOOGLE_SIGNIN_ENABLED`, `NEXT_PUBLIC_GOOGLE_SIGNIN` | yo'q | `1` bo'lsa Google orqali kirish qayta yoqiladi |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | ha (kirish uchun) | Platforma boti — Telegram orqali kirish va ro'yxatdan o'tish (asosiy usul) |
+| `PLANS_ENABLED` | yo'q | `1` bo'lsa tariflar ishlaydi (cheklovlar). Bo'sh bo'lsa hamma markaz cheklovsiz |
+| `PLAN_PRICE_STANDARD`, `PLAN_PRICE_PREMIUM`, `TRIAL_DAYS` | yo'q | Tarif narxlari (so'm/oy) va yangi markaz sinov muddati |
+| `PLATFORM_ADMINS` | yo'q | Platforma egasi telefon/email (vergul bilan): `/dashboard/platform` da to'lovlarni tasdiqlaydi |
+| `PLATFORM_SUPPORT_TELEGRAM` | yo'q | Tarif sahifasida to'lov uchun aloqa |
 | `ENCRYPTION_KEY` | yo'q | Markaz bot tokenlarini shifrlash kaliti (bo'lmasa `DATABASE_URL` dan hosil qilinadi) |
 | `CRON_SECRET` | ha (cron uchun) | `/api/cron/charges` (har kuni 00:30 Toshkent, avtomatik hisoblash), `/api/cron/messages` (har kuni 10:00 Toshkent, qarz eslatmasi va tug'ilgan kun SMS) va `/api/cron/content-publish` himoyasi. Bo'lmasa cron so'rovlari rad etiladi |
 | `SMS_DRY_RUN` | yo'q | `1` bo'lsa SMS provayderga yuborilmaydi, faqat tarixga "Sinov" holatida yoziladi (pul sarflanmaydi). Eskiz kaliti umuman bo'lmasa ham shu rejim ishlaydi |
@@ -73,6 +78,9 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `ESKIZ_API_BASE` | yo'q | Faqat test uchun: Eskiz API o'rniga soxta (mock) server manzili |
 
 ## Google orqali kirishni yoqish
+
+Hozircha o'chiq (asosiy usul Telegram). Qayta yoqish: `GOOGLE_SIGNIN_ENABLED=1` va
+`NEXT_PUBLIC_GOOGLE_SIGNIN=1`, so'ng quyidagi kalitlar.
 
 1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create
    credentials → OAuth client ID** → turi **Web application**.
@@ -97,9 +105,34 @@ Bot imkoniyatlari:
 - Avtomatik xabarlar: darsga kelmadi/kechikdi (ota-onaga), to'lov qabul qilindi,
   yangi direktor buyrug'i.
 
-**Saytga Telegram orqali kirish / ro'yxatdan o'tish** (login sahifasidagi tugma) uchun
-platformaning umumiy boti kerak: Vercel'da `TELEGRAM_BOT_TOKEN` va
-`TELEGRAM_BOT_USERNAME` ni kiriting (ixtiyoriy). Webhook birinchi foydalanishda o'zi o'rnatiladi.
+**Saytga Telegram orqali kirish / ro'yxatdan o'tish** (login va register sahifalaridagi asosiy tugma)
+uchun platformaning umumiy boti kerak: Vercel'da `TELEGRAM_BOT_TOKEN` va
+`TELEGRAM_BOT_USERNAME` ni kiriting. Webhook birinchi foydalanishda o'zi o'rnatiladi.
+Yangi odam botda «Start» ni bosgach, bot telefon raqamini so'raydi: shu raqamli akkaunt bo'lsa
+unga Telegram ulanadi, bo'lmasa yangi markaz egasi (ADMIN) akkaunti ochiladi.
+
+## AI agent (barcha chatlar)
+
+**AI agent** sahifasi (faqat bosh admin): hamma kanalni bir tugma bilan to'xtatish, kanallar,
+bosh admin ko'rsatmasi va har bir chatni alohida yoqish/o'chirish/pauza.
+
+- **Telegram bot** — markaz botiga yozgan mijozlar.
+- **Telegram guruhlar** — botni guruhga qo'shing. «Faqat murojaat» (@bot yoki botga javob)
+  yoki «Hamma xabar» (BotFather → `/setprivacy` → Disable kerak).
+- **Shaxsiy Telegram yozishmalari** — rasmiy Telegram Business orqali (Telegram Premium kerak):
+  BotFather → Bot Settings → Business Mode → On; AI agent sahifasida «Botni yangilash»;
+  Telegram → Sozlamalar → Telegram Business → Chatbotlar → markaz botini qo'shing.
+  Faqat Telegrami CRM ga ulangan ADMIN ulay oladi. Egasi o'zi yozsa, AI shu chatda bir muddat jim turadi.
+  Akkaunt paroli yoki sessiyasi saqlanmaydi (userbot ishlatilmaydi).
+- **Instagram / Facebook** — Sozlamalarda ulanadi, AI agent sahifasidagi pauza va chat sozlamalari ularga ham ta'sir qiladi.
+- **AI qo'ng'iroq markazi** — joy tayyor (`src/lib/channels/registry.ts`, `VoiceCallProvider`), provayder tanlanmagan.
+
+## Tariflar
+
+`PLANS_ENABLED=1` bo'lmaguncha o'chiq. Yoqilganda: Bepul / Standart / Premium (`src/lib/plans.ts`),
+yangi markazga 14 kun Premium sinov, tariflardan oldin ochilgan markazlar to'liq imkoniyatda qoladi.
+To'lov hozircha qo'lda: markaz **Sozlamalar → Tarif** da so'rov yuboradi, platforma egasi
+(`PLATFORM_ADMINS`) **Platforma** sahifasida «To'landi» ni bosadi.
 
 ## Fayllar
 

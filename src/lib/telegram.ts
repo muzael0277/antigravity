@@ -89,6 +89,9 @@ export function sendMessage(
   });
 }
 
+/** Bot qabul qiladigan yangilanishlar: oddiy xabarlar va Telegram Business (shaxsiy akkaunt) */
+export const BOT_ALLOWED_UPDATES = ['message', 'business_connection', 'business_message'];
+
 export const BOT_COMMANDS = [
   { command: 'menu', description: 'Asosiy menyu' },
   { command: 'profil', description: "Mening ma'lumotlarim" },
@@ -104,7 +107,7 @@ export async function ensurePlatformWebhook(origin: string) {
   const res = await tgApi(bot.token, 'setWebhook', {
     url: `${origin}/api/telegram/webhook`,
     secret_token: platformWebhookSecret(),
-    allowed_updates: ['message'],
+    allowed_updates: BOT_ALLOWED_UPDATES,
   });
   if (res.ok) {
     platformHookEnsured = true;

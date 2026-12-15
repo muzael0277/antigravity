@@ -73,6 +73,14 @@ export default function RegisterPage() {
           <SocialErrorBanner />
         </Suspense>
 
+        <SocialButtons mode="register" />
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px bg-surface-4 flex-1" />
+          <span className="text-xs text-muted">yoki telefon raqam bilan</span>
+          <div className="h-px bg-surface-4 flex-1" />
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="reg-1" className="block text-sm font-medium text-fg-2 mb-1.5">
@@ -150,14 +158,6 @@ export default function RegisterPage() {
             {uz.auth.registerBtn}
           </button>
         </form>
-
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px bg-surface-4 flex-1" />
-          <span className="text-xs text-muted">{uz.auth.orContinueWith}</span>
-          <div className="h-px bg-surface-4 flex-1" />
-        </div>
-
-        <SocialButtons />
 
         <p className="mt-6 text-center text-sm text-muted">
           {uz.auth.hasAccount}{' '}

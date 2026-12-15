@@ -6,6 +6,7 @@ import { audit } from '@/lib/audit';
 import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
 import { checkGroupRules } from '@/lib/group-rules';
 import { parseGroupPricing } from '@/lib/billing';
+import { limitBlock } from '@/lib/plan-service';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -131,6 +132,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const blocked = await limitBlock(user.centerId, 'groups');
+    if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
 
     const pricing = parseGroupPricing(body);
     if (!pricing.ok) {

@@ -18,6 +18,7 @@ import {
   TriangleAlert,
   UserCog,
   Wallet,
+  Crown,
 } from 'lucide-react';
 import type { Role } from '@prisma/client';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
@@ -1009,15 +1010,29 @@ function AccessLinksSection() {
   return (
     <Section
       icon={ShieldCheck}
-      title="Xodimlar huquqlari"
-      description="Rollar bo'yicha ruxsatlarni sozlash va kim nima o'zgartirganini kuzatish."
+      title="Boshqaruv"
+      description="Huquqlar, tarif, AI agent va faollik tarixi."
     >
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         <Link href="/dashboard/settings/roles" className={linkCls}>
           <ShieldCheck className="w-5 h-5 text-primary-ink shrink-0 mt-0.5" />
           <span>
             <span className="block font-semibold text-fg text-sm">Rollar</span>
             <span className="block text-xs text-muted">Huquqlar matritsasi va maxsus rollar</span>
+          </span>
+        </Link>
+        <Link href="/dashboard/settings/plan" className={linkCls}>
+          <Crown className="w-5 h-5 text-primary-ink shrink-0 mt-0.5" />
+          <span>
+            <span className="block font-semibold text-fg text-sm">Tarif</span>
+            <span className="block text-xs text-muted">Tarif, cheklovlar va to&apos;lov</span>
+          </span>
+        </Link>
+        <Link href="/dashboard/ai-agent" className={linkCls}>
+          <Bot className="w-5 h-5 text-primary-ink shrink-0 mt-0.5" />
+          <span>
+            <span className="block font-semibold text-fg text-sm">AI agent</span>
+            <span className="block text-xs text-muted">Qaysi chatlarga AI javob beradi</span>
           </span>
         </Link>
         <Link href="/dashboard/audit" className={linkCls}>

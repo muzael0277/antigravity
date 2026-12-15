@@ -9,11 +9,15 @@ import { generateAgentReply, storeInbound, storeOutbound } from '@/lib/social-ag
 import type { Identity } from '@/lib/social-tools';
 import { getAccess } from '@/lib/permissions';
 import { clampReply } from '@/lib/social-core';
+import { normalizeUzPhone } from '@/lib/phone';
+import { agentGate, pauseAgentChat } from '@/lib/agent-runtime';
+import { groupAddressed, isGroupMode, ownerPauseUntil, stripMention } from '@/lib/agent-gate';
 
 /** LXCRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
 
 interface TgUser {
   id: number;
+  is_bot?: boolean;
   first_name?: string;
   last_name?: string;
   username?: string;
@@ -21,13 +25,29 @@ interface TgUser {
 interface TgMessage {
   message_id: number;
   from?: TgUser;
-  chat: { id: number; type: string };
+  chat: { id: number; type: string; title?: string; first_name?: string; last_name?: string; username?: string };
   text?: string;
   contact?: { phone_number: string; user_id?: number };
+  reply_to_message?: { from?: TgUser & { is_bot?: boolean; username?: string } };
+  /** Telegram Business: xabar egasining shaxsiy akkaunti orqali kelgan */
+  business_connection_id?: string;
+}
+/** Telegram Business ulanishi: egasi botni o'z akkauntiga ulaganda yoki uzganda keladi */
+interface TgBusinessConnection {
+  id: string;
+  user: TgUser;
+  user_chat_id: number;
+  is_enabled: boolean;
+  /** Eski Bot API */
+  can_reply?: boolean;
+  /** Bot API 9.0+ */
+  rights?: { can_reply?: boolean };
 }
 export interface TgUpdate {
   update_id: number;
   message?: TgMessage;
+  business_connection?: TgBusinessConnection;
+  business_message?: TgMessage;
 }
 
 /** Qaysi bot orqali qaysi chatga javob berilayotgani */
@@ -331,6 +351,25 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
   }
 
   const fullName = [from.first_name, from.last_name].filter(Boolean).join(' ').trim();
+
+  // Yangi odam (Telegram hech kimga ulanmagan): ro'yxatdan o'tish uchun raqamini so'raymiz.
+  // Raqam kelgach (o'z kontakti), so'rov tasdiqlanadi — saytda shu raqam bilan akkaunt
+  // topiladi yoki yangisi ochiladi.
+  if (req.purpose === 'login') {
+    const known = await prisma.user.findFirst({ where: { telegramId }, select: { id: true } });
+    if (!known) {
+      await prisma.telegramLoginRequest.update({
+        where: { id: req.id },
+        data: { telegramId, fullName: fullName || null, username: from.username || null },
+      });
+      return say(
+        chat,
+        "📱 Ro'yxatdan o'tishni yakunlash uchun pastdagi tugma orqali telefon raqamingizni yuboring.",
+        askPhone
+      );
+    }
+  }
+
   await prisma.telegramLoginRequest.update({
     where: { id: req.id },
     data: {
@@ -351,7 +390,47 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
   );
 }
 
-function phoneVariants(raw: string): string[] {
+/**
+ * Ro'yxatdan o'tish: botga «Start» bosgan, lekin hali raqam yubormagan so'rov bo'lsa,
+ * o'z kontaktini yuborgan odamning so'rovini raqam bilan tasdiqlaydi.
+ * So'rov topilmasa false qaytaradi (oddiy «akkauntni ulash» oqimi ishlaydi).
+ */
+async function completeRegistration(
+  chat: Chat,
+  from: TgUser,
+  contact: NonNullable<TgMessage['contact']>
+): Promise<boolean> {
+  const req = await prisma.telegramLoginRequest.findFirst({
+    where: {
+      telegramId: String(from.id),
+      purpose: 'login',
+      botCenterId: chat.bot.centerId,
+      confirmedAt: null,
+      usedAt: null,
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true },
+  });
+  if (!req) return false;
+  if (contact.user_id !== from.id) {
+    await say(chat, "Iltimos, pastdagi tugma orqali o'z raqamingizni yuboring.", askPhone);
+    return true;
+  }
+  const uz9 = normalizeUzPhone(contact.phone_number);
+  const digits = contact.phone_number.replace(/\D/g, '');
+  const phone = uz9.ok ? uz9.value : `+${digits}`;
+  await prisma.telegramLoginRequest.update({
+    where: { id: req.id },
+    data: { phone, confirmedAt: new Date() },
+  });
+  await say(chat, '✅ Tasdiqlandi! Saytga qayting — tizimga avtomatik kirasiz.', {
+    reply_markup: { remove_keyboard: true },
+  });
+  return true;
+}
+
+export function phoneVariants(raw: string): string[] {
   const digits = raw.replace(/\D/g, '');
   const local = digits.slice(-9);
   return [...new Set([`+${digits}`, digits, `+998${local}`, `998${local}`, local])];
@@ -411,6 +490,16 @@ async function replyWithAgent(chat: Chat, msg: TgMessage, text: string, user: Li
   if (!centerId || !text || text.startsWith('/')) return false;
   const center = await prisma.center.findUnique({ where: { id: centerId }, select: { aiReplyTelegram: true } });
   if (!center?.aiReplyTelegram) return false;
+  const gate = await agentGate({
+    centerId,
+    source: 'TG_BOT',
+    chatId: String(chat.id),
+    title: chatTitle(msg),
+    channelEnabled: true,
+    feature: 'aiAgent',
+    defaultOn: true,
+  });
+  if (!gate.reply) return false;
 
   const contactId = String(chat.id);
   const fresh = await storeInbound(centerId, 'TELEGRAM', contactId, text.slice(0, 2000), `${chat.id}:${msg.message_id}`);
@@ -432,13 +521,179 @@ async function replyWithAgent(chat: Chat, msg: TgMessage, text: string, user: Li
   return true;
 }
 
+function chatTitle(msg: TgMessage): string {
+  const c = msg.chat;
+  return (
+    c.title ||
+    [c.first_name, c.last_name].filter(Boolean).join(' ') ||
+    (c.username ? `@${c.username}` : '') ||
+    String(c.id)
+  );
+}
+
+// ---------- Guruhlar ----------
+
+/**
+ * Markaz boti qo'shilgan guruhda AI javob beradi: MENTION rejimida faqat @bot deb
+ * yozilsa yoki botga javob qaytarilsa, ALL rejimida har bir matnli xabarga.
+ * Guruhda shaxsiy ma'lumot berilmaydi (hisob ulanmagan deb hisoblanadi).
+ */
+async function handleGroupMessage(bot: Bot, msg: TgMessage) {
+  const centerId = bot.centerId;
+  const text = (msg.text || '').trim();
+  if (!centerId || !text || msg.from?.is_bot) return;
+  const center = await prisma.center.findUnique({ where: { id: centerId }, select: { aiGroupMode: true } });
+  const mode = isGroupMode(center?.aiGroupMode) ? center.aiGroupMode : 'OFF';
+  const replyToBot =
+    !!msg.reply_to_message?.from?.is_bot &&
+    msg.reply_to_message.from.username?.toLowerCase() === bot.username.toLowerCase();
+  if (!groupAddressed(mode, text, bot.username, replyToBot)) return;
+
+  const gate = await agentGate({
+    centerId,
+    source: 'TG_GROUP',
+    chatId: String(msg.chat.id),
+    title: chatTitle(msg),
+    channelEnabled: mode !== 'OFF',
+    feature: 'aiAllChats',
+    defaultOn: true,
+  });
+  if (!gate.reply) return;
+
+  const question = stripMention(text, bot.username) || text;
+  const contactId = `grp:${msg.chat.id}`;
+  const fresh = await storeInbound(centerId, 'TELEGRAM', contactId, question.slice(0, 2000), `${msg.chat.id}:${msg.message_id}`);
+  if (!fresh) return;
+  const reply = clampReply(
+    await generateAgentReply(
+      centerId,
+      'TELEGRAM',
+      contactId,
+      question,
+      { centerId, user: null },
+      "Bu Telegram guruhi: ko'p odam o'qiydi. Qisqa javob ber, hech kimning shaxsiy ma'lumotini aytma."
+    )
+  );
+  await sendMessage(bot, msg.chat.id, e(reply), { reply_parameters: { message_id: msg.message_id } });
+  await storeOutbound(centerId, 'TELEGRAM', contactId, reply);
+}
+
+// ---------- Telegram Business (shaxsiy akkaunt yozishmalari) ----------
+
+/**
+ * Egasi botni Telegram Business orqali o'z akkauntiga ulaganda (yoki uzganda) keladi.
+ * Faqat markazning faol ADMIN i (Telegrami CRM ga ulangan) ulay oladi.
+ */
+async function handleBusinessConnection(bot: Bot, bc: TgBusinessConnection) {
+  const ownerTelegramId = String(bc.user.id);
+  const admin = await prisma.user.findFirst({
+    where: {
+      telegramId: ownerTelegramId,
+      isActive: true,
+      role: 'ADMIN',
+      ...(bot.centerId ? { centerId: bot.centerId } : { centerId: { not: null } }),
+    },
+    select: { id: true, centerId: true },
+  });
+  if (!admin?.centerId) {
+    await sendMessage(
+      bot,
+      bc.user_chat_id,
+      "Bu Telegram akkaunt markaz administratoriga ulanmagan. Avval CRM Sozlamalarida Telegramni ulang."
+    );
+    return;
+  }
+  const canReply = bc.rights?.can_reply ?? bc.can_reply ?? false;
+  await prisma.telegramBusinessConnection.upsert({
+    where: { connectionId: bc.id },
+    create: {
+      centerId: admin.centerId,
+      connectionId: bc.id,
+      ownerTelegramId,
+      ownerUserId: admin.id,
+      canReply,
+      isEnabled: bc.is_enabled,
+    },
+    update: { canReply, isEnabled: bc.is_enabled, ownerUserId: admin.id },
+  });
+  await sendMessage(
+    bot,
+    bc.user_chat_id,
+    !bc.is_enabled
+      ? 'Shaxsiy yozishmalar uzildi. AI endi ularga javob bermaydi.'
+      : canReply
+        ? "✅ Shaxsiy yozishmalar ulandi. AI qaysi chatlarga javob berishini CRM → AI agent bo'limida tanlang."
+        : "Ulandi, lekin botga «xabarlarga javob berish» ruxsati berilmagan. Telegram → Biznes → Chatbotlar bo'limida ruxsatni yoqing."
+  );
+}
+
+async function handleBusinessMessage(bot: Bot, msg: TgMessage) {
+  const connectionId = msg.business_connection_id;
+  const text = (msg.text || '').trim();
+  if (!connectionId || !msg.from) return;
+  const conn = await prisma.telegramBusinessConnection.findUnique({
+    where: { connectionId },
+    select: { centerId: true, ownerTelegramId: true, canReply: true, isEnabled: true },
+  });
+  if (!conn) return;
+  const center = await prisma.center.findUnique({
+    where: { id: conn.centerId },
+    select: { aiReplyBusiness: true, aiBusinessScope: true, aiOwnerPauseMin: true },
+  });
+  if (!center) return;
+  const chatId = String(msg.chat.id);
+
+  // Egasi o'zi yozdi: shu chatda AI bir muddat jim turadi
+  if (String(msg.from.id) === conn.ownerTelegramId) {
+    await pauseAgentChat(conn.centerId, 'TG_BUSINESS', chatId, ownerPauseUntil(center.aiOwnerPauseMin), chatTitle(msg));
+    return;
+  }
+  if (!text || text.startsWith('/')) return;
+
+  const gate = await agentGate({
+    centerId: conn.centerId,
+    source: 'TG_BUSINESS',
+    chatId,
+    title: chatTitle(msg),
+    channelEnabled: center.aiReplyBusiness && conn.isEnabled && conn.canReply,
+    feature: 'aiAllChats',
+    defaultOn: center.aiBusinessScope === 'ALL',
+  });
+  if (!gate.reply) return;
+
+  const contactId = `biz:${chatId}`;
+  const fresh = await storeInbound(conn.centerId, 'TELEGRAM', contactId, text.slice(0, 2000), `biz:${chatId}:${msg.message_id}`);
+  if (!fresh) return;
+  const reply = clampReply(
+    await generateAgentReply(
+      conn.centerId,
+      'TELEGRAM',
+      contactId,
+      text,
+      { centerId: conn.centerId, user: null },
+      "Sen markaz rahbarining shaxsiy Telegram akkaunti orqali yozyapsan. Suhbatdosh mijoz yoki tanish bo'lishi mumkin. " +
+        "O'zingni bot deb tanishtirma, lekin so'rashsa, yordamchi ekaningni yashirma. Shaxsiy masala bo'lsa, egasi o'zi javob berishini ayt."
+    )
+  );
+  const sent = await sendMessage(bot, msg.chat.id, e(reply), { business_connection_id: connectionId });
+  if (sent.ok) await storeOutbound(conn.centerId, 'TELEGRAM', contactId, reply);
+}
+
 export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
+  if (update.business_connection) return handleBusinessConnection(bot, update.business_connection);
+  if (update.business_message) return handleBusinessMessage(bot, update.business_message);
   const msg = update.message;
+  if (msg && (msg.chat.type === 'group' || msg.chat.type === 'supergroup')) {
+    return handleGroupMessage(bot, msg);
+  }
   if (!msg?.from || msg.chat.type !== 'private') return;
   const chat: Chat = { id: msg.chat.id, bot };
   const telegramId = String(msg.from.id);
 
-  if (msg.contact) return linkByContact(chat, msg.from, msg.contact);
+  if (msg.contact) {
+    if (await completeRegistration(chat, msg.from, msg.contact)) return;
+    return linkByContact(chat, msg.from, msg.contact);
+  }
 
   const text = (msg.text || '').trim();
   const [cmdRaw = '', ...args] = text.split(/\s+/);

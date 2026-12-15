@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { featureBlock } from '@/lib/plan-service';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
 import { audit } from '@/lib/audit';
@@ -34,6 +35,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const { user, error } = await requireMessagesUser({ adminOnly: true });
   if (error) return error;
+  {
+    const blocked = await featureBlock(user.centerId!, 'sms');
+    if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
+  }
   const rl = await checkRateLimit(`sms-settings:${user.centerId}`, 10, 10 * 60_000);
   if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
 

@@ -2,8 +2,65 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
+import { phoneVariants } from '@/lib/telegram-bot';
 
 const COOKIE = 'tg_req';
+
+const userSelect = {
+  id: true,
+  role: true,
+  centerId: true,
+  isActive: true,
+  sessionVersion: true,
+} as const;
+
+/**
+ * Telegram orqali tasdiqlangan raqam bilan: shu raqamli mavjud akkauntga Telegramni
+ * ulaydi yoki yangi akkaunt (markaz egasi — ADMIN) ochadi.
+ */
+async function registerByPhone(request: {
+  telegramId: string | null;
+  phone: string | null;
+  fullName: string | null;
+  username: string | null;
+  botCenterId: string | null;
+}) {
+  const telegramId = request.telegramId!;
+  const phone = request.phone!;
+  const existing = await prisma.user.findFirst({
+    where: { phone: { in: phoneVariants(phone) } },
+    select: { ...userSelect, telegramId: true },
+  });
+  if (existing) {
+    if (request.botCenterId && existing.centerId !== request.botCenterId) {
+      return { error: 'Bu raqam boshqa o‘quv markazida ro‘yxatdan o‘tgan' } as const;
+    }
+    if (existing.telegramId && existing.telegramId !== telegramId) {
+      return { error: 'Bu raqamli akkauntga boshqa Telegram ulangan. Administratorga murojaat qiling.' } as const;
+    }
+    const { telegramId: _t, ...rest } = await prisma.user.update({
+      where: { id: existing.id },
+      data: { telegramId },
+      select: { ...userSelect, telegramId: true },
+    });
+    void _t;
+    return rest;
+  }
+  if (request.botCenterId) {
+    return {
+      error: "Bu raqam bilan o'quvchi yoki xodim topilmadi. O'quv markazingiz administratoriga murojaat qiling.",
+    } as const;
+  }
+  return prisma.user.create({
+    data: {
+      fullName: (request.fullName || request.username || 'Foydalanuvchi').trim().slice(0, 120),
+      phone,
+      role: 'ADMIN',
+      telegramId,
+    },
+    select: userSelect,
+  });
+}
 
 function clearCookie(res: NextResponse) {
   res.cookies.set(COOKIE, '', { path: '/api/auth/telegram', maxAge: 0 });
@@ -55,6 +112,24 @@ export async function GET(req: NextRequest) {
       data: { telegramId: request.telegramId },
     });
     return clearCookie(NextResponse.json({ status: 'linked' }));
+  }
+
+  // Ro'yxatdan o'tish: Telegram hali hech kimga ulanmagan, bot orqali raqam tasdiqlangan
+  const byTelegram = await prisma.user.findFirst({
+    where: { telegramId: request.telegramId },
+    select: { id: true },
+  });
+  if (!byTelegram && request.phone) {
+    const user = await registerByPhone(request);
+    if ('error' in user) return clearCookie(NextResponse.json({ status: 'error', error: user.error }));
+    if (!user.isActive) {
+      return clearCookie(
+        NextResponse.json({ status: 'error', error: 'Akkauntingiz faolsizlantirilgan' })
+      );
+    }
+    const res = NextResponse.json({ status: 'ok', redirect: landingPath(user) });
+    clearCookie(res);
+    return setSessionCookie(res, user);
   }
 
   const user = await findOrCreateSocialUser({

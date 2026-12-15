@@ -5,6 +5,8 @@ import { getCurrentUser, hashPassword } from '@/lib/auth';
 import { can, rolesUserCanManage } from '@/lib/permissions';
 import { joinName, parseExcelRows, pickCol } from '@/lib/excel';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
+import { countUsage, getCenterPlan } from '@/lib/plan-service';
+import { limitErrorMessage } from '@/lib/plans';
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -151,6 +153,13 @@ export async function POST(req: NextRequest) {
     let skipped = 0;
     const errors: string[] = [];
 
+    // Tarif cheklovi: o'quvchi va xodimlar soni (ota-onalar hisoblanmaydi)
+    const limitKey = targetRole === 'STUDENT' ? 'students' : targetRole === 'PARENT' ? null : 'staff';
+    const plan = await getCenterPlan(centerId);
+    const maxAllowed = limitKey ? plan.def.limits[limitKey] : null;
+    const room = maxAllowed === null || !limitKey ? Infinity : Math.max(0, maxAllowed - (await countUsage(centerId, limitKey)));
+    let limitReported = false;
+
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i];
       const fullName = joinName(
@@ -193,6 +202,15 @@ export async function POST(req: NextRequest) {
       if (existing) {
         skipped++;
         errors.push(`${i + 2}-qator (${fullName}): Bu telefon/email allaqachon mavjud`);
+        continue;
+      }
+
+      if (imported >= room) {
+        skipped++;
+        if (!limitReported && limitKey && maxAllowed !== null) {
+          errors.push(`${i + 2}-qatordan boshlab: ${limitErrorMessage(plan.def.name, limitKey, maxAllowed)}`);
+          limitReported = true;
+        }
         continue;
       }
 

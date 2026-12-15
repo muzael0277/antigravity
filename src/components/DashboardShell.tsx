@@ -29,6 +29,8 @@ import {
   X,
   Banknote,
   History,
+  Bot,
+  Building,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -48,10 +50,12 @@ interface DashboardShellProps {
   };
   /** Rollar matritsasi (serverda hisoblangan): menyu ko'rinishi uchun */
   access: Matrix;
+  /** Platforma egasi (PLATFORM_ADMINS): «Platforma» bo'limi ko'rinadi */
+  platformAdmin?: boolean;
   children: React.ReactNode;
 }
 
-export default function DashboardShell({ user, access, children }: DashboardShellProps) {
+export default function DashboardShell({ user, access, platformAdmin = false, children }: DashboardShellProps) {
   const can = (section: Section, action: Action) => allows(access, section, action);
   const pathname = usePathname();
   const router = useRouter();
@@ -209,6 +213,20 @@ export default function DashboardShell({ user, access, children }: DashboardShel
       label: 'Faollik tarixi',
       icon: History,
       show: can('audit', 'view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/ai-agent',
+      label: 'AI agent',
+      icon: Bot,
+      show: user.role === 'ADMIN',
+      soon: false,
+    },
+    {
+      href: '/dashboard/platform',
+      label: 'Platforma',
+      icon: Building,
+      show: platformAdmin,
       soon: false,
     },
     {

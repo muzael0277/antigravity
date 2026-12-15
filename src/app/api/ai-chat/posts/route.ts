@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { featureBlock } from '@/lib/plan-service';
 import { prisma } from '@/lib/prisma';
 import { requireAiChatUser } from '@/lib/content-access';
 import { createDraft } from '@/lib/content-ai';
@@ -46,6 +47,10 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await requireAiChatUser('create');
   if (!user) return NextResponse.json({ error: 'Ruxsat yo\'q' }, { status: 403 });
+  {
+    const blocked = await featureBlock(user.centerId!, 'aiContent');
+    if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
+  }
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   if (!isContentKind(body.kind)) return NextResponse.json({ error: "Kanal turini tanlang" }, { status: 400 });
   const brief = String(body.brief ?? '').trim();
