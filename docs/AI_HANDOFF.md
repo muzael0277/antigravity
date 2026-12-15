@@ -446,7 +446,7 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
 | `APP_URL` | The public https URL, used for OAuth redirects and webhooks. |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | The platform bot, only for "sign in with Telegram". Center bots work without it. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in. Redirect URI: `<APP_URL>/api/auth/google/callback`. Disabled unless `GOOGLE_SIGNIN_ENABLED=1` (routes) and `NEXT_PUBLIC_GOOGLE_SIGNIN=1` (button). |
-| `PLANS_ENABLED` | `1` turns tariffs on. Off by default: `getCenterPlan` returns unlimited Premium and new centers get no plan. |
+| `PLANS_ENABLED` | Tariffs are on by default. `0` turns them off: `getCenterPlan` returns unlimited Premium and new centers get no plan. |
 | `PLAN_PRICE_STANDARD`, `PLAN_PRICE_PREMIUM`, `TRIAL_DAYS` | Plan prices (so'm/month) and new-center trial days. |
 | `PLATFORM_ADMINS` | Comma list of phones/emails of the platform owner(s): `/dashboard/platform`, confirming invoices. |
 | `PLATFORM_SUPPORT_TELEGRAM` | Payment contact shown on the plan page. |
@@ -489,7 +489,7 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
   (`featureBlock`, `limitBlock` return 402 `{planLimit:true}`), `/api/settings/plan`,
   `/api/platform/invoices[/id]`, pages `/dashboard/settings/plan`, `/dashboard/platform`.
   `Center.plan` null = pre-tariff center = Premium (LEGACY). Kill switch `PLANS_ENABLED`.
-  Rules are proposals waiting for the owner's agreement.
+  Rules agreed with the owner on 2026-12-15.
 - **AI agent**: one decision function `decideAgent` (`src/lib/agent-gate.ts`, tests), DB wrapper
   `agentGate` (`src/lib/agent-runtime.ts`) that also records `AgentChat`. Used by the Telegram bot
   (TG_BOT), groups (TG_GROUP, `Center.aiGroupMode`), Telegram Business (TG_BUSINESS,

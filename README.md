@@ -67,7 +67,7 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish (hozircha o'chiq) |
 | `GOOGLE_SIGNIN_ENABLED`, `NEXT_PUBLIC_GOOGLE_SIGNIN` | yo'q | `1` bo'lsa Google orqali kirish qayta yoqiladi |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | ha (kirish uchun) | Platforma boti — Telegram orqali kirish va ro'yxatdan o'tish (asosiy usul) |
-| `PLANS_ENABLED` | yo'q | `1` bo'lsa tariflar ishlaydi (cheklovlar). Bo'sh bo'lsa hamma markaz cheklovsiz |
+| `PLANS_ENABLED` | yo'q | Tariflar sukut bo'yicha yoqiq. `0` qilinsa o'chadi va hamma markaz cheklovsiz ishlaydi |
 | `PLAN_PRICE_STANDARD`, `PLAN_PRICE_PREMIUM`, `TRIAL_DAYS` | yo'q | Tarif narxlari (so'm/oy) va yangi markaz sinov muddati |
 | `PLATFORM_ADMINS` | yo'q | Platforma egasi telefon/email (vergul bilan): `/dashboard/platform` da to'lovlarni tasdiqlaydi |
 | `PLATFORM_SUPPORT_TELEGRAM` | yo'q | Tarif sahifasida to'lov uchun aloqa |
@@ -129,7 +129,7 @@ bosh admin ko'rsatmasi va har bir chatni alohida yoqish/o'chirish/pauza.
 
 ## Tariflar
 
-`PLANS_ENABLED=1` bo'lmaguncha o'chiq. Yoqilganda: Bepul / Standart / Premium (`src/lib/plans.ts`),
+Sukut bo'yicha yoqiq (`PLANS_ENABLED=0` bilan o'chiriladi): Bepul / Standart / Premium (`src/lib/plans.ts`),
 yangi markazga 14 kun Premium sinov, tariflardan oldin ochilgan markazlar to'liq imkoniyatda qoladi.
 To'lov hozircha qo'lda: markaz **Sozlamalar → Tarif** da so'rov yuboradi, platforma egasi
 (`PLATFORM_ADMINS`) **Platforma** sahifasida «To'landi» ni bosadi.

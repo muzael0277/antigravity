@@ -99,8 +99,9 @@ test('isPlatformAdminContact: telefon (oxirgi 9 raqam) yoki email', () => {
   assert.equal(isPlatformAdminContact({ phone: '+998990000001', email: null }, {}), false);
 });
 
-test('plansEnabled: faqat PLANS_ENABLED=1 da yoqiladi', () => {
-  assert.equal(plansEnabled({}), false);
-  assert.equal(plansEnabled({ PLANS_ENABLED: '0' }), false);
+test('plansEnabled: sukut bo\'yicha yoqiq, PLANS_ENABLED=0 o\'chiradi', () => {
+  assert.equal(plansEnabled({}), true);
+  assert.equal(plansEnabled({ PLANS_ENABLED: '' }), true);
   assert.equal(plansEnabled({ PLANS_ENABLED: '1' }), true);
+  assert.equal(plansEnabled({ PLANS_ENABLED: '0' }), false);
 });

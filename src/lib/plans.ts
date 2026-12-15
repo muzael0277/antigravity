@@ -59,7 +59,9 @@ export const DEFAULT_TRIAL_DAYS = 14;
  * (hamma to'liq imkoniyatda), yangi markazlar ham tarifsiz ochiladi.
  */
 export function plansEnabled(env: Env = process.env): boolean {
-  return env.PLANS_ENABLED === '1';
+  // Tariflar egasi bilan kelishilgan (2026-12-15) — sukut bo'yicha yoqiq.
+  // Favqulodda o'chirish: PLANS_ENABLED=0
+  return String(env.PLANS_ENABLED ?? '').trim() !== '0';
 }
 
 function envInt(value: string | undefined, fallback: number, min = 0): number {
