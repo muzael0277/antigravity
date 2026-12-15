@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { botForCenter, ensurePlatformWebhook, platformBot, type Bot } from '@/lib/telegram';
+import { botForCenter, centerBot, ensurePlatformWebhook, platformBot, type Bot } from '@/lib/telegram';
 import { appOrigin } from '@/lib/social-auth';
 
 const TG_REQUEST_COOKIE = 'tg_req';
@@ -40,7 +40,12 @@ export async function POST(req: NextRequest) {
       );
     }
   } else {
-    bot = platformBot();
+    // Markaz kirish sahifasi (/login?markaz=<slug>): shu markazning o'z boti
+    const slug = purpose === 'login' ? String(body.center || '').trim().toLowerCase() : '';
+    const center = /^[a-z0-9-]{1,80}$/.test(slug)
+      ? await prisma.center.findUnique({ where: { slug }, select: { id: true } })
+      : null;
+    bot = (center ? await centerBot(center.id) : null) || platformBot();
     if (!bot) {
       return NextResponse.json(
         {

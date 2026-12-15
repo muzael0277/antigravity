@@ -114,6 +114,13 @@ orqali ro'yxatdan o'tmagansiz, administrator bilan bog'laning» deyiladi. Yangi 
 akkaunti faqat **Ro'yxatdan o'tish** sahifasidagi Telegram tugmasi orqali ochiladi (o'sha bot,
 so'rov turi `register`). Xodimlarni admin CRM ga telefon raqami bilan qo'shadi.
 
+**Markaz boti orqali kirish.** Platforma boti faqat markaz egalari (ADMIN) uchun. Markaz egasi
+Sozlamalar → «Markaz Telegram boti» da o'z botini ulaydi va u yerdagi kirish havolasini
+(`/login?markaz=<slug>`) xodim va o'quvchilarga beradi — ular shu havola orqali markaz boti bilan
+kiradi. Markazida o'z boti bor xodim platforma boti bilan kirsa, markaz botiga yo'naltiriladi.
+Markaz boti faqat o'z markazi foydalanuvchilarini kiritadi. Boti yo'q markaz foydalanuvchilari
+platforma boti bilan kiraveradi.
+
 ## AI agent (barcha chatlar)
 
 **AI agent** sahifasi (faqat bosh admin): hamma kanalni bir tugma bilan to'xtatish, kanallar,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExternalLink, Loader2, Send } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
@@ -46,11 +46,14 @@ function GoogleIcon() {
 export function TelegramFlow({
   open,
   purpose,
+  center,
   onClose,
   onDone,
 }: {
   open: boolean;
   purpose: 'login' | 'register' | 'link';
+  /** Markaz kirish sahifasi: shu markazning o'z boti ishlatiladi */
+  center?: string;
   onClose: () => void;
   onDone: (redirect?: string) => void;
 }) {
@@ -66,16 +69,18 @@ export function TelegramFlow({
       }
       onClose={onClose}
     >
-      {open && <TelegramFlowBody purpose={purpose} onDone={onDone} />}
+      {open && <TelegramFlowBody purpose={purpose} center={center} onDone={onDone} />}
     </Modal>
   );
 }
 
 function TelegramFlowBody({
   purpose,
+  center,
   onDone,
 }: {
   purpose: 'login' | 'register' | 'link';
+  center?: string;
   onDone: (redirect?: string) => void;
 }) {
   const [url, setUrl] = useState('');
@@ -98,7 +103,7 @@ function TelegramFlowBody({
     fetch('/api/auth/telegram/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ purpose }),
+      body: JSON.stringify({ purpose, center }),
     })
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
@@ -139,7 +144,7 @@ function TelegramFlowBody({
       cancelled = true;
       stop();
     };
-  }, [purpose]);
+  }, [purpose, center]);
 
   return (
     <div className="space-y-4 text-sm text-fg-2">
@@ -188,13 +193,50 @@ function TelegramFlowBody({
 const GOOGLE_ON = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === '1';
 
 /** Telegram (asosiy) va ixtiyoriy Google tugmasi (login va register sahifalari uchun) */
-export default function SocialButtons({ mode = 'login' }: { mode?: 'login' | 'register' }) {
+export default function SocialButtons(props: { mode?: 'login' | 'register' }) {
+  return (
+    <Suspense fallback={null}>
+      <SocialButtonsInner {...props} />
+    </Suspense>
+  );
+}
+
+interface CenterInfo {
+  name: string;
+  botUsername: string | null;
+}
+
+function SocialButtonsInner({ mode = 'login' }: { mode?: 'login' | 'register' }) {
   const router = useRouter();
   const [tgOpen, setTgOpen] = useState(false);
+  // Markaz kirish sahifasi: /login?markaz=<slug> — xodim va o'quvchilar markaz boti orqali kiradi
+  const sp = useSearchParams();
+  const slug = mode === 'login' ? (sp.get('markaz') || '').trim().toLowerCase() : '';
+  const [centerInfo, setCenterInfo] = useState<CenterInfo | null>(null);
+
+  useEffect(() => {
+    if (!slug) return;
+    let ignore = false;
+    fetch(`/api/auth/telegram/center?markaz=${encodeURIComponent(slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: CenterInfo | null) => {
+        if (!ignore && d) setCenterInfo(d);
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [slug]);
 
   return (
     <>
       <div className="space-y-3">
+        {centerInfo && (
+          <p className="text-center text-sm text-fg-2">
+            <b className="text-fg">{centerInfo.name}</b>
+            {centerInfo.botUsername ? ` · @${centerInfo.botUsername}` : ''}
+          </p>
+        )}
         <button
           type="button"
           onClick={() => setTgOpen(true)}
@@ -216,6 +258,7 @@ export default function SocialButtons({ mode = 'login' }: { mode?: 'login' | 're
       <TelegramFlow
         open={tgOpen}
         purpose={mode === 'register' ? 'register' : 'login'}
+        center={slug || undefined}
         onClose={() => setTgOpen(false)}
         onDone={(redirect) => {
           setTgOpen(false);

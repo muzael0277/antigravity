@@ -502,3 +502,8 @@ contact your admin" both in the bot and on the site.
   existing center bots need "Botni yangilash" once (POST `/api/ai-agent` `{action:'refresh_webhook'}`).
   MTProto userbots were rejected: they need an always-on process (not Vercel) and risk account bans.
 - **New channels**: `src/lib/channels/registry.ts` lists sources; VOICE (AI call center) is planned only.
+- **Center bot sign-in**: `/login?markaz=<slug>` → `SocialButtons` reads `markaz`, `/api/auth/telegram/center`
+  (public name + bot username), `start` route uses `centerBot(center.id)` (falls back to the platform bot).
+  `status` route `botMismatch`: a center bot only signs in its own center's users; the platform bot sends
+  non-ADMIN users whose center has its own bot to that bot (`ownCenterBotFor`, `centerLoginPath` in `src/lib/telegram.ts`).
+  Settings → center bot section shows the login link (`loginUrl` from GET `/api/settings/telegram-bot`).

@@ -4,9 +4,11 @@ import { openSecret } from '@/lib/secret-box';
 
 /**
  * Telegram Bot API yordamchilari. Ikki xil bot bor:
- *  - platforma boti (TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_USERNAME) — saytga Telegram orqali kirish uchun;
- *  - markaz boti — har bir o'quv markazi admini «Sozlamalar» sahifasida o'zi qo'shadi.
- * Markaz boti bo'lsa, shu markaz foydalanuvchilari bilan u ishlaydi, aks holda platforma boti.
+ *  - platforma boti (TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_USERNAME) — biznes egalari (ADMIN)
+ *    ro'yxatdan o'tishi va kirishi uchun;
+ *  - markaz boti — har bir markaz egasi «Sozlamalar» sahifasida o'zi qo'shadi. Shu markaz
+ *    xodimlari va o'quvchilari saytga /login?markaz=<slug> orqali shu bot bilan kiradi.
+ * Markaz boti bo'lmasa, uning foydalanuvchilari platforma boti bilan ishlaydi.
  */
 
 export interface Bot {
@@ -143,4 +145,27 @@ export async function studentAndParentIds(studentId: string): Promise<string[]> 
     select: { parentId: true },
   });
   return [studentId, ...links.map((l) => l.parentId)];
+}
+
+/** Markaz xodimlari va o'quvchilari uchun kirish sahifasi (markaz boti bilan) */
+export function centerLoginPath(slug: string): string {
+  return `/login?markaz=${encodeURIComponent(slug)}`;
+}
+
+/**
+ * Platforma boti faqat markaz egalari (ADMIN) uchun. Xodim yoki o'quvchining markazida
+ * o'z boti bo'lsa, u o'sha bot orqali kirishi kerak — shu botni qaytaradi.
+ */
+export async function ownCenterBotFor(user: {
+  role: string;
+  centerId: string | null;
+}): Promise<{ username: string; slug: string } | null> {
+  if (user.role === 'ADMIN' || !user.centerId) return null;
+  const c = await prisma.center.findUnique({
+    where: { id: user.centerId },
+    select: { slug: true, telegramBotToken: true, telegramBotUsername: true },
+  });
+  return c?.telegramBotToken && c.telegramBotUsername
+    ? { username: c.telegramBotUsername, slug: c.slug }
+    : null;
 }

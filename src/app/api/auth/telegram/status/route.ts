@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
-import { findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
+import { appOrigin, findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
+import { centerLoginPath, ownCenterBotFor } from '@/lib/telegram';
 import { phoneVariants } from '@/lib/telegram-bot';
 
 const COOKIE = 'tg_req';
@@ -70,6 +71,27 @@ async function registerByPhone(request: {
   });
 }
 
+/**
+ * Kim qaysi bot orqali kira oladi:
+ *  - markaz boti — faqat shu markaz foydalanuvchilari;
+ *  - platforma boti — markaz egalari; markazida o'z boti bo'lgan xodim/o'quvchi o'sha botga yo'naltiriladi.
+ */
+async function botMismatch(
+  botCenterId: string | null,
+  user: { role: string; centerId: string | null },
+  origin: string
+): Promise<string | null> {
+  if (botCenterId) {
+    return user.centerId === botCenterId
+      ? null
+      : 'Bu Telegram akkaunt boshqa o‘quv markaziga ulangan. Administratorga murojaat qiling.';
+  }
+  const own = await ownCenterBotFor(user);
+  return own
+    ? `Siz markazingiz boti (@${own.username}) orqali kirasiz. Kirish sahifasi: ${origin}${centerLoginPath(own.slug)}`
+    : null;
+}
+
 function clearCookie(res: NextResponse) {
   res.cookies.set(COOKIE, '', { path: '/api/auth/telegram', maxAge: 0 });
   return res;
@@ -130,6 +152,8 @@ export async function GET(req: NextRequest) {
   if (!byTelegram && request.phone) {
     const user = await registerByPhone(request);
     if ('error' in user) return clearCookie(NextResponse.json({ status: 'error', error: user.error }));
+    const mismatch = await botMismatch(request.botCenterId, user, appOrigin(req));
+    if (mismatch) return clearCookie(NextResponse.json({ status: 'error', error: mismatch }));
     if (!user.isActive) {
       return clearCookie(
         NextResponse.json({ status: 'error', error: 'Akkauntingiz faolsizlantirilgan' })
@@ -149,6 +173,8 @@ export async function GET(req: NextRequest) {
     providerId: request.telegramId,
     fullName: request.fullName || request.username || 'Telegram foydalanuvchi',
   });
+  const mismatch = await botMismatch(request.botCenterId, user, appOrigin(req));
+  if (mismatch) return clearCookie(NextResponse.json({ status: 'error', error: mismatch }));
   if (!user.isActive) {
     return clearCookie(
       NextResponse.json({ status: 'error', error: 'Akkauntingiz faolsizlantirilgan' })

@@ -1,7 +1,7 @@
 import { getBalance } from '@/lib/billing-service';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { escapeHtml as e, sendMessage, type Bot } from '@/lib/telegram';
+import { escapeHtml as e, ownCenterBotFor, sendMessage, type Bot } from '@/lib/telegram';
 import { localDateString, tashkentNow } from '@/lib/dates';
 import { parseDays } from '@/lib/schedule';
 import { uz } from '@/i18n/uz';
@@ -381,6 +381,12 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
   });
 
   const linked = await findLinked(telegramId, chat.bot);
+  // Markaz boti: Telegram boshqa markazdagi akkauntga ulangan bo'lsa, sayt ham rad etadi
+  if (chat.bot.centerId && req.purpose === 'login' && !linked) {
+    return say(chat, "⚠️ Bu Telegram akkaunt boshqa o'quv markaziga ulangan. Administratorga murojaat qiling.");
+  }
+  const own = !chat.bot.centerId && req.purpose !== 'link' && linked ? await ownCenterBotFor(linked) : null;
+  if (own) return say(chat, `ℹ️ Siz markazingiz boti @${own.username} orqali kirasiz. Saytda markazingiz kirish sahifasini oching.`);
   return say(
     chat,
     req.purpose === 'link'
@@ -431,10 +437,17 @@ async function completeRegistration(
         phone: { in: phoneVariants(phone) },
         ...(chat.bot.centerId ? { centerId: chat.bot.centerId } : {}),
       },
-      select: { id: true },
+      select: { id: true, role: true, centerId: true },
     });
     if (!exists) {
       await say(chat, "⚠️ Siz bu raqam orqali ro'yxatdan o'tmagansiz. Markazingiz administratori bilan bog'laning.", {
+        reply_markup: { remove_keyboard: true },
+      });
+      return true;
+    }
+    const own = chat.bot.centerId ? null : await ownCenterBotFor(exists);
+    if (own) {
+      await say(chat, `ℹ️ Siz markazingiz boti @${own.username} orqali kirasiz. Saytda markazingiz kirish sahifasini oching.`, {
         reply_markup: { remove_keyboard: true },
       });
       return true;

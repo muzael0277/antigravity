@@ -188,6 +188,7 @@ interface BotStatus {
   working?: boolean;
   lastError?: string | null;
   linkedUsers?: number;
+  loginUrl?: string;
 }
 
 function CenterBotSection() {
@@ -286,7 +287,36 @@ function CenterBotSection() {
             Botni uzish
           </button>
         </div>
-      ) : (
+      ) : null}
+      {status?.connected && status.loginUrl && (
+        <div className="mt-4 p-3 rounded-xl bg-info-soft border border-info-line text-sm">
+          <p className="font-semibold text-fg mb-1">Xodimlar va o&apos;quvchilar uchun kirish havolasi</p>
+          <p className="text-xs text-fg-2 mb-2">
+            Ular saytga shu havola orqali sizning botingiz bilan kiradi. Avval ularni CRM&apos;ga telefon
+            raqami bilan qo&apos;shing.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              readOnly
+              aria-label="Kirish havolasi"
+              value={status.loginUrl}
+              onFocus={(e) => e.currentTarget.select()}
+              className={`${inputCls} font-mono text-xs`}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(status.loginUrl || '');
+                setMsg({ kind: 'ok', text: 'Havola nusxalandi' });
+              }}
+              className="px-4 py-2 rounded-xl bg-info hover:bg-info-hover text-white text-sm font-semibold whitespace-nowrap cursor-pointer"
+            >
+              Nusxalash
+            </button>
+          </div>
+        </div>
+      )}
+      {status && !status.connected && (
         <div className="space-y-4">
           {status.needsReconnect && (
             <Notice msg={{ kind: 'error', text: "Bot tokenini o'qib bo'lmadi — iltimos, tokenni qayta kiriting." }} />

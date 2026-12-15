@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
-import { BOT_ALLOWED_UPDATES, BOT_COMMANDS, centerBot, tgApi } from '@/lib/telegram';
+import { BOT_ALLOWED_UPDATES, BOT_COMMANDS, centerBot, centerLoginPath, tgApi } from '@/lib/telegram';
 import { sealSecret } from '@/lib/secret-box';
 import { appOrigin } from '@/lib/social-auth';
 
@@ -15,15 +15,17 @@ async function requireAdmin() {
 }
 
 /** Markaz botining holati */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const user = await requireAdmin();
   if (!user) return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
 
   const center = await prisma.center.findUnique({
     where: { id: user.centerId! },
-    select: { telegramBotToken: true, telegramBotUsername: true },
+    select: { slug: true, telegramBotToken: true, telegramBotUsername: true },
   });
   if (!center?.telegramBotToken) return NextResponse.json({ connected: false });
+  // Xodimlar va o'quvchilar shu havola orqali markaz boti bilan saytga kiradi
+  const loginUrl = `${appOrigin(req)}${centerLoginPath(center.slug)}`;
 
   const bot = await centerBot(user.centerId!);
   if (!bot) {
@@ -40,6 +42,7 @@ export async function GET() {
     working: info.ok && !!info.result?.url,
     lastError: info.result?.last_error_message || (info.ok ? null : info.description) || null,
     linkedUsers,
+    loginUrl,
   });
 }
 
