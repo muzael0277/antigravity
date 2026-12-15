@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Loader2,
   Plus,
+  Printer,
   Wallet,
 } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
@@ -22,6 +23,8 @@ import { PageTitle } from '@/components/ui/PageHeader';
 import { TableEmpty } from '@/components/ui/Table';
 import Tabs, { tabId, tabPanelId } from '@/components/ui/Tabs';
 import StatCard from '@/components/ui/StatCard';
+import ReceiptsPanel from '@/components/ReceiptsPanel';
+import { getAutoReceipt, printReceipt, printReceiptForPayment } from '@/lib/receipt-print';
 
 interface PaymentRow {
   id: string;
@@ -87,7 +90,9 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
   const [teachers, setTeachers] = useState<SimplePerson[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [tab, setTab] = useState<'payments' | 'debtors' | 'expenses'>('payments');
+  const [tab, setTab] = useState<'payments' | 'debtors' | 'expenses' | 'receipts'>('payments');
+  const [printingId, setPrintingId] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -199,9 +204,14 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         }),
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
         setAmount('');
         setDiscount('0');
         setShowPaymentForm(false);
+        // Avto chek: to'lov saqlanishi bilan Xprinterga chiqadi (chek bazada saqlangan)
+        if (data.receipt && getAutoReceipt()) {
+          printReceipt(data.receipt).catch(() => setReceiptError("Chekni chiqarib bo'lmadi, Cheklar bo'limidan qayta chop eting"));
+        }
         await loadFinance(month);
       }
     } finally {
@@ -479,8 +489,16 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           { value: 'payments', label: "To'lovlar", count: payments.length },
           { value: 'debtors', label: 'Qarzdorlar', count: summary.debtorsCount },
           { value: 'expenses', label: 'Xarajat va oyliklar', count: expenses.length },
+          { value: 'receipts', label: 'Cheklar' },
         ]}
       />
+
+      {receiptError && (
+        <div role="alert" className="flex items-center gap-2 px-4 py-3 rounded-xl border border-danger-line bg-danger-soft text-sm text-danger-ink">
+          <AlertCircle className="w-4 h-4" />
+          {receiptError}
+        </div>
+      )}
 
       {/* Jadval kontenti */}
       <div
@@ -504,6 +522,9 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   <th scope="col" className="px-5 py-3 font-semibold">Usul</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Oy</th>
                   <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
+                  <th scope="col" className="px-3 py-3 relative">
+                    <span className="sr-only">Chek</span>
+                  </th>
                   {canManage && (
                     <th scope="col" className="px-3 py-3 relative">
                       <span className="sr-only">Amallar</span>
@@ -513,7 +534,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {payments.length === 0 ? (
-                  <TableEmpty colSpan={6} title={<>To&apos;lovlar mavjud emas.</>} />
+                  <TableEmpty colSpan={canManage ? 7 : 6} title={<>To&apos;lovlar mavjud emas.</>} />
                 ) : (
                   payments.map((p) => (
                     <tr key={p.id}>
@@ -545,6 +566,22 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                       <td className="px-5 py-3 text-muted hidden md:table-cell whitespace-nowrap">
                         {new Date(p.paidAt).toLocaleDateString('ru-RU')}
                       </td>
+                      <td className="px-3 py-1.5">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setPrintingId(p.id);
+                            setReceiptError(await printReceiptForPayment(p.id));
+                            setPrintingId(null);
+                          }}
+                          disabled={printingId === p.id}
+                          aria-label={`${p.student.fullName} to'lovi chekini chop etish`}
+                          title="Chek chiqarish"
+                          className="p-2 rounded-lg text-muted hover:text-fg hover:bg-surface-2 cursor-pointer"
+                        >
+                          {printingId === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                        </button>
+                      </td>
                       {canManage && (
                         <td className="px-3 py-1.5">
                           <RowActions
@@ -559,6 +596,8 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               </tbody>
             </table>
           </div>
+        ) : tab === 'receipts' ? (
+          <ReceiptsPanel />
         ) : tab === 'debtors' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

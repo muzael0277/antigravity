@@ -507,3 +507,17 @@ contact your admin" both in the bot and on the site.
   `status` route `botMismatch`: a center bot only signs in its own center's users; the platform bot sends
   non-ADMIN users whose center has its own bot to that bot (`ownCenterBotFor`, `centerLoginPath` in `src/lib/telegram.ts`).
   Settings → center bot section shows the login link (`loginUrl` from GET `/api/settings/telegram-bot`).
+
+## Payment receipts / Xprinter (Dec 2026, branch feature/xprinter-receipts)
+
+- `Receipt` model (`receipts` table): one per payment (`payment_id` unique, SET NULL if the payment is deleted so the
+  receipt stays in history), `number` sequential per center (`@@unique([centerId, number])`, retry on P2002),
+  `data` JSON snapshot of what was printed, `printCount`/`lastPrintedAt`.
+- `POST /api/finance` (type payment) creates the receipt right away (`src/lib/receipts.ts` → `ensureReceipt`) and returns
+  `{ payment, receipt }`. A receipt error never fails the payment.
+- `GET/POST /api/receipts` (history search / ensure a receipt for an older payment), `GET/POST /api/receipts/[id]`
+  (print data / mark printed). All require `finance` view and filter by centerId.
+- Printing is browser-only: `src/lib/receipt-core.ts` (pure, tested) builds an 80mm HTML document, and
+  `src/lib/receipt-print.ts` prints it from a hidden iframe. Auto-print after a payment is a per-computer setting in
+  localStorage (`lxcrm.autoReceipt`). For printing with no dialog, Chrome runs with `--kiosk-printing` and the Xprinter
+  is the default printer (steps are shown in Moliya → Cheklar → "Printerni sozlash").

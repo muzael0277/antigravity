@@ -94,12 +94,12 @@ model Center {
   trialEndsAt   DateTime? @map("trial_ends_at") // yangi markaz: Premium sinov muddati
 
   // AI agent (bosh admin boshqaradi, /dashboard/ai-agent)
-  aiAgentPaused     Boolean @default(false) @map("ai_agent_paused") // hamma kanallarda to'xtatish
-  aiInstructions    String? @map("ai_instructions") // admin yozgan qo'shimcha ko'rsatma
-  aiGroupMode       String  @default("OFF") @map("ai_group_mode") // Telegram guruhlari: OFF | MENTION | ALL
-  aiReplyBusiness   Boolean @default(false) @map("ai_reply_business") // Telegram Business: shaxsiy chatlar
-  aiBusinessScope   String  @default("SELECTED") @map("ai_business_scope") // SELECTED | ALL
-  aiOwnerPauseMin   Int     @default(30) @map("ai_owner_pause_min") // egasi o'zi yozsa, chat necha daqiqa pauza
+  aiAgentPaused   Boolean @default(false) @map("ai_agent_paused") // hamma kanallarda to'xtatish
+  aiInstructions  String? @map("ai_instructions") // admin yozgan qo'shimcha ko'rsatma
+  aiGroupMode     String  @default("OFF") @map("ai_group_mode") // Telegram guruhlari: OFF | MENTION | ALL
+  aiReplyBusiness Boolean @default(false) @map("ai_reply_business") // Telegram Business: shaxsiy chatlar
+  aiBusinessScope String  @default("SELECTED") @map("ai_business_scope") // SELECTED | ALL
+  aiOwnerPauseMin Int     @default(30) @map("ai_owner_pause_min") // egasi o'zi yozsa, chat necha daqiqa pauza
 
   branches              Branch[]
   users                 User[]
@@ -112,6 +112,7 @@ model Center {
   attendances           Attendance[]
   leads                 Lead[]
   payments              Payment[]
+  receipts              Receipt[]
   expenses              Expense[]
   kpiRecords            KpiRecord[]
   directorOrders        DirectorOrder[]
@@ -425,13 +426,34 @@ model Payment {
   refundedAt     DateTime?     @map("refunded_at")
   refundNote     String?       @map("refund_note")
 
-  center  Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  branch  Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  student User    @relation("StudentPayments", fields: [studentId], references: [id], onDelete: Cascade)
+  center  Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch  Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  student User     @relation("StudentPayments", fields: [studentId], references: [id], onDelete: Cascade)
+  receipt Receipt?
 
   @@index([centerId])
   @@index([studentId])
   @@map("payments")
+}
+
+// To'lov cheki (Xprinter 80mm). To'lov o'chirilsa ham chek tarixda qoladi (payment_id NULL bo'ladi)
+model Receipt {
+  id            String    @id @default(cuid())
+  centerId      String    @map("center_id")
+  paymentId     String?   @unique @map("payment_id")
+  number        Int // markaz ichida ketma-ket raqam
+  cashierId     String?   @map("cashier_id")
+  data          Json // chop etilgan ma'lumotlar nusxasi (markaz, o'quvchi, summa, kassir)
+  printCount    Int       @default(0) @map("print_count")
+  lastPrintedAt DateTime? @map("last_printed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  center  Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@unique([centerId, number])
+  @@index([centerId, createdAt])
+  @@map("receipts")
 }
 
 // Markaz xarajatlari va o'qituvchi oyliklari (Chiqim — center_id majburiy)

@@ -9,6 +9,7 @@ import { isMonthString, localMonthString, tashkentNow, todayRangeUtc } from '@/l
 import { userInCenter } from '@/lib/tenant';
 import { MAX_MONEY, parseMoney } from '@/lib/validate';
 import { debtSummary } from '@/lib/billing-service';
+import { ensureReceipt, receiptForPrint } from '@/lib/receipts';
 
 const EXPENSE_CATEGORIES = ['SALARY', 'RENT', 'MARKETING', 'OTHER'];
 
@@ -213,7 +214,16 @@ export async function POST(req: NextRequest) {
         summary: `To'lov qabul qilindi: ${payment.student.fullName}, ${amount.toLocaleString('ru-RU')} so'm (${forMonth})`,
         after: { studentId, amount, discount, method, forMonth, notes },
       });
-      return NextResponse.json({ payment }, { status: 201 });
+
+      // Chek darhol bazaga yoziladi (yo'qolsa qayta chop etish uchun). Xato to'lovni to'xtatmaydi.
+      let receipt = null;
+      try {
+        const r = await ensureReceipt(payment.id, user.centerId, { id: user.id, fullName: user.fullName });
+        receipt = r ? await receiptForPrint(r.id, user.centerId) : null;
+      } catch (error) {
+        console.error('Receipt create error:', error);
+      }
+      return NextResponse.json({ payment, receipt }, { status: 201 });
     }
 
     if (body.type === 'expense') {
