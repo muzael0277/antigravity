@@ -1,35 +1,12 @@
 import { randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { kindNeedsImage, clampPostText, KIND_LABELS, type ContentKind } from '@/lib/content-core';
+import { llm, generateImage as generateImageBytes } from '@/lib/llm/router';
 
 /**
- * AI chat: post matni va rasmini Gemini yaratadi. Natija faqat QORALAMA (DRAFT) bo'ladi.
- * Hech narsa bu yerdan ijtimoiy tarmoqqa yuborilmaydi.
+ * AI chat: post matni va rasmini AI yaratadi (router: Gemini -> DeepSeek -> ...).
+ * Natija faqat QORALAMA (DRAFT) bo'ladi. Hech narsa bu yerdan ijtimoiy tarmoqqa yuborilmaydi.
  */
-
-const TEXT_MODEL = 'gemini-2.5-flash';
-const IMAGE_MODEL = 'gemini-2.5-flash-image';
-const base = () => (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/+$/, '');
-
-type GeminiPart = { text?: string; inlineData?: { mimeType: string; data: string } };
-
-async function callGemini(model: string, body: unknown): Promise<GeminiPart[] | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return null;
-  try {
-    const res = await fetch(`${base()}/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { candidates?: { content?: { parts?: GeminiPart[] } }[] };
-    return data.candidates?.[0]?.content?.parts ?? null;
-  } catch {
-    return null;
-  }
-}
 
 /** Markaz ma'lumoti: kurslar, narxlar, faol guruhlar, so'nggi 30 kunda ochilgan guruhlar */
 export async function buildContentContext(centerId: string): Promise<string> {
@@ -77,54 +54,41 @@ const KIND_INSTRUCTIONS: Record<ContentKind, string> = {
 
 /** Post matni. Ma'lumot bo'lmasa, o'ylab topmaslik kerak (prompt'da). */
 export async function generateText(kind: ContentKind, brief: string, context: string): Promise<string | null> {
-  const parts = await callGemini(TEXT_MODEL, {
-    systemInstruction: {
-      parts: [
-        {
-          text:
-            "Sen o'quv markazining marketing yordamchisisan. Faqat quyidagi markaz ma'lumotiga tayan. " +
-            "Narx, sana, o'qituvchi yoki boshqa faktni o'ylab topma. Ma'lumot yetarli bo'lmasa, umumiy " +
-            "va ishonchli gap yoz. Javobda faqat post matni bo'lsin, izoh yozma. Matn o'zbek tilida bo'lsin.\n\n" +
-            `MARKAZ MA'LUMOTI:\n${context}`,
-        },
-      ],
-    },
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: `Kanal: ${KIND_LABELS[kind]}. ${KIND_INSTRUCTIONS[kind]}\nVazifa: ${brief}` }],
-      },
-    ],
-    generationConfig: { maxOutputTokens: 600, temperature: 0.7 },
-  });
-  const text = parts?.map((p) => p.text ?? '').join('').trim();
-  return text ? clampPostText(kind, text) : null;
+  try {
+    const result = await llm.chat({
+      purpose: 'content',
+      complexity: 'simple',
+      system:
+        "Sen o'quv markazining marketing yordamchisisan. Faqat quyidagi markaz ma'lumotiga tayan. " +
+        "Narx, sana, o'qituvchi yoki boshqa faktni o'ylab topma. Ma'lumot yetarli bo'lmasa, umumiy " +
+        "va ishonchli gap yoz. Javobda faqat post matni bo'lsin, izoh yozma. Matn o'zbek tilida bo'lsin.\n\n" +
+        `MARKAZ MA'LUMOTI:\n${context}`,
+      turns: [{ role: 'user', text: `Kanal: ${KIND_LABELS[kind]}. ${KIND_INSTRUCTIONS[kind]}\nVazifa: ${brief}` }],
+      maxTokens: 600,
+      temperature: 0.7,
+    });
+    return result.text ? clampPostText(kind, result.text) : null;
+  } catch (error) {
+    console.error('Content text AI failed:', error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
-/** Rasm (Gemini image). Muvaffaqiyatsiz bo'lsa null: post matn bilan qoladi. */
+/** Rasm. Hech bir provayder bermasa null: post matn bilan qoladi. */
 export async function generateImage(
   kind: ContentKind,
   brief: string
 ): Promise<{ mimeType: string; data: Buffer } | null> {
   const aspect = kind === 'INSTAGRAM_STORY' ? 'vertical 9:16' : 'square or 4:5 portrait';
-  const parts = await callGemini(IMAGE_MODEL, {
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            text:
-              `Create a clean, modern, bright marketing image for an education center social media post, ${aspect}. ` +
-              `Do not render any text, prices or logos in the image. Theme: ${brief}`,
-          },
-        ],
-      },
-    ],
-    generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
-  });
-  const img = parts?.find((p) => p.inlineData?.data)?.inlineData;
-  if (!img) return null;
-  return { mimeType: img.mimeType || 'image/png', data: Buffer.from(img.data, 'base64') };
+  try {
+    return await generateImageBytes(
+      `Create a clean, modern, bright marketing image for an education center social media post, ${aspect}. ` +
+        `Do not render any text, prices or logos in the image. Theme: ${brief}`
+    );
+  } catch (error) {
+    console.error('Content image AI failed:', error instanceof Error ? error.message : error);
+    return null;
+  }
 }
 
 /** Yangi qoralama: matn + (kerak bo'lsa) rasm. Natija DRAFT. */
@@ -137,7 +101,7 @@ export async function createDraft(opts: {
 }) {
   const context = await buildContentContext(opts.centerId);
   const text = await generateText(opts.kind, opts.brief, context);
-  if (!text) return { error: 'AI matn yarata olmadi (GEMINI_API_KEY ni tekshiring yoki qayta urining)' } as const;
+  if (!text) return { error: 'AI matn yarata olmadi (AI kalitlarini tekshiring yoki qayta urining)' } as const;
 
   let imageId: string | null = null;
   let imageNote: string | null = null;

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
 import { toolNamesFor } from '@/lib/social-policy';
 import type { Matrix } from '@/lib/access-core';
+import type { ToolSpec } from '@/lib/llm/types';
 
 /**
  * AI agent funksiyalari. Har bir funksiya:
@@ -39,8 +40,8 @@ export function toolDeclarations(identity: Identity) {
       name: 'get_child_info',
       description: "Farzandim haqida: davomat, vazifalar, to'lovlar yoki jadval",
       properties: {
-        child_name: { type: 'STRING', description: 'Farzandning ismi (bog\'langan farzandlar ichidan)' },
-        what: { type: 'STRING', enum: ['attendance', 'assignments', 'payments', 'schedule'] },
+        child_name: { type: 'string', description: 'Farzandning ismi (bog\'langan farzandlar ichidan)' },
+        what: { type: 'string', enum: ['attendance', 'assignments', 'payments', 'schedule'] },
       },
       required: ['child_name', 'what'],
     },
@@ -48,13 +49,13 @@ export function toolDeclarations(identity: Identity) {
     {
       name: 'get_group_students',
       description: "Mening guruhimdagi o'quvchilar ro'yxati (faqat o'z guruhim)",
-      properties: { group_name: { type: 'STRING' } },
+      properties: { group_name: { type: 'string' } },
       required: ['group_name'],
     },
     {
       name: 'get_group_attendance',
       description: "Mening guruhimning so'nggi darslardagi davomati (faqat o'z guruhim)",
-      properties: { group_name: { type: 'STRING' } },
+      properties: { group_name: { type: 'string' } },
       required: ['group_name'],
     },
     { name: 'get_my_salary_kpi', description: "Mening maoshim va KPI natijalarim" },
@@ -66,20 +67,20 @@ export function toolDeclarations(identity: Identity) {
     {
       name: 'search_students',
       description: "O'quvchini ism bo'yicha qidirish",
-      properties: { name: { type: 'STRING' } },
+      properties: { name: { type: 'string' } },
       required: ['name'],
     },
   ];
   return all.filter((t) => names.has(t.name));
 }
 
-/** Gemini function-calling formatida e'lonlar */
-export function geminiFunctionDeclarations(identity: Identity) {
+/** Provayderga neytral (JSON Schema) formatda e'lonlar. Gemini/OpenAI formatiga router o'zi aylantiradi. */
+export function toolSpecs(identity: Identity): ToolSpec[] {
   return toolDeclarations(identity).map((t) => ({
     name: t.name,
     description: t.description,
     ...(t.properties
-      ? { parameters: { type: 'OBJECT', properties: t.properties, required: t.required ?? [] } }
+      ? { parameters: { type: 'object', properties: t.properties, required: t.required ?? [] } }
       : {}),
   }));
 }

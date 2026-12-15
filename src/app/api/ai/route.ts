@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { buildCenterAiContext, type ProposedAiAction } from '@/lib/ai';
+import { llm } from '@/lib/llm/router';
+import type { Turn } from '@/lib/llm/types';
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,10 +31,10 @@ export async function POST(req: NextRequest) {
       centerName: user.center?.name || 'LXCRM',
     });
 
-    const apiKey = process.env.LXCRM_GEMINI_KEY || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    // Hech bir AI provayder kaliti ulanmagan bo'lsa, ichki tahlil rejimi
+    if (llm.plan({ purpose: 'chat', turns: [] }).length === 0) {
       return NextResponse.json({
-        reply: `Hozircha Gemini API kaliti ulanmagan, shuning uchun ichki tahlil rejimida javob beryapman:\n\n${ctx.contextText}`,
+        reply: `Hozircha AI kaliti ulanmagan, shuning uchun ichki tahlil rejimida javob beryapman:\n\n${ctx.contextText}`,
         proposedAction: null,
         groups: ctx.groups,
       });
@@ -75,60 +77,36 @@ Faqat sof JSON formatida javob qaytar:
   "proposedAction": null
 }`;
 
-    const contents = [
-      ...history.map((h: { role?: string; text?: string }) => ({
-        role: h.role === 'model' ? 'model' : 'user',
-        parts: [{ text: String(h.text || '') }],
-      })),
-      { role: 'user', parts: [{ text: message }] },
+    const turns: Turn[] = [
+      ...history.map((h: { role?: string; text?: string }): Turn =>
+        h.role === 'model'
+          ? { role: 'assistant', text: String(h.text || '') }
+          : { role: 'user', text: String(h.text || '') }
+      ),
+      { role: 'user', text: message },
     ];
 
-    const payloadBody = JSON.stringify({
-      system_instruction: { parts: [{ text: systemInstruction }] },
-      contents,
-      generationConfig: {
-        responseMimeType: 'application/json',
+    // Router: Gemini -> DeepSeek -> OpenAI -> Claude; biri xato bersa keyingisi
+    let rawText: string;
+    try {
+      const result = await llm.chat({
+        purpose: 'chat',
+        complexity: 'simple',
+        system: systemInstruction,
+        turns,
+        json: true,
         temperature: 0.4,
-      },
-    });
-
-    const headers = {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    };
-
-    let res = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
-      { method: 'POST', headers, body: payloadBody }
-    );
-
-    // Agar kalit Vertex AI Express (AQ.*) bo'lsa, aiplatform.googleapis.com ga ?key= bilan yuboramiz
-    if (res.status === 400) {
-      res = await fetch(
-        `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-          apiKey
-        )}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payloadBody,
-        }
-      );
-    }
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      console.error('Gemini API error:', res.status, errText);
+        maxTokens: 800,
+      });
+      rawText = result.text || '{}';
+    } catch (error) {
+      console.error('AI chat failed:', error instanceof Error ? error.message : error);
       return NextResponse.json({
-        reply: `AI serveri bilan bog'lanishda xatolik (${res.status}). Joriy markaz ma'lumotlari:\n\n${ctx.contextText}`,
+        reply: `AI serveri bilan bog'lanishda xatolik. Joriy markaz ma'lumotlari:\n\n${ctx.contextText}`,
         proposedAction: null,
         groups: ctx.groups,
       });
     }
-
-    const data = await res.json();
-    const rawText =
-      data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
 
     let parsed: { reply?: string; proposedAction?: ProposedAiAction | null } = {};
     try {
