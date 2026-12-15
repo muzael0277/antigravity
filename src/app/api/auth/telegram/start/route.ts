@@ -8,12 +8,15 @@ import { appOrigin } from '@/lib/social-auth';
 const TG_REQUEST_COOKIE = 'tg_req';
 
 /**
- * Telegram bot orqali kirish (purpose=login) yoki joriy akkauntga Telegramni ulash (purpose=link)
+ * Telegram bot orqali kirish (purpose=login — faqat mavjud akkauntlar), yangi markaz egasi
+ * sifatida ro'yxatdan o'tish (purpose=register — faqat ro'yxatdan o'tish sahifasidan)
+ * yoki joriy akkauntga Telegramni ulash (purpose=link)
  * so'rovini yaratadi va botga havola qaytaradi.
  */
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
-  const purpose = body.purpose === 'link' ? 'link' : 'login';
+  const purpose =
+    body.purpose === 'link' ? 'link' : body.purpose === 'register' ? 'register' : 'login';
 
   // Kirish — platforma boti orqali; ulash — markazning o'z boti (bo'lmasa platforma boti)
   let userId: string | null = null;

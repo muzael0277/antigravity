@@ -355,7 +355,7 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
   // Yangi odam (Telegram hech kimga ulanmagan): ro'yxatdan o'tish uchun raqamini so'raymiz.
   // Raqam kelgach (o'z kontakti), so'rov tasdiqlanadi — saytda shu raqam bilan akkaunt
   // topiladi yoki yangisi ochiladi.
-  if (req.purpose === 'login') {
+  if (req.purpose === 'login' || req.purpose === 'register') {
     const known = await prisma.user.findFirst({ where: { telegramId }, select: { id: true } });
     if (!known) {
       await prisma.telegramLoginRequest.update({
@@ -403,14 +403,14 @@ async function completeRegistration(
   const req = await prisma.telegramLoginRequest.findFirst({
     where: {
       telegramId: String(from.id),
-      purpose: 'login',
+      purpose: { in: ['login', 'register'] },
       botCenterId: chat.bot.centerId,
       confirmedAt: null,
       usedAt: null,
       expiresAt: { gt: new Date() },
     },
     orderBy: { createdAt: 'desc' },
-    select: { id: true },
+    select: { id: true, purpose: true },
   });
   if (!req) return false;
   if (contact.user_id !== from.id) {
@@ -424,6 +424,22 @@ async function completeRegistration(
     where: { id: req.id },
     data: { phone, confirmedAt: new Date() },
   });
+  // Kirish (login) hech qachon yangi akkaunt ochmaydi: raqam bazada bo'lmasa — xabar
+  if (req.purpose === 'login') {
+    const exists = await prisma.user.findFirst({
+      where: {
+        phone: { in: phoneVariants(phone) },
+        ...(chat.bot.centerId ? { centerId: chat.bot.centerId } : {}),
+      },
+      select: { id: true },
+    });
+    if (!exists) {
+      await say(chat, "⚠️ Siz bu raqam orqali ro'yxatdan o'tmagansiz. Markazingiz administratori bilan bog'laning.", {
+        reply_markup: { remove_keyboard: true },
+      });
+      return true;
+    }
+  }
   await say(chat, '✅ Tasdiqlandi! Saytga qayting — tizimga avtomatik kirasiz.', {
     reply_markup: { remove_keyboard: true },
   });

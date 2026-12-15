@@ -484,7 +484,9 @@ Kerak bo'lsa `dark:` varianti `data-theme="dark"` ga bog'langan.
 - **Telegram registration**: `/start <token>` for an unknown Telegram ID asks for the contact
   (`request_contact`); `completeRegistration` in `src/lib/telegram-bot.ts` stores the phone on
   `TelegramLoginRequest.phone` and confirms. `status/route.ts` → `registerByPhone`: links an existing
-  user with that phone or creates an ADMIN (platform bot only; a center bot never creates accounts).
+  user with that phone; it creates an ADMIN only for purpose `register` (the register page's button,
+platform bot only). Purpose `login` never creates anything: an unknown phone gets "not registered,
+contact your admin" both in the bot and on the site.
 - **Tariffs**: pure rules `src/lib/plans.ts` (+ tests), DB helpers `src/lib/plan-service.ts`
   (`featureBlock`, `limitBlock` return 402 `{planLimit:true}`), `/api/settings/plan`,
   `/api/platform/invoices[/id]`, pages `/dashboard/settings/plan`, `/dashboard/platform`.

@@ -16,9 +16,14 @@ const userSelect = {
 
 /**
  * Telegram orqali tasdiqlangan raqam bilan: shu raqamli mavjud akkauntga Telegramni
- * ulaydi yoki yangi akkaunt (markaz egasi — ADMIN) ochadi.
+ * ulaydi. Yangi akkaunt (markaz egasi — ADMIN) faqat ro'yxatdan o'tish sahifasidan
+ * (purpose=register) ochiladi; kirishda (login) notanish raqamga xabar qaytadi.
  */
+const NOT_REGISTERED =
+  "Siz bu raqam orqali ro'yxatdan o'tmagansiz. Markazingiz administratori bilan bog'laning.";
+
 async function registerByPhone(request: {
+  purpose: string;
   telegramId: string | null;
   phone: string | null;
   fullName: string | null;
@@ -45,6 +50,9 @@ async function registerByPhone(request: {
     });
     void _t;
     return rest;
+  }
+  if (request.purpose !== 'register') {
+    return { error: NOT_REGISTERED } as const;
   }
   if (request.botCenterId) {
     return {
@@ -132,6 +140,10 @@ export async function GET(req: NextRequest) {
     return setSessionCookie(res, user);
   }
 
+  // Kirish oqimi hech qachon yangi akkaunt ochmaydi
+  if (!byTelegram && request.purpose !== 'register') {
+    return clearCookie(NextResponse.json({ status: 'error', error: NOT_REGISTERED }));
+  }
   const user = await findOrCreateSocialUser({
     provider: 'telegram',
     providerId: request.telegramId,

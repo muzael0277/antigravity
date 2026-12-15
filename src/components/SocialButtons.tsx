@@ -50,14 +50,20 @@ export function TelegramFlow({
   onDone,
 }: {
   open: boolean;
-  purpose: 'login' | 'link';
+  purpose: 'login' | 'register' | 'link';
   onClose: () => void;
   onDone: (redirect?: string) => void;
 }) {
   return (
     <Modal
       open={open}
-      title={purpose === 'link' ? 'Telegramni ulash' : 'Telegram orqali kirish'}
+      title={
+        purpose === 'link'
+          ? 'Telegramni ulash'
+          : purpose === 'register'
+            ? "Telegram orqali ro'yxatdan o'tish"
+            : 'Telegram orqali kirish'
+      }
       onClose={onClose}
     >
       {open && <TelegramFlowBody purpose={purpose} onDone={onDone} />}
@@ -69,7 +75,7 @@ function TelegramFlowBody({
   purpose,
   onDone,
 }: {
-  purpose: 'login' | 'link';
+  purpose: 'login' | 'register' | 'link';
   onDone: (redirect?: string) => void;
 }) {
   const [url, setUrl] = useState('');
@@ -152,6 +158,7 @@ function TelegramFlowBody({
             <li>
               Botda <b>«Start»</b> (yoki «Запустить») tugmasini bosing.
             </li>
+            {purpose !== 'link' && <li>Bot so‘rasa, telefon raqamingizni yuboring.</li>}
             <li>
               Shu sahifaga qayting —{' '}
               {purpose === 'link' ? 'akkaunt ulanadi.' : 'tizimga avtomatik kirasiz.'}
@@ -208,7 +215,7 @@ export default function SocialButtons({ mode = 'login' }: { mode?: 'login' | 're
       </div>
       <TelegramFlow
         open={tgOpen}
-        purpose="login"
+        purpose={mode === 'register' ? 'register' : 'login'}
         onClose={() => setTgOpen(false)}
         onDone={(redirect) => {
           setTgOpen(false);

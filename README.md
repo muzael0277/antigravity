@@ -108,8 +108,11 @@ Bot imkoniyatlari:
 **Saytga Telegram orqali kirish / ro'yxatdan o'tish** (login va register sahifalaridagi asosiy tugma)
 uchun platformaning umumiy boti kerak: Vercel'da `TELEGRAM_BOT_TOKEN` va
 `TELEGRAM_BOT_USERNAME` ni kiriting. Webhook birinchi foydalanishda o'zi o'rnatiladi.
-Yangi odam botda «Start» ni bosgach, bot telefon raqamini so'raydi: shu raqamli akkaunt bo'lsa
-unga Telegram ulanadi, bo'lmasa yangi markaz egasi (ADMIN) akkaunti ochiladi.
+Yangi odam botda «Start» ni bosgach, bot telefon raqamini so'raydi va shu raqamli akkauntga
+Telegram ulanadi. **Kirish** sahifasidan kelgan notanish raqam akkaunt ochmaydi — «Siz bu raqam
+orqali ro'yxatdan o'tmagansiz, administrator bilan bog'laning» deyiladi. Yangi markaz egasi (ADMIN)
+akkaunti faqat **Ro'yxatdan o'tish** sahifasidagi Telegram tugmasi orqali ochiladi (o'sha bot,
+so'rov turi `register`). Xodimlarni admin CRM ga telefon raqami bilan qo'shadi.
 
 ## AI agent (barcha chatlar)
 
