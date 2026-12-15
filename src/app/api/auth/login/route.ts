@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { centerBlockedFor } from '@/lib/platform-auth';
+import { BLOCKED_LOGIN_MESSAGE } from '@/lib/platform-core';
 import { prisma } from '@/lib/prisma';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyPassword } from '@/lib/auth';
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rate-limit';
@@ -51,6 +53,10 @@ export async function POST(req: NextRequest) {
         { error: 'Sizning hisobingiz faol emas. Markaz adminiga murojaat qiling.' },
         { status: 403 }
       );
+    }
+
+    if (await centerBlockedFor(user)) {
+      return NextResponse.json({ error: BLOCKED_LOGIN_MESSAGE }, { status: 403 });
     }
 
     const token = await signToken({

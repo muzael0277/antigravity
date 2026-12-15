@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { centerIsOpen } from '@/lib/platform-core';
 import { decideAgent, isChatMode, type GateReason } from '@/lib/agent-gate';
 import { centerHasFeature } from '@/lib/plan-service';
 import type { AgentSource } from '@/lib/channels/registry';
@@ -20,9 +21,10 @@ export async function agentGate(opts: {
 }): Promise<{ reply: boolean; reason: GateReason }> {
   const center = await prisma.center.findUnique({
     where: { id: opts.centerId },
-    select: { aiAgentPaused: true },
+    select: { aiAgentPaused: true, blockedAt: true, deleteAfter: true },
   });
-  if (!center) return { reply: false, reason: 'CHANNEL_OFF' };
+  // Platforma egasi bloklagan markazda AI javob bermaydi
+  if (!center || !centerIsOpen(center)) return { reply: false, reason: 'CHANNEL_OFF' };
   if (!opts.channelEnabled) return { reply: false, reason: 'CHANNEL_OFF' };
 
   const title = opts.title?.trim().slice(0, 120) || null;

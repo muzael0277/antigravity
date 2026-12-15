@@ -521,3 +521,13 @@ contact your admin" both in the bot and on the site.
   `src/lib/receipt-print.ts` prints it from a hidden iframe. Auto-print after a payment is a per-computer setting in
   localStorage (`lxcrm.autoReceipt`). For printing with no dialog, Chrome runs with `--kiosk-printing` and the Xprinter
   is the default printer (steps are shown in Moliya → Cheklar → "Printerni sozlash").
+
+## Superadmin panel (/superadmin)
+- Separate area outside /dashboard, own cookie `lx_superadmin` (JWT typ=superadmin, 12h, sameSite strict). CRM `crm_token` never grants superadmin API access and a superadmin token is rejected as a CRM session (`src/lib/session.ts`, tests in `session.test.ts`).
+- Sign-in only via the platform Telegram bot: `/api/auth/telegram/start` with `purpose: 'superadmin'`; the bot always asks for the user's own contact, and `/api/auth/telegram/status` issues the cookie only if that phone is in `PLATFORM_ADMINS`. Each request re-checks `PLATFORM_ADMINS`, so removing a number revokes access at once.
+- `requirePlatformAdmin()` / `getSuperadmin()` in `src/lib/platform-auth.ts` gate every `/api/platform/*` route.
+- Centers: list with owner, user counts, last activity (center.lastActiveAt, users.lastSeenAt, audit, payments), plan, status. Actions: block / unblock / schedule delete (blocks at once, `deleteAfter` = +30 days) / restore / set plan without payment / permanent delete (only after `deleteAfter`, slug typed to confirm, cascades). A center whose user is in PLATFORM_ADMINS is protected.
+- Blocked or pending-delete centers: login, Telegram login, Google callback and existing sessions are refused; the AI agent stops replying.
+- Users: deactivate (also bumps sessionVersion) / reactivate; platform admins cannot be deactivated.
+- Every action, invoice approval and superadmin login is written to `platform_logs` (no FK, survives center deletion).
+- `/dashboard/platform` redirects to `/superadmin`; the dashboard menu item "Superadmin" links there for PLATFORM_ADMINS users.

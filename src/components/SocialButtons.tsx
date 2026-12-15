@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { BLOCKED_LOGIN_MESSAGE } from '@/lib/platform-core';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ExternalLink, Loader2, Send } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
@@ -14,6 +15,7 @@ export const SOCIAL_ERRORS: Record<string, string> = {
   google_state: 'Sessiya muddati tugadi. Qaytadan urinib ko‘ring.',
   google_failed: 'Google bilan bog‘lanishda xatolik. Qaytadan urinib ko‘ring.',
   inactive: 'Akkauntingiz faolsizlantirilgan. Administratorga murojaat qiling.',
+  center_blocked: BLOCKED_LOGIN_MESSAGE,
 };
 
 /** URL dagi ?error=... kodini foydalanuvchiga tushunarli matn qilib ko'rsatadi */
@@ -51,7 +53,7 @@ export function TelegramFlow({
   onDone,
 }: {
   open: boolean;
-  purpose: 'login' | 'register' | 'link';
+  purpose: 'login' | 'register' | 'link' | 'superadmin';
   /** Markaz kirish sahifasi: shu markazning o'z boti ishlatiladi */
   center?: string;
   onClose: () => void;
@@ -63,7 +65,9 @@ export function TelegramFlow({
       title={
         purpose === 'link'
           ? 'Telegramni ulash'
-          : purpose === 'register'
+          : purpose === 'superadmin'
+            ? 'Superadmin panelga kirish'
+            : purpose === 'register'
             ? "Telegram orqali ro'yxatdan o'tish"
             : 'Telegram orqali kirish'
       }
@@ -79,7 +83,7 @@ function TelegramFlowBody({
   center,
   onDone,
 }: {
-  purpose: 'login' | 'register' | 'link';
+  purpose: 'login' | 'register' | 'link' | 'superadmin';
   center?: string;
   onDone: (redirect?: string) => void;
 }) {
@@ -163,7 +167,9 @@ function TelegramFlowBody({
             <li>
               Botda <b>«Start»</b> (yoki «Запустить») tugmasini bosing.
             </li>
-            {purpose !== 'link' && <li>Bot so‘rasa, telefon raqamingizni yuboring.</li>}
+            {purpose !== 'link' && (
+              <li>{purpose === 'superadmin' ? 'Botga telefon raqamingizni yuboring.' : 'Bot so‘rasa, telefon raqamingizni yuboring.'}</li>
+            )}
             <li>
               Shu sahifaga qayting —{' '}
               {purpose === 'link' ? 'akkaunt ulanadi.' : 'tizimga avtomatik kirasiz.'}

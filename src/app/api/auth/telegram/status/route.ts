@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { centerBlockedFor } from '@/lib/platform-auth';
+import { BLOCKED_LOGIN_MESSAGE } from '@/lib/platform-core';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { appOrigin, findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
 import { centerLoginPath, ownCenterBotFor } from '@/lib/telegram';
 import { phoneVariants } from '@/lib/telegram-bot';
+import { isPlatformAdminContact } from '@/lib/plans';
+import { SUPERADMIN_COOKIE_NAME, SUPERADMIN_COOKIE_OPTIONS, signSuperadminToken } from '@/lib/session';
+import { logPlatform } from '@/lib/platform-service';
 
 const COOKIE = 'tg_req';
 
@@ -120,6 +125,25 @@ export async function GET(req: NextRequest) {
   });
   if (count === 0) return clearCookie(NextResponse.json({ status: 'expired' }));
 
+  if (request.purpose === 'superadmin') {
+    // Faqat Telegram kontakti orqali tasdiqlangan va PLATFORM_ADMINS dagi raqam
+    if (!request.phone || !isPlatformAdminContact({ phone: request.phone, email: null })) {
+      return clearCookie(
+        NextResponse.json({ status: 'error', error: 'Bu raqamga superadmin huquqi berilmagan' })
+      );
+    }
+    const name = (request.fullName || request.username || 'Superadmin').slice(0, 80);
+    const token = await signSuperadminToken({ phone: request.phone, name });
+    await logPlatform(
+      { id: `superadmin:${request.phone}`, fullName: name },
+      { action: 'LOGIN', summary: 'Superadmin panelga kirdi (Telegram)' }
+    );
+    const res = NextResponse.json({ status: 'ok', redirect: '/superadmin' });
+    clearCookie(res);
+    res.cookies.set(SUPERADMIN_COOKIE_NAME, token, SUPERADMIN_COOKIE_OPTIONS);
+    return res;
+  }
+
   if (request.purpose === 'link') {
     const user = await getCurrentUser();
     if (!user || user.id !== request.userId) {
@@ -159,6 +183,9 @@ export async function GET(req: NextRequest) {
         NextResponse.json({ status: 'error', error: 'Akkauntingiz faolsizlantirilgan' })
       );
     }
+    if (await centerBlockedFor(user)) {
+      return clearCookie(NextResponse.json({ status: 'error', error: BLOCKED_LOGIN_MESSAGE }));
+    }
     const res = NextResponse.json({ status: 'ok', redirect: landingPath(user) });
     clearCookie(res);
     return setSessionCookie(res, user);
@@ -179,6 +206,9 @@ export async function GET(req: NextRequest) {
     return clearCookie(
       NextResponse.json({ status: 'error', error: 'Akkauntingiz faolsizlantirilgan' })
     );
+  }
+  if (await centerBlockedFor(user)) {
+    return clearCookie(NextResponse.json({ status: 'error', error: BLOCKED_LOGIN_MESSAGE }));
   }
   const res = NextResponse.json({ status: 'ok', redirect: landingPath(user) });
   clearCookie(res);

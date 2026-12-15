@@ -8,6 +8,8 @@ import {
   signToken,
   verifyToken,
 } from './session';
+import { isPlatformAdminContact } from './plans';
+import { centerIsOpen, shouldTouchSeen } from './platform-core';
 
 export { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyToken };
 export type { SessionPayload };
@@ -52,12 +54,15 @@ export async function getCurrentUser() {
       sessionVersion: true,
       telegramId: true,
       createdAt: true,
+      lastSeenAt: true,
       center: {
         select: {
           id: true,
           name: true,
           slug: true,
           phone: true,
+          blockedAt: true,
+          deleteAfter: true,
         },
       },
       branch: {
@@ -72,5 +77,17 @@ export async function getCurrentUser() {
 
   if (!user || !user.isActive) return null;
   if ((session.sv ?? 0) !== (user.sessionVersion ?? 0)) return null;
+  // Platforma egasi bloklagan markaz foydalanuvchilari kira olmaydi (platforma egasining o'zidan tashqari)
+  if (user.center && !centerIsOpen(user.center) && !isPlatformAdminContact({ phone: user.phone, email: user.email })) {
+    return null;
+  }
+  // Oxirgi faollik (platforma egasi faol bo'lmagan markazlarni ko'rishi uchun), 10 daqiqada bir marta
+  if (shouldTouchSeen(user.lastSeenAt)) {
+    const now = new Date();
+    prisma.user.update({ where: { id: user.id }, data: { lastSeenAt: now } }).catch(() => undefined);
+    if (user.centerId) {
+      prisma.center.update({ where: { id: user.centerId }, data: { lastActiveAt: now } }).catch(() => undefined);
+    }
+  }
   return user;
 }

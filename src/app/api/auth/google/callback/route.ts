@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { centerBlockedFor } from '@/lib/platform-auth';
 import { appOrigin, findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
 
 function fail(req: NextRequest, code: string) {
@@ -57,6 +58,7 @@ export async function GET(req: NextRequest) {
       verifiedEmail: email,
     });
     if (!user.isActive) return fail(req, 'inactive');
+    if (await centerBlockedFor(user)) return fail(req, 'center_blocked');
 
     const res = NextResponse.redirect(new URL(landingPath(user), req.url));
     res.cookies.set('g_oauth_state', '', { path: '/api/auth/google', maxAge: 0 });

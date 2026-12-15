@@ -56,12 +56,51 @@ export async function verifyToken(
 ): Promise<SessionPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
+    // Superadmin tokeni CRM sessiyasi sifatida ishlatilmasin
+    if (payload.typ === SUPERADMIN_TYP || typeof payload.userId !== 'string') return null;
     return {
       userId: payload.userId as string,
       role: payload.role as Role,
       centerId: (payload.centerId as string | null) ?? null,
       sv: typeof payload.sv === 'number' ? payload.sv : 0,
     };
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Superadmin paneli (alohida sessiya) ----------
+
+const SUPERADMIN_TYP = 'superadmin';
+export const SUPERADMIN_COOKIE_NAME = 'lx_superadmin';
+export const SUPERADMIN_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: 'strict' as const,
+  secure: process.env.NODE_ENV === 'production',
+  path: '/',
+  maxAge: 60 * 60 * 12,
+};
+
+export interface SuperadminPayload {
+  /** Telegram orqali tasdiqlangan telefon raqam */
+  phone: string;
+  name: string;
+}
+
+/** Superadmin sessiyasi: 12 soat, faqat Telegram orqali tasdiqlangan PLATFORM_ADMINS raqami bilan */
+export async function signSuperadminToken(payload: SuperadminPayload): Promise<string> {
+  return new SignJWT({ ...payload, typ: SUPERADMIN_TYP })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setExpirationTime('12h')
+    .sign(JWT_SECRET);
+}
+
+export async function verifySuperadminToken(token: string): Promise<SuperadminPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    if (payload.typ !== SUPERADMIN_TYP || typeof payload.phone !== 'string') return null;
+    return { phone: payload.phone, name: typeof payload.name === 'string' ? payload.name : 'Superadmin' };
   } catch {
     return null;
   }

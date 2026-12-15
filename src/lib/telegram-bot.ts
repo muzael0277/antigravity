@@ -1,3 +1,4 @@
+import { isPlatformAdminContact } from '@/lib/plans';
 import { getBalance } from '@/lib/billing-service';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -352,6 +353,15 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
 
   const fullName = [from.first_name, from.last_name].filter(Boolean).join(' ').trim();
 
+  // Superadmin paneli: Telegram kimga ulanganidan qat'i nazar, raqam har safar kontakt orqali so'raladi
+  if (req.purpose === 'superadmin') {
+    await prisma.telegramLoginRequest.update({
+      where: { id: req.id },
+      data: { telegramId, fullName: fullName || null, username: from.username || null },
+    });
+    return say(chat, '🔐 Superadmin panelga kirish uchun pastdagi tugma orqali telefon raqamingizni yuboring.', askPhone);
+  }
+
   // Yangi odam (Telegram hech kimga ulanmagan): ro'yxatdan o'tish uchun raqamini so'raymiz.
   // Raqam kelgach (o'z kontakti), so'rov tasdiqlanadi — saytda shu raqam bilan akkaunt
   // topiladi yoki yangisi ochiladi.
@@ -409,7 +419,7 @@ async function completeRegistration(
   const req = await prisma.telegramLoginRequest.findFirst({
     where: {
       telegramId: String(from.id),
-      purpose: { in: ['login', 'register'] },
+      purpose: { in: ['login', 'register', 'superadmin'] },
       botCenterId: chat.bot.centerId,
       confirmedAt: null,
       usedAt: null,
@@ -430,6 +440,17 @@ async function completeRegistration(
     where: { id: req.id },
     data: { phone, confirmedAt: new Date() },
   });
+  if (req.purpose === 'superadmin') {
+    const allowed = isPlatformAdminContact({ phone, email: null });
+    await say(
+      chat,
+      allowed
+        ? '✅ Tasdiqlandi! Saytga qayting — superadmin panel ochiladi.'
+        : '⛔ Bu raqamga superadmin huquqi berilmagan.',
+      { reply_markup: { remove_keyboard: true } }
+    );
+    return true;
+  }
   // Kirish (login) hech qachon yangi akkaunt ochmaydi: raqam bazada bo'lmasa — xabar
   if (req.purpose === 'login') {
     const exists = await prisma.user.findFirst({

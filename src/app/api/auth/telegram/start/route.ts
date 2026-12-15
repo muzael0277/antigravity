@@ -16,7 +16,13 @@ const TG_REQUEST_COOKIE = 'tg_req';
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const purpose =
-    body.purpose === 'link' ? 'link' : body.purpose === 'register' ? 'register' : 'login';
+    body.purpose === 'link'
+      ? 'link'
+      : body.purpose === 'register'
+        ? 'register'
+        : body.purpose === 'superadmin'
+          ? 'superadmin'
+          : 'login';
 
   // Kirish — platforma boti orqali; ulash — markazning o'z boti (bo'lmasa platforma boti)
   let userId: string | null = null;
@@ -38,6 +44,12 @@ export async function POST(req: NextRequest) {
         },
         { status: 503 }
       );
+    }
+  } else if (purpose === 'superadmin') {
+    // Superadmin paneli: faqat platforma boti, raqam har safar Telegram kontakti orqali tasdiqlanadi
+    bot = platformBot();
+    if (!bot) {
+      return NextResponse.json({ error: 'Platforma Telegram boti sozlanmagan' }, { status: 503 });
     }
   } else {
     // Markaz kirish sahifasi (/login?markaz=<slug>): shu markazning o'z boti

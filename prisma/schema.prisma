@@ -77,6 +77,12 @@ model Center {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Platforma egasi boshqaruvi: bloklash va o'chirishga qo'yish (30 kun kutish)
+  blockedAt     DateTime? @map("blocked_at")
+  blockedReason String?   @map("blocked_reason")
+  deleteAfter   DateTime? @map("delete_after") // shu sanadan keyin butunlay o'chirish mumkin
+  lastActiveAt  DateTime? @map("last_active_at")
+
   // Markazning o'z Telegram boti (Sozlamalar sahifasida admin qo'shadi)
   telegramBotToken      String? @map("telegram_bot_token") // shifrlangan
   telegramBotUsername   String? @map("telegram_bot_username")
@@ -176,21 +182,22 @@ model Branch {
 
 // Foydalanuvchilar (Email, Telefon, Google, Telegram va center_id)
 model User {
-  id             String   @id @default(cuid())
-  centerId       String?  @map("center_id")
-  branchId       String?  @map("branch_id")
-  fullName       String   @map("full_name")
+  id             String    @id @default(cuid())
+  centerId       String?   @map("center_id")
+  branchId       String?   @map("branch_id")
+  fullName       String    @map("full_name")
   age            Int?
-  email          String?  @unique
-  phone          String?  @unique
-  passwordHash   String?  @map("password_hash")
-  googleId       String?  @unique @map("google_id")
-  telegramId     String?  @unique @map("telegram_id")
-  role           Role     @default(ADMIN)
-  isActive       Boolean  @default(true) @map("is_active")
-  sessionVersion Int?     @map("session_version")
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  email          String?   @unique
+  phone          String?   @unique
+  passwordHash   String?   @map("password_hash")
+  googleId       String?   @unique @map("google_id")
+  telegramId     String?   @unique @map("telegram_id")
+  role           Role      @default(ADMIN)
+  isActive       Boolean   @default(true) @map("is_active")
+  lastSeenAt     DateTime? @map("last_seen_at")
+  sessionVersion Int?      @map("session_version")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   center Center? @relation(fields: [centerId], references: [id], onDelete: Cascade)
   branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -1252,4 +1259,20 @@ model AgentChat {
   @@unique([centerId, source, chatId])
   @@index([centerId, lastMessageAt])
   @@map("agent_chats")
+}
+
+// Platforma egasi amallari tarixi (markaz o'chirilsa ham saqlanadi, shuning uchun FK yo'q)
+model PlatformLog {
+  id         String   @id @default(cuid())
+  actorId    String?  @map("actor_id")
+  actorName  String?  @map("actor_name")
+  action     String // BLOCK | UNBLOCK | SCHEDULE_DELETE | RESTORE | DELETE | SET_PLAN | USER_BLOCK | USER_UNBLOCK
+  centerId   String?  @map("center_id")
+  centerName String?  @map("center_name")
+  summary    String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([centerId])
+  @@map("platform_logs")
 }

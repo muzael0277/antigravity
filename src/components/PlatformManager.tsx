@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Building, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
-import PageHeader from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -19,32 +18,21 @@ interface Invoice {
   paidAt: string | null;
   center: { id: string; name: string; phone: string | null };
 }
-interface CenterRow {
-  id: string;
-  name: string;
-  phone: string | null;
-  createdAt: string;
-  plan: string;
-  source: string;
-  until: string | null;
-}
 
 const money = (n: number) => `${n.toLocaleString('ru-RU')} so'm`;
 const date = (s: string | null) => (s ? new Date(s).toLocaleDateString('ru-RU') : '—');
 
-/** Platforma egasi: to'lov so'rovlarini tasdiqlash va markazlar tariflari */
+/** Superadmin paneli: markazlarning tarif to'lov so'rovlarini tasdiqlash */
 export default function PlatformManager() {
   const [invoices, setInvoices] = useState<Invoice[] | null>(null);
-  const [centers, setCenters] = useState<CenterRow[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    fetchJson<{ invoices: Invoice[]; centers: CenterRow[]; error?: string }>('/api/platform/invoices').then(
+    fetchJson<{ invoices: Invoice[]; error?: string }>('/api/platform/invoices').then(
       ({ ok, data }) => {
         if (!ok) return setError(data.error || "Ma'lumotni olib bo'lmadi");
         setInvoices(data.invoices);
-        setCenters(data.centers);
       }
     );
   }, []);
@@ -74,11 +62,6 @@ export default function PlatformManager() {
   const closed = invoices.filter((i) => i.status !== 'PENDING');
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Platforma"
-        description="Markazlar tariflari va to'lov so'rovlari (faqat platforma egasi uchun)."
-        icon={<Building className="w-5 h-5" />}
-      />
       {error && <p role="alert" className="p-3 rounded-xl bg-danger-soft border border-danger-line text-danger-ink text-sm">{error}</p>}
 
       <Card>
@@ -105,26 +88,6 @@ export default function PlatformManager() {
             ))}
           </ul>
         )}
-      </Card>
-
-      <Card>
-        <h2 className="text-base font-semibold text-fg">Markazlar ({centers.length})</h2>
-        <ul className="mt-3 divide-y divide-border-subtle">
-          {centers.map((c) => (
-            <li key={c.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-fg-2">
-                <b className="text-fg">{c.name}</b> {c.phone ? `· ${c.phone}` : ''} · ochilgan {date(c.createdAt)}
-              </span>
-              <span className="flex items-center gap-2">
-                <Badge tone={c.source === 'FREE' ? 'neutral' : 'primary'}>{c.plan}</Badge>
-                <span className="text-xs text-muted">
-                  {c.source === 'LEGACY' ? 'eski markaz' : c.source === 'TRIAL' ? 'sinov' : c.source === 'PAID' ? "to'langan" : 'bepul'}
-                  {c.until ? `, ${date(c.until)} gacha` : ''}
-                </span>
-              </span>
-            </li>
-          ))}
-        </ul>
       </Card>
 
       {closed.length > 0 && (

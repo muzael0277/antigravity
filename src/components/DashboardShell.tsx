@@ -223,8 +223,8 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       soon: false,
     },
     {
-      href: '/dashboard/platform',
-      label: 'Platforma',
+      href: '/superadmin',
+      label: 'Superadmin',
       icon: Building,
       show: platformAdmin,
       soon: false,
