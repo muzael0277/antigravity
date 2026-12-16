@@ -531,3 +531,14 @@ contact your admin" both in the bot and on the site.
 - Users: deactivate (also bumps sessionVersion) / reactivate; platform admins cannot be deactivated.
 - Every action, invoice approval and superadmin login is written to `platform_logs` (no FK, survives center deletion).
 - `/dashboard/platform` redirects to `/superadmin`; the dashboard menu item "Superadmin" links there for PLATFORM_ADMINS users.
+
+## Yordam bo'limi va birinchi kirish yo'l-yo'rig'i (Dec 2026, branch feature/help-center)
+- `/dashboard/help` (menyuda «Yordam», hamma rol uchun): rolga va huquq matritsasiga mos maqolalar, qidiruv,
+  kategoriyalar, `#maqola-id` bilan to'g'ridan-to'g'ri ochish. Komponent `src/components/HelpCenter.tsx`.
+- Birinchi kirish ko'rsatmasi `src/components/WelcomeTour.tsx` (DashboardShell ichida): rolga qarab 4-6 qadam,
+  bir marta chiqadi. Ko'rilgani brauzerda saqlanadi (localStorage `lx_tour_v1:<userId>`), baza o'zgarmagan.
+  Yordam sahifasidagi «Yo'l-yo'riqni qayta ko'rish» tugmasi `lx:open-tour` hodisasi bilan qayta ochadi.
+  Hamma yana ko'rishi kerak bo'lsa: `TOUR_VERSION` ni oshiring.
+- Barcha matn `src/lib/help-content.ts` da (sof modul, testlari `help-content.test.ts`). Matnlar UI'dagi tugma
+  nomlariga mos: tugma nomi o'zgarsa, shu faylni ham yangilang. Maqola `needs` bo'yicha xodimga faqat
+  huquqi bor bo'limlar uchun ko'rinadi. Video: maqolaga `videoUrl` qo'shing (YouTube embed sahifa ichida chiqadi).

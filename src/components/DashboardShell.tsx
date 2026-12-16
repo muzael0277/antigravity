@@ -31,11 +31,14 @@ import {
   History,
   Bot,
   Building,
+  LifeBuoy,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
 import AiAssistant from '@/components/AiAssistant';
 import ThemeToggle from '@/components/ui/ThemeToggle';
+import WelcomeTour from '@/components/WelcomeTour';
+import { tourFor } from '@/lib/help-content';
 
 interface DashboardShellProps {
   user: {
@@ -230,6 +233,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       soon: false,
     },
     {
+      href: '/dashboard/help',
+      label: 'Yordam',
+      icon: LifeBuoy,
+      show: true,
+      soon: false,
+    },
+    {
       href: '/dashboard/settings',
       label: 'Sozlamalar',
       icon: Settings,
@@ -401,6 +411,7 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       </div>
 
       {can('ai', 'view') && <AiAssistant role={user.role} />}
+      <WelcomeTour userId={user.id} steps={tourFor(user.role, access)} />
     </div>
   );
 }
