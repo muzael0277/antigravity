@@ -100,6 +100,9 @@ every deploy.
     Notifications use the bot of each user's center.
   - `TELEGRAM_API_BASE` can point at a mock server for tests.
 - Removed: the old `/api/telegram/setup` route and `TelegramBotCard`.
+- Platform bot serves only center owners (ADMIN). Staff, students and parents who log in or
+  link through it get a link to their center's own bot instead of the menu
+  (`src/lib/platform-bot-core.ts`). If the center has no bot yet, they are told to ask the admin.
 
 ### 5. AI agent: Telegram (markaz boti), Instagram Direct, Facebook Messenger
 - Telegram: markaz botiga ro'yxatdan o'tmagan odam oddiy matn yozsa, AI javob beradi (buyruqlar va

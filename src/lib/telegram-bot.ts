@@ -12,6 +12,7 @@ import { getAccess } from '@/lib/permissions';
 import { clampReply } from '@/lib/social-core';
 import { normalizeUzPhone } from '@/lib/phone';
 import { agentGate, pauseAgentChat } from '@/lib/agent-runtime';
+import { centerBotHint, redirectsToCenterBot } from '@/lib/platform-bot-core';
 import { groupAddressed, isGroupMode, ownerPauseUntil, stripMention } from '@/lib/agent-gate';
 
 /** LXCRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
@@ -92,6 +93,14 @@ function menuFor(role: Role) {
       resize_keyboard: true,
     },
   };
+}
+
+const removeKeyboard = { reply_markup: { remove_keyboard: true } };
+
+/** Platforma boti xodim/o'quvchini o'z markazi botiga yo'naltiradi (menyu bermaydi) */
+async function centerBotHintFor(user: { role: Role; centerId: string | null }) {
+  const own = await ownCenterBotFor(user);
+  return centerBotHint(own?.username ?? null);
 }
 
 const askPhone = {
@@ -396,14 +405,22 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
     return say(chat, "⚠️ Bu Telegram akkaunt boshqa o'quv markaziga ulangan. Administratorga murojaat qiling.");
   }
   const own = !chat.bot.centerId && req.purpose !== 'link' && linked ? await ownCenterBotFor(linked) : null;
-  if (own) return say(chat, `ℹ️ Siz markazingiz boti @${own.username} orqali kirasiz. Saytda markazingiz kirish sahifasini oching.`);
-  return say(
-    chat,
+  if (own) {
+    return say(
+      chat,
+      `ℹ️ Siz markazingiz boti @${own.username} orqali kirasiz. Saytda markazingiz kirish sahifasini oching.\n` +
+        `Markaz boti: https://t.me/${own.username}`,
+      removeKeyboard
+    );
+  }
+  const done =
     req.purpose === 'link'
       ? "✅ Telegram akkauntingiz ulandi! Saytga qayting — sahifa o'zi yangilanadi."
-      : '✅ Tasdiqlandi! Saytga qayting — tizimga avtomatik kirasiz.',
-    linked ? menuFor(linked.role) : {}
-  );
+      : '✅ Tasdiqlandi! Saytga qayting — tizimga avtomatik kirasiz.';
+  if (linked && redirectsToCenterBot(!chat.bot.centerId, linked.role)) {
+    return say(chat, `${done}\n\n${await centerBotHintFor(linked)}`, removeKeyboard);
+  }
+  return say(chat, done, linked ? menuFor(linked.role) : {});
 }
 
 /**
@@ -468,9 +485,20 @@ async function completeRegistration(
     }
     const own = chat.bot.centerId ? null : await ownCenterBotFor(exists);
     if (own) {
-      await say(chat, `ℹ️ Siz markazingiz boti @${own.username} orqali kirasiz. Saytda markazingiz kirish sahifasini oching.`, {
-        reply_markup: { remove_keyboard: true },
-      });
+      await say(
+        chat,
+        `ℹ️ Siz markazingiz boti @${own.username} orqali kirasiz. Saytda markazingiz kirish sahifasini oching.\n` +
+          `Markaz boti: https://t.me/${own.username}`,
+        removeKeyboard
+      );
+      return true;
+    }
+    if (redirectsToCenterBot(!chat.bot.centerId, exists.role)) {
+      await say(
+        chat,
+        `✅ Tasdiqlandi! Saytga qayting — tizimga avtomatik kirasiz.\n\n${await centerBotHintFor(exists)}`,
+        removeKeyboard
+      );
       return true;
     }
   }
@@ -501,7 +529,7 @@ async function linkByContact(
       isActive: true,
       ...(chat.bot.centerId ? { centerId: chat.bot.centerId } : {}),
     },
-    select: { id: true, fullName: true, telegramId: true, role: true },
+    select: { id: true, fullName: true, telegramId: true, role: true, centerId: true },
   });
   if (!user) {
     return say(
@@ -521,6 +549,13 @@ async function linkByContact(
     return say(chat, 'Bu Telegram boshqa akkauntga ulangan. Avval /chiqish yuboring.');
   }
   await prisma.user.update({ where: { id: user.id }, data: { telegramId } });
+  if (redirectsToCenterBot(!chat.bot.centerId, user.role)) {
+    return say(
+      chat,
+      `✅ Salom, <b>${e(user.fullName)}</b>! Akkauntingiz ulandi.\n\n${await centerBotHintFor(user)}`,
+      removeKeyboard
+    );
+  }
   return say(
     chat,
     `✅ Salom, <b>${e(user.fullName)}</b>! Akkauntingiz ulandi.\nRol: ${uz.roles[user.role]}`,
@@ -774,6 +809,11 @@ export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
         "(o'quv markazida ro'yxatdan o'tgan raqam).",
       askPhone
     );
+  }
+
+  // Platforma boti xodim/o'quvchining markaz boti vazifasini bajarmaydi
+  if (redirectsToCenterBot(!chat.bot.centerId, user.role)) {
+    return say(chat, await centerBotHintFor(user), removeKeyboard);
   }
 
   const learner = isLearnerRole(user.role);
