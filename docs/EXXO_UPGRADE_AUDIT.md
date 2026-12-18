@@ -81,22 +81,46 @@ Har bir band kod dalili bilan. Jiddiylik: **Y** yuqori, **O** o'rta, **P** past.
 ## 5. Imkoniyatlar bo'yicha tasnif
 
 ### Phase 1 — Moliyaviy to'g'rilik
-| Imkoniyat | Belgi | Izoh |
+
+"Belgi" va "Izoh" ustunlari Phase 0 dagi holatni ko'rsatadi (dalil sifatida saqlangan); oxirgi ustun Phase 1 tugagach to'ldirildi.
+
+| Imkoniyat | Belgi | Izoh | Phase 1 natijasi |
+| --- | --- | --- | --- |
+| Narx konveyeri (Kurs/Guruh/Shaxsiy) | IMPLEMENTED | `resolvePricing`, `billing.test.ts` | o'zgarmadi; interfeys ham endi shu funksiyadan foydalanadi |
+| Hisob surati (unitPrice, priceSource, amount) | IMPLEMENTED | `Charge` ustunlari, o'zgartirilmaydi | o'zgarmadi, tarixiy hisoblarga tegilmadi |
+| Takror avtomatik hisobdan himoya | IMPLEMENTED | `Charge.uniqueKey` UNIQUE, testlangan | o'zgarmadi; parallel ishga tushirish testi yozilmadi (REQUIRES VERIFICATION) |
+| 260000 va 260 farqini tekshirish | BUG (F-02) | Production ma'lumotisiz sababi qat'iy isbotlanmaydi; kod yo'li aniq | IMPLEMENTED: server 409 + tasdiq, formada ogohlantirish, hisobotda ro'yxat. Production sababi baribir REQUIRES VERIFICATION |
+| Narx manbasi belgisi (COURSE/GROUP/PERSONAL) | PARTIALLY | `Charge.priceSource` bor; guruh ro'yxati/formasida ko'rsatilmaydi | IMPLEMENTED: guruh kartasi, o'quvchi profili; bitta yorliq manbasi `priceSourceLabel` |
+| Guruh formasida kurs narxini ko'rsatish | MISSING | faqat "Bo'sh — kurs narxi" | IMPLEMENTED: "Bo'sh qoldirilsa kurs narxi qo'llanadi: 260 000 so'm" |
+| Aniq shaxsiy narx boshqaruvi | PARTIALLY | `StudentPrice` (PRICE/PERCENT/AMOUNT) profilda bor | IMPLEMENTED: pul maydoni, chegirmasiz narx va natija narx izohi, ogohlantirish, server tasdig'i |
+| Yozish paytida ming ajratgich | MISSING | barcha pul maydonlari `type=number` | PARTIALLY: kurs, guruh va shaxsiy narx maydonlarida bor (`MoneyInput`); to'lov, xarajat, oylik formalari keyingi bosqichlarda |
+| Katta farq ogohlantirishi | MISSING | | IMPLEMENTED: 0, 1000 dan kam, 2 barobar (ogohlantirish), 10 barobar (tasdiq) |
+| Narx o'zgarishi tarixi (oldingi, yangi, sana, kim, sabab) | PARTIALLY | `AuditLog` before/after bor; tuzilgan tarix va sabab yo'q | IMPLEMENTED: kurs va guruh uchun `PriceChange`. Shaxsiy narx tarixi: `StudentPrice` qatorlari + `AuditLog` (alohida nusxa yo'q) |
+| Mijoz/server narx qoidalari bir xil | NEEDS REFACTORING | F-11 | IMPLEMENTED: bitta sof modul `pricing-rules.ts`, mijoz va server shuni chaqiradi |
+| Moliyaviy reconciliation hisoboti | MISSING | | IMPLEMENTED: 8 tekshiruv (`EXXO_FINANCE_RULES.md` §7); o'quvchi balanslari o'zaro tekshiruvi keyingi bosqichga |
+| Ikki marta hisoblamaslik (daromad/hisob/chegirma/qaytarish/qarz) | REQUIRES VERIFICATION | testlar yoziladi (Phase 1) | VERIFIED (hisobot arifmetikasi): bekor qilingan hisob, eski qarz va chegirma kassaga/daromadga ikki marta kirmasligi integratsiya testida aniq summalar bilan tasdiqlandi |
+| Kassa oqimi va hisoblangan foydani ajratish | MISSING | F-07 | IMPLEMENTED: ikkita alohida blok + ularni bog'lovchi "ko'prik" |
+
+### Phase 1 dan keyin xatolar holati
+
+| # | Holat | Izoh |
 | --- | --- | --- |
-| Narx konveyeri (Kurs/Guruh/Shaxsiy) | IMPLEMENTED | `resolvePricing`, `billing.test.ts` |
-| Hisob surati (unitPrice, priceSource, amount) | IMPLEMENTED | `Charge` ustunlari, o'zgartirilmaydi |
-| Takror avtomatik hisobdan himoya | IMPLEMENTED | `Charge.uniqueKey` UNIQUE, testlangan |
-| 260000 va 260 farqini tekshirish | BUG (F-02) | Production ma'lumotisiz sababi qat'iy isbotlanmaydi; kod yo'li aniq |
-| Narx manbasi belgisi (COURSE/GROUP/PERSONAL) | PARTIALLY | `Charge.priceSource` bor; guruh ro'yxati/formasida ko'rsatilmaydi |
-| Guruh formasida kurs narxini ko'rsatish | MISSING | faqat "Bo'sh — kurs narxi" |
-| Aniq shaxsiy narx boshqaruvi | PARTIALLY | `StudentPrice` (PRICE/PERCENT/AMOUNT) profilda bor |
-| Yozish paytida ming ajratgich | MISSING | barcha pul maydonlari `type=number` |
-| Katta farq ogohlantirishi | MISSING | |
-| Narx o'zgarishi tarixi (oldingi, yangi, sana, kim, sabab) | PARTIALLY | `AuditLog` before/after bor; tuzilgan tarix va sabab yo'q |
-| Mijoz/server narx qoidalari bir xil | NEEDS REFACTORING | F-11 |
-| Moliyaviy reconciliation hisoboti | MISSING | |
-| Ikki marta hisoblamaslik (daromad/hisob/chegirma/qaytarish/qarz) | REQUIRES VERIFICATION | testlar yoziladi (Phase 1) |
-| Kassa oqimi va hisoblangan foydani ajratish | MISSING | F-07 |
+| F-02 | TUZATILDI | Server 409 `needsConfirm` (guruh, kurs, shaxsiy narx), forma ogohlantirishi, manba nishoni. Mavjud narxlar o'zgartirilmagan |
+| F-07 | TUZATILDI (hisobotda) | Yangi `GET /api/finance/report`. Eski `GET /api/finance` `summary` kalitlari o'zgarishsiz (orqaga moslik): u hali `forMonth` bo'yicha |
+| F-11 | TUZATILDI | `effectivePricingView` → `resolvePricing`; mijozdagi nusxa olib tashlandi |
+| F-13 | TUZATILDI | Guruh narxi 0 tasdiq talab qiladi (jim tekin bo'lmaydi) |
+| F-15 | TUZATILDI | Eski qarz qoidasi `EXXO_FINANCE_RULES.md` §6 da yozilgan va hisobotda alohida ko'rsatiladi |
+| F-01, F-03…F-06, F-08…F-10 | OCHIQ | Phase 2 (to'lovlar) |
+| F-12 | OCHIQ | Phase 4 (guruhlar va jadval) |
+| F-14 | OCHIQ | `debtSummary` O(N); yangi hisobot ham `getBalances` ni bir marta chaqiradi (katta markazda kuzatiladi) |
+
+Phase 1 jarayonida topilgan yangi bandlar:
+
+| # | Jiddiylik | Belgi | Tavsif | Holat |
+| --- | --- | --- | --- | --- |
+| F-16 | P | NEEDS REFACTORING | Foydalanuvchiga ko'rinadigan matnlarda ~44 ta eski "LXCRM" nomi (25 fayl): suzuvchi "LXCRM AI" tugmasi, boshlang'ich yo'riqnoma sarlavhasi, xat/Telegram/Excel matnlari | OCHIQ, Phase 19. Faqat ko'rinadigan matn almashtiriladi; ichki identifikatorlarga TEGILMAYDI: `lxcrm-jwt::` (JWT zaxira kaliti, o'zgarsa barcha sessiyalar yaroqsiz bo'ladi), localStorage `lxcrm-theme`, `lxcrm.autoReceipt`, env `LXCRM_GEMINI_KEY` |
+| F-17 | O | BUG | `Modal` o'z konteyneri ichida chizilgan, sahifa o'ramida `animate-fade-in-up` (`transform` + `forwards`) bor, shu sababli `position: fixed` ko'rinish oynasiga emas, o'ramga bog'langan: uzun sahifada oyna o'ram o'rtasida, ko'rinmay qolishi mumkin | TUZATILDI: `Modal` `document.body` ga portal orqali chiziladi; brauzer testida tasdiqlandi |
+| F-18 | P | REQUIRES VERIFICATION | Imtihon to'liq ekran ko'rinishlari (`ExamResults.tsx`, `ExamTaker.tsx`, `fixed inset-0 z-[60]`) ham xuddi shu konteyner muammosiga duch kelishi mumkin | Phase 11 da tekshiriladi |
 
 ### Phase 2 — To'lovlar
 | Imkoniyat | Belgi |

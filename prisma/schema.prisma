@@ -152,6 +152,7 @@ model Center {
   rolePermissions       RolePermission[]
   customRoles           CustomRole[]
   auditLogs             AuditLog[]
+  priceChanges          PriceChange[]
   subscriptionInvoices  SubscriptionInvoice[]
   businessConnections   TelegramBusinessConnection[]
   agentChats            AgentChat[]
@@ -1218,6 +1219,31 @@ model AuditLog {
   @@index([centerId, actorId, createdAt])
   @@index([centerId, section, createdAt])
   @@map("audit_logs")
+}
+
+/// Kurs va guruh narxi o'zgarishi tarixi (maydon bo'yicha: oldingi → yangi qiymat).
+/// Yangi narx faqat `effectiveFrom` sanasidan keyingi hisoblarga ta'sir qiladi: yozilgan hisoblar
+/// (Charge) o'zgarmaydi. Qiymatlar matn: pul — butun so'm, `pricingType` — MONTHLY | PER_LESSON | PACKAGE.
+model PriceChange {
+  id            String   @id @default(cuid())
+  centerId      String   @map("center_id")
+  entityType    String   @map("entity_type") // COURSE | GROUP
+  entityId      String   @map("entity_id")
+  entityName    String?  @map("entity_name") // o'zgarish paytidagi nom (keyin nom o'zgarsa ham tarix tushunarli)
+  field         String // pricingType | monthlyFee | lessonPrice | packagePrice | packageLessons | price
+  oldValue      String?  @map("old_value")
+  newValue      String?  @map("new_value")
+  effectiveFrom String   @map("effective_from") // YYYY-MM-DD (Toshkent)
+  reason        String?
+  changedById   String?  @map("changed_by_id")
+  changedByName String?  @map("changed_by_name")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, entityType, entityId, createdAt])
+  @@index([centerId, createdAt])
+  @@map("price_changes")
 }
 
 // SaaS tarif uchun to'lov so'rovi. Hozircha qo'lda tasdiqlanadi (platforma egasi), keyin Payme/Click.

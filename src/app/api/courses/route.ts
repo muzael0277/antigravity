@@ -5,6 +5,9 @@ import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
 import { branchInCenter } from '@/lib/tenant';
+import { coursePriceWarnings, coursePricingSnapshot } from '@/lib/pricing-rules';
+import { priceConfirmResponse } from '@/lib/price-guard';
+import { priceChangeReason, recordPriceChanges } from '@/lib/price-history';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -75,20 +78,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `"${name}" nomli kurs allaqachon mavjud` }, { status: 409 });
     }
 
-    const course = await prisma.course.create({
-      data: {
-        centerId: user.centerId,
-        branchId: branchId || null,
-        name,
-        description,
-        monthlyFee,
-        durationMonths: durationMonths > 0 ? durationMonths : 3,
-        ...pricing.data,
-      },
-      include: {
-        branch: { select: { id: true, name: true } },
-        _count: { select: { groups: true } },
-      },
+    // Shubhali narx (masalan, "260" ← 260 000) aniq tasdiqlanmaguncha saqlanmaydi
+    const next = { monthlyFee, ...pricing.data };
+    const confirm = priceConfirmResponse(coursePriceWarnings({ next }), body);
+    if (confirm) return confirm;
+
+    // Kurs va narx tarixi bitta tranzaksiyada
+    const course = await prisma.$transaction(async (tx) => {
+      const created = await tx.course.create({
+        data: {
+          centerId: user.centerId!,
+          branchId: branchId || null,
+          name,
+          description,
+          monthlyFee,
+          durationMonths: durationMonths > 0 ? durationMonths : 3,
+          ...pricing.data,
+        },
+        include: {
+          branch: { select: { id: true, name: true } },
+          _count: { select: { groups: true } },
+        },
+      });
+      await recordPriceChanges(tx, {
+        centerId: user.centerId!,
+        entityType: 'COURSE',
+        entityId: created.id,
+        entityName: created.name,
+        before: null,
+        after: coursePricingSnapshot(next),
+        reason: priceChangeReason(body) ?? 'Kurs yaratildi',
+        actor: user,
+      });
+      return created;
     });
 
     audit(user, {
@@ -151,15 +173,40 @@ export async function PATCH(req: NextRequest) {
     }
 
     const beforeRow = await prisma.course.findFirst({ where: { id, centerId: user.centerId } });
-    const { count } = await prisma.course.updateMany({
-      where: { id, centerId: user.centerId },
-      data: {
-        name: name.slice(0, 120),
-        description: body.description ? String(body.description).trim().slice(0, 1000) : null,
-        monthlyFee,
-        durationMonths: durationMonths > 0 ? durationMonths : 3,
-        ...pricing.data,
-      },
+    if (!beforeRow) {
+      return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 });
+    }
+
+    // Narx o'zgarsa va shubhali bo'lsa (0, "260" ← 260 000, 10 barobar farq) tasdiq talab qilinadi.
+    // Narx o'zgarmasa so'ralmaydi. Yangi narx faqat keyingi hisoblarga ta'sir qiladi.
+    const next = { monthlyFee, ...pricing.data };
+    const confirm = priceConfirmResponse(coursePriceWarnings({ next, prev: beforeRow }), body);
+    if (confirm) return confirm;
+
+    const count = await prisma.$transaction(async (tx) => {
+      const { count: updatedCount } = await tx.course.updateMany({
+        where: { id, centerId: user.centerId! },
+        data: {
+          name: name.slice(0, 120),
+          description: body.description ? String(body.description).trim().slice(0, 1000) : null,
+          monthlyFee,
+          durationMonths: durationMonths > 0 ? durationMonths : 3,
+          ...pricing.data,
+        },
+      });
+      if (updatedCount > 0) {
+        await recordPriceChanges(tx, {
+          centerId: user.centerId!,
+          entityType: 'COURSE',
+          entityId: id,
+          entityName: name,
+          before: beforeRow,
+          after: coursePricingSnapshot(next),
+          reason: priceChangeReason(body),
+          actor: user,
+        });
+      }
+      return updatedCount;
     });
     if (count === 0) {
       return NextResponse.json({ error: 'Kurs topilmadi' }, { status: 404 });

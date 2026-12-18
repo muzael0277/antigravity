@@ -7,6 +7,17 @@ import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/li
 import { checkGroupRules } from '@/lib/group-rules';
 import { parseGroupPricing } from '@/lib/billing';
 import { limitBlock } from '@/lib/plan-service';
+import { groupPriceWarnings } from '@/lib/pricing-rules';
+import { priceConfirmResponse } from '@/lib/price-guard';
+import { priceChangeReason, recordPriceChanges } from '@/lib/price-history';
+
+const COURSE_PRICING_SELECT = {
+  pricingType: true,
+  monthlyFee: true,
+  lessonPrice: true,
+  packagePrice: true,
+  packageLessons: true,
+} as const;
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -51,7 +62,8 @@ export async function GET() {
     }),
     prisma.course.findMany({
       where: { centerId: user.centerId },
-      select: { id: true, name: true },
+      // Narx maydonlari: guruh formasida kursdan meros narxni ko'rsatish uchun
+      select: { id: true, name: true, ...COURSE_PRICING_SELECT },
     }),
     prisma.user.findMany({
       where: { centerId: user.centerId, role: 'TEACHER', isActive: true },
@@ -154,40 +166,67 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: ruleError }, { status: 409 });
     }
 
-    const group = await prisma.group.create({
-      data: {
-        centerId: user.centerId,
-        branchId,
-        courseId,
-        teacherId,
-        roomId: roomId || null,
-        name,
-        daysOfWeek,
-        startTime,
-        endTime,
-        ...pricing.data,
-      },
-      include: {
-        course: {
-          select: {
-            id: true,
-            name: true,
-            monthlyFee: true,
-            pricingType: true,
-            lessonPrice: true,
-            packagePrice: true,
-            packageLessons: true,
+    // Guruh narxi kursnikini bosib o'tadi: shubhali narx (0, "260" ← 260 000, 10 barobar farq)
+    // aniq tasdiqlanmaguncha saqlanmaydi
+    if (pricing.data.price !== null) {
+      const course = await prisma.course.findFirst({
+        where: { id: courseId, centerId: user.centerId },
+        select: COURSE_PRICING_SELECT,
+      });
+      if (course) {
+        const confirm = priceConfirmResponse(groupPriceWarnings({ course, next: pricing.data }), body);
+        if (confirm) return confirm;
+      }
+    }
+
+    // Guruh va narx tarixi bitta tranzaksiyada: biri yozilmasa ikkinchisi ham yozilmaydi
+    const group = await prisma.$transaction(async (tx) => {
+      const created = await tx.group.create({
+        data: {
+          centerId: user.centerId!,
+          branchId,
+          courseId,
+          teacherId,
+          roomId: roomId || null,
+          name,
+          daysOfWeek,
+          startTime,
+          endTime,
+          ...pricing.data,
+        },
+        include: {
+          course: {
+            select: {
+              id: true,
+              name: true,
+              monthlyFee: true,
+              pricingType: true,
+              lessonPrice: true,
+              packagePrice: true,
+              packageLessons: true,
+            },
+          },
+          teacher: { select: { id: true, fullName: true } },
+          room: { select: { id: true, name: true } },
+          branch: { select: { id: true, name: true } },
+          students: {
+            include: {
+              student: { select: { id: true, fullName: true, phone: true } },
+            },
           },
         },
-        teacher: { select: { id: true, fullName: true } },
-        room: { select: { id: true, name: true } },
-        branch: { select: { id: true, name: true } },
-        students: {
-          include: {
-            student: { select: { id: true, fullName: true, phone: true } },
-          },
-        },
-      },
+      });
+      await recordPriceChanges(tx, {
+        centerId: user.centerId!,
+        entityType: 'GROUP',
+        entityId: created.id,
+        entityName: created.name,
+        before: null,
+        after: pricing.data,
+        reason: priceChangeReason(body) ?? 'Guruh yaratildi',
+        actor: user,
+      });
+      return created;
     });
 
     audit(user, {

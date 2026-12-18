@@ -3,21 +3,41 @@
 import { useState } from 'react';
 import Modal from './Modal';
 import Button from './Button';
+import MoneyInput from './MoneyInput';
 import { inputClass } from './Field';
 
 export interface FormField {
   name: string;
   label: string;
-  type?: 'text' | 'tel' | 'email' | 'number' | 'password' | 'select' | 'textarea' | 'time' | 'month' | 'date' | 'datetime-local';
+  /** `money`: yozish paytida ming ajratgich ("260 000"); qiymat faqat raqamlar ("260000") */
+  type?:
+    | 'text'
+    | 'tel'
+    | 'email'
+    | 'number'
+    | 'money'
+    | 'password'
+    | 'select'
+    | 'textarea'
+    | 'time'
+    | 'month'
+    | 'date'
+    | 'datetime-local';
   required?: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
   /** Butun qatorni egallash */
   full?: boolean;
   hint?: string;
+  /** Qiymatga qarab o'zgaradigan izoh (masalan, kursdan meros narx) */
+  help?: (values: FormValues) => string | null | undefined;
+  /** Qiymatga qarab o'zgaradigan ogohlantirish (sariq), saqlashni to'smaydi */
+  warn?: (values: FormValues) => string | null | undefined;
   min?: number;
   /** Faqat shart bajarilganda ko'rsatiladi */
   showIf?: (values: FormValues) => boolean;
+  /** Shart bajarilsa maydon pul maydoni bo'ladi (masalan, qiymat so'mda bo'lsa; foizda oddiy son) */
+  moneyIf?: (values: FormValues) => boolean;
 }
 
 export type FormValues = Record<string, string>;
@@ -97,13 +117,19 @@ function FormBody({
         {fields.map((f) => {
           if (f.showIf && !f.showIf(values)) return null;
           const id = `fm-${f.name}`;
+          const helpText = f.help?.(values) || null;
+          const warnText = f.warn?.(values) || null;
+          const describedBy =
+            [f.hint ? `${id}-hint` : '', helpText ? `${id}-help` : '', warnText ? `${id}-warn` : '']
+              .filter(Boolean)
+              .join(' ') || undefined;
           const common = {
             id,
             name: f.name,
             required: f.required,
             value: values[f.name] ?? '',
             placeholder: f.placeholder,
-            'aria-describedby': f.hint ? `${id}-hint` : undefined,
+            'aria-describedby': describedBy,
           };
           const set = (v: string) => setValues((prev) => ({ ...prev, [f.name]: v }));
           return (
@@ -127,6 +153,8 @@ function FormBody({
                   onChange={(e) => set(e.target.value)}
                   className={`${inputCls} resize-y`}
                 />
+              ) : f.type === 'money' || f.moneyIf?.(values) ? (
+                <MoneyInput {...common} onChange={set} className={inputCls} />
               ) : (
                 <input
                   {...common}
@@ -139,6 +167,12 @@ function FormBody({
                 />
               )}
               {f.hint && <p id={`${id}-hint`} className="mt-1 text-xs text-muted">{f.hint}</p>}
+              {helpText && <p id={`${id}-help`} className="mt-1 text-xs text-muted">{helpText}</p>}
+              {warnText && (
+                <p id={`${id}-warn`} role="status" className="mt-1 text-xs font-medium text-warning-ink">
+                  {warnText}
+                </p>
+              )}
             </div>
           );
         })}

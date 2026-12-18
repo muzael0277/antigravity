@@ -5,6 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, History, Loader2, Search } from
 import { fetchJson } from '@/lib/fetch-json';
 import { ROLE_LABELS, SECTIONS, type RoleName } from '@/lib/access-core';
 import { AUDIT_ACTIONS, AUDIT_ACTION_LABELS, type AuditAction } from '@/lib/audit-core';
+import { formatDateTimeTashkent } from '@/lib/dates';
 
 interface AuditItem {
   id: string;
@@ -51,16 +52,6 @@ const ACTION_CLS: Record<string, string> = {
 
 const inputCls =
   'px-3 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 bg-surface transition';
-
-const fmtTime = (iso: string) =>
-  new Date(iso).toLocaleString('ru-RU', {
-    timeZone: 'Asia/Tashkent',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 function fmtValue(v: unknown): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -323,7 +314,7 @@ export default function AuditLogViewer() {
                       className="hover:bg-surface-2/60 cursor-pointer"
                       onClick={() => setOpen(expanded ? null : it.id)}
                     >
-                      <td className="px-4 py-2.5 text-muted whitespace-nowrap">{fmtTime(it.createdAt)}</td>
+                      <td className="px-4 py-2.5 text-muted whitespace-nowrap">{formatDateTimeTashkent(it.createdAt)}</td>
                       <td className="px-4 py-2.5">
                         <p className="font-medium text-fg">{it.actorName || 'Tizim'}</p>
                         {it.actorRole && (

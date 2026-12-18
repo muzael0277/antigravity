@@ -595,4 +595,35 @@ Qoidalar (agent uchun):
 
 Bosqichlar holati (har bosqich tugagach yangilanadi):
 - Phase 0 (audit, hujjatlar, bazaviy tekshiruv): bajarildi. Bazaviy: 214/214 test, tsc, eslint, build muvaffaqiyatli.
-- Phase 1…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang.
+- Phase 1 (narx manbasi, narx xavfsizligi va tarixi, kassa va hisoblangan foyda hisoboti): bajarildi. 295/295 birlik testi,
+  tsc, eslint, build, 91/91 HTTP integratsiya, 38/38 brauzer tekshiruvi (izolyatsiyalangan bazada). Production'ga chiqarilmagan,
+  `main`ga birlashtirilmagan. Qoldirilgan: to'lov/xarajat/oylik formalaridagi pul maydoni, "LXCRM" matnlari (Phase 19).
+- Phase 2 (to'lovlar, bo'lib to'lash, qaytarish tarixi, void): keyingi.
+- Phase 3…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang.
+
+### Phase 1 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **Narx qoidalari yagona manbada:** `src/lib/pricing-rules.ts` (sof, `@/` importlarisiz). Forma, server va hisobot shu funksiyalarni
+  chaqiradi; qoidani boshqa joyda takrorlamang. O'zgartirsangiz `pricing-rules.test.ts` ni yangilang.
+- **Shubhali narx oqimi:** server `priceConfirmResponse` (`price-guard.ts`) orqali `409 { needsConfirm, priceWarnings }` qaytaradi;
+  interfeys `PriceConfirmDialog` + `confirmPriceWarning: true` bilan qayta yuboradi. Yangi narx kiritadigan har bir route/forma shu
+  oqimdan foydalansin. Tasdiq bayrog'i xavfsizlik chegarasi emas: `can()` va `centerId` tekshiruvlari doim alohida.
+- **Narx tarixi:** `recordPriceChanges` (`price-history.ts`) kurs/guruh yaratish va o'zgartirish bilan bitta `$transaction` da chaqiriladi.
+  Mavjud narxlar hech qachon avtomatik o'zgartirilmaydi.
+- **Pul maydoni:** `MoneyInput` / `FormModal` `type: 'money'` (yoki `moneyIf`). Qiymat faqat raqamlar qatori ("260000"); yuborishdan oldin
+  rejimga qarab `digitsOnly` qiling. Qolgan pul formalari (to'lov, xarajat, oylik) hali `type: 'number'`.
+- **Hisobot:** `finance-report.ts` (sof) + `finance-report-service.ts` (DB, faqat o'qiydi). Eski `GET /api/finance` `summary` kalitlari
+  o'zgarmasligi kerak (orqaga moslik). Kassa va hisoblangan foyda hech qachon aralashtirilmaydi.
+- **Modal** `document.body` ga portal orqali chiziladi (sahifa o'ramidagi `animate-fade-in-up` `transform` tufayli `fixed` o'ramga bog'lanardi).
+  Yangi to'liq ekran ko'rinishlar uchun ham shuni hisobga oling (imtihon ko'rinishlari Phase 11 da tekshiriladi).
+- **"LXCRM" matnlari** (~44 ta) Phase 19 da almashtiriladi. Faqat ko'rinadigan matn; `lxcrm-jwt::` (JWT zaxira kaliti),
+  `lxcrm-theme`, `lxcrm.autoReceipt`, `LXCRM_GEMINI_KEY` ga TEGILMASIN (sessiyalar yaroqsiz bo'ladi / sozlamalar yo'qoladi).
+
+Tekshiruv tartibi (qo'lda, Phase 1 integratsiyasi `npm test` ga kirmaydi): `docs/EXXO_TEST_RESULTS.md` dagi "HTTP integratsiya" buyruqlari.
+Yangi checkout yoki sxema o'zgargandan keyin `npx prisma generate`. `prisma format` ishlatilmaydi.
+
+Phase 2 uchun reja (kodlanmagan): `Payment` ga nullable `createdById`, `purpose`, `methodLabel`, `discountReason`, `idempotencyKey` (UNIQUE, nullable),
+`voidedAt/By/Reason`; `PaymentMethod` ga `UZUM` va `OTHER`; yangi `PaymentRefund` jadvali (har bir qaytarish alohida yozuv va chek;
+`Payment.refundedAmount` yig'indi bo'lib qoladi); qattiq o'chirish o'rniga void; qaytarish tranzaksiyada va qator qulfi bilan;
+to'lov oynasi: o'quvchi qidiruvi, balans, xato ko'rsatish (F-01), avtomatik tanlashsiz (F-10), izoh yuboriladi, bo'lib to'lash, pul maydoni.

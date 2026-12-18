@@ -226,7 +226,8 @@ export interface ResolvedPricing {
   source: 'PERSONAL' | 'GROUP' | 'COURSE';
 }
 
-function coursePriceFor(type: PricingType, c: CoursePricing): number {
+/** Kursdagi narx turiga mos narx (guruhda qayta belgilanmagan holat) */
+export function coursePriceFor(type: PricingType, c: CoursePricing): number {
   if (type === 'PER_LESSON') return c.lessonPrice ?? 0;
   if (type === 'PACKAGE') return c.packagePrice ?? 0;
   return c.monthlyFee;
