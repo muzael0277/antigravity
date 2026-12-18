@@ -16,8 +16,9 @@ import { prisma } from '@/lib/prisma';
 import { parseDays } from '@/lib/schedule';
 import { localDateString, tashkentNow } from '@/lib/dates';
 import * as B from '@/lib/billing';
+import { OPENING_DEFAULT_COMMENT, OPENING_KIND } from '@/lib/opening-debt';
 
-export type ChargeSource = 'ENROLL' | 'CRON' | 'BUTTON' | 'ATTENDANCE' | 'MANUAL';
+export type ChargeSource = 'ENROLL' | 'CRON' | 'BUTTON' | 'ATTENDANCE' | 'MANUAL' | 'IMPORT';
 
 /**
  * Avtomatik hisoblash (tungi cron, guruhga qo'shilganda va davomat saqlanganda) faqat
@@ -898,6 +899,7 @@ export async function listDebtors(
             OR: [
               { fullName: { contains: q, mode: 'insensitive' as const } },
               { phone: { contains: q.replace(/[^\d+]/g, '') || q } },
+              { studentCode: { contains: q.toUpperCase().replace(/[\s-]+/g, '') } },
             ],
           }
         : {}),
@@ -906,6 +908,7 @@ export async function listDebtors(
       id: true,
       fullName: true,
       phone: true,
+      studentCode: true,
       isActive: true,
       enrollments: {
         select: {
@@ -918,13 +921,14 @@ export async function listDebtors(
   if (ids.length === 0) return { rows: [], count: 0, totalDebt: 0 };
   const balances = await getBalances(centerId, ids);
   const debtorIds = ids.filter((id) => (balances.get(id)?.balance ?? 0) < 0);
-  const [notes, lastPays] = await Promise.all([
+  const [notes, lastPays, openings] = await Promise.all([
     prisma.debtorNote.findMany({ where: { centerId, studentId: { in: debtorIds } } }),
     prisma.payment.groupBy({
       by: ['studentId'],
       where: { centerId, studentId: { in: debtorIds } },
       _max: { paidAt: true },
     }),
+    openingDebtAmounts(centerId, debtorIds),
   ]);
   const noteBy = new Map(notes.map((n) => [n.studentId, n]));
   const lastBy = new Map(lastPays.map((p) => [p.studentId, p._max.paidAt]));
@@ -934,6 +938,7 @@ export async function listDebtors(
       id: s.id,
       fullName: s.fullName,
       phone: s.phone,
+      studentCode: s.studentCode,
       isActive: s.isActive,
       groups: s.enrollments.map((e) => ({
         id: e.group.id,
@@ -941,6 +946,11 @@ export async function listDebtors(
         teacher: e.group.teacher.fullName,
       })),
       debt: -(balances.get(s.id)?.balance ?? 0),
+      // Eski qarz (LXCRM'gacha bo'lgan): kiritilgan jami summa, qarzdan oshmaydi
+      openingDebt: Math.min(
+        -(balances.get(s.id)?.balance ?? 0),
+        (openings.get(s.id) ?? []).reduce((a, b) => a + b, 0)
+      ),
       lastPaymentAt: lastBy.get(s.id) ?? null,
       contactStatus: noteBy.get(s.id)?.contactStatus ?? 'NONE',
       note: noteBy.get(s.id)?.note ?? null,
@@ -957,7 +967,7 @@ export async function listDebtors(
 export async function getStudentLedger(centerId: string, studentId: string) {
   const student = await prisma.user.findFirst({
     where: { id: studentId, centerId, role: 'STUDENT' },
-    select: { id: true, fullName: true, phone: true, email: true, isActive: true, createdAt: true },
+    select: { id: true, fullName: true, phone: true, email: true, isActive: true, createdAt: true, studentCode: true },
   });
   if (!student) return null;
   const start = (await billingStart(centerId)) ?? new Date();
@@ -1126,5 +1136,88 @@ export async function refundPayment(params: {
       refundedAt: new Date(),
       refundNote: params.note ?? payment.refundNote,
     },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Eski (boshlang'ich) qarzlar
+// ---------------------------------------------------------------------------
+
+/** O'quvchilarning faol eski qarz summalari: studentId -> [summa, ...] */
+export async function openingDebtAmounts(centerId: string, studentIds?: string[]) {
+  const rows = await prisma.charge.findMany({
+    where: {
+      centerId,
+      kind: OPENING_KIND,
+      status: 'ACTIVE',
+      ...(studentIds ? { studentId: { in: studentIds } } : {}),
+    },
+    select: { studentId: true, amount: true },
+  });
+  const map = new Map<string, number[]>();
+  for (const r of rows) map.set(r.studentId, [...(map.get(r.studentId) ?? []), r.amount]);
+  return map;
+}
+
+export interface OpeningDebtInput {
+  studentId: string;
+  amount: number;
+  /** YYYY-MM-DD: qarz paydo bo'lgan sana (bilmasa bugun) */
+  date: string;
+  note: string | null;
+}
+
+/**
+ * Eski qarzlarni yozish (bitta yoki Excel'dan ko'p). Guruhsiz hisob (kind OPENING), shuning uchun
+ * o'qituvchi maoshidagi tushumga kirmaydi. To'lovlar uni boshqa hisoblar kabi yopadi.
+ * Shu o'quvchida aynan shu summadagi faol eski qarz bo'lsa, o'tkazib yuboriladi (takror bosishdan himoya).
+ */
+export async function createOpeningDebts(params: {
+  centerId: string;
+  items: OpeningDebtInput[];
+  source: 'MANUAL' | 'IMPORT';
+  actorId: string;
+}) {
+  const { centerId, items, source, actorId } = params;
+  if (items.length === 0) return { created: [] as { id: string; studentId: string; amount: number }[], skipped: 0 };
+  await billingStart(centerId, true);
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.charge.findMany({
+      where: {
+        centerId,
+        kind: OPENING_KIND,
+        status: 'ACTIVE',
+        studentId: { in: items.map((i) => i.studentId) },
+      },
+      select: { studentId: true, amount: true },
+    });
+    const taken = new Set(existing.map((e) => `${e.studentId}:${e.amount}`));
+    const created: { id: string; studentId: string; amount: number }[] = [];
+    let skipped = 0;
+    for (const it of items) {
+      const key = `${it.studentId}:${it.amount}`;
+      if (taken.has(key)) {
+        skipped++;
+        continue;
+      }
+      taken.add(key);
+      const c = await tx.charge.create({
+        data: {
+          centerId,
+          studentId: it.studentId,
+          groupId: null,
+          kind: OPENING_KIND,
+          source,
+          period: it.date,
+          periodStart: it.date,
+          amount: it.amount,
+          comment: it.note || OPENING_DEFAULT_COMMENT,
+          createdById: actorId,
+        },
+        select: { id: true, studentId: true, amount: true },
+      });
+      created.push(c);
+    }
+    return { created, skipped };
   });
 }

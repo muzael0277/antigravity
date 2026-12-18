@@ -31,6 +31,7 @@ interface UserRow {
   isActive: boolean;
   branch: { id: string; name: string } | null;
   birthDate?: string | null;
+  studentCode?: string | null;
   customRoleId?: string | null;
   customRole?: { id: string; name: string; archivedAt?: string | null } | null;
 }
@@ -86,6 +87,8 @@ export default function UsersManager({
       if (statusFilter === 'ACTIVE' && !u.isActive) return false;
       if (statusFilter === 'INACTIVE' && u.isActive) return false;
       if (!q) return true;
+      const qCode = q.replace(/[\s-]+/g, '');
+      if (u.studentCode && qCode && u.studentCode.toLowerCase().includes(qCode)) return true;
       return [u.fullName, u.phone, u.email]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
@@ -385,7 +388,7 @@ export default function UsersManager({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ism, telefon yoki email bo'yicha qidirish..."
+            placeholder="Ism, ID, telefon yoki email bo'yicha qidirish..."
             aria-label="Foydalanuvchilarni qidirish"
             className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
           />
@@ -454,6 +457,11 @@ export default function UsersManager({
                         </Link>
                       ) : (
                         u.fullName
+                      )}
+                      {u.studentCode && (
+                        <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-surface-2 text-[11px] font-mono font-semibold text-fg-2 align-middle">
+                          {u.studentCode}
+                        </span>
                       )}
                       {u.id === currentUserId && (
                         <span className="ml-1.5 text-[11px] font-normal text-muted">(siz)</span>

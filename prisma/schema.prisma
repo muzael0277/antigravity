@@ -94,6 +94,9 @@ model Center {
   billAbsentLessons Boolean   @default(true) @map("bill_absent_lessons") // darsbay/paket: kelmagan darslar ham hisoblanadi
   billingStartedAt  DateTime? @map("billing_started_at") // avtomatik hisoblash birinchi marta ishlagan vaqt
 
+  // O'quvchi ID prefiksi (markaz nomining bosh harflari, birinchi ID berilganda saqlanadi)
+  studentCodePrefix String? @map("student_code_prefix")
+
   // SaaS tarif (src/lib/plans.ts). null = tariflar chiqishidan oldingi markaz (to'liq imkoniyat)
   plan          String?   @map("plan") // FREE | STANDARD | PREMIUM
   planExpiresAt DateTime? @map("plan_expires_at") // pullik tarif yoki sinov muddati tugashi
@@ -230,10 +233,25 @@ model User {
   quizAttempts          QuizAttempt[]          @relation("StudentQuizAttempts")
   customRoleId          String?                @map("custom_role_id") // Rollar: maxsus rol (faqat xodim)
   customRole            CustomRole?            @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
+  studentCode           String?                @map("student_code") // O'quvchi ID: markaz bosh harflari + tasodifiy raqam (GL4821)
 
   @@index([centerId])
   @@index([branchId])
+  @@index([centerId, studentCode])
   @@map("users")
+}
+
+// O'quvchi ID'lari reestri: (markaz, ID) bir marta band qilinadi va hech qachon qayta berilmaydi
+// (o'quvchi o'chirilsa ham yozuv qoladi). Unique cheklov users jadvalida emas, shu yangi jadvalda,
+// chunki mavjud jadvalga unique qo'shish build'dagi `prisma db push`ni to'xtatib qo'yadi.
+model StudentCodeRegistry {
+  centerId  String   @map("center_id")
+  code      String
+  userId    String   @unique @map("user_id")
+  createdAt DateTime @default(now())
+
+  @@id([centerId, code])
+  @@map("student_code_registry")
 }
 
 // Ota-ona va O'quvchi bog'lanishi (har birida center_id bor)

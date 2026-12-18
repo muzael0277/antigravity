@@ -7,6 +7,7 @@ import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import RowActions from '@/components/ui/RowActions';
 import RunChargesButton from '@/components/RunChargesButton';
+import OpeningDebtImport from '@/components/OpeningDebtImport';
 import { CONTACT_STATUSES, CONTACT_STATUS_LABELS, type ContactStatus } from '@/lib/billing';
 import { PageTitle } from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
@@ -16,9 +17,11 @@ interface DebtorRow {
   id: string;
   fullName: string;
   phone: string | null;
+  studentCode?: string | null;
   isActive: boolean;
   groups: { id: string; name: string; teacher: string }[];
   debt: number;
+  openingDebt: number;
   lastPaymentAt: string | null;
   contactStatus: ContactStatus;
   note: string | null;
@@ -41,7 +44,7 @@ const STATUS_CLS: Record<ContactStatus, string> = {
 
 const fmt = (n: number) => n.toLocaleString('ru-RU');
 
-export default function DebtorsManager({ canManage }: { canManage: boolean }) {
+export default function DebtorsManager({ canManage, canImport = false }: { canManage: boolean; canImport?: boolean }) {
   const [rows, setRows] = useState<DebtorRow[]>([]);
   const [count, setCount] = useState(0);
   const [totalDebt, setTotalDebt] = useState(0);
@@ -115,7 +118,12 @@ export default function DebtorsManager({ canManage }: { canManage: boolean }) {
           title="Qarzdorlar"
           description={<>Balansi manfiy o&apos;quvchilar: balans = to&apos;lovlar − hisoblangan qarzdorliklar.</>}
         />
-        {canManage && <RunChargesButton onDone={() => load()} />}
+        {(canManage || canImport) && (
+          <div className="flex flex-wrap items-start gap-2">
+            {canImport && <OpeningDebtImport onDone={() => load()} />}
+            {canManage && <RunChargesButton onDone={() => load()} />}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
@@ -148,7 +156,7 @@ export default function DebtorsManager({ canManage }: { canManage: boolean }) {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Ism yoki telefon bo'yicha qidirish..."
+            placeholder="Ism, ID yoki telefon bo'yicha qidirish..."
             aria-label="Qarzdorlarni qidirish"
             className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
@@ -228,6 +236,11 @@ export default function DebtorsManager({ canManage }: { canManage: boolean }) {
                       <Link href={`/dashboard/users/${r.id}`} className="hover:text-primary-ink hover:underline">
                         {r.fullName}
                       </Link>
+                      {r.studentCode && (
+                        <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-surface-2 text-[11px] font-mono font-semibold text-fg-2 align-middle">
+                          {r.studentCode}
+                        </span>
+                      )}
                       <div className="sm:hidden text-xs text-muted">{r.phone || '—'}</div>
                     </td>
                     <td className="px-5 py-3 text-fg-2 hidden sm:table-cell whitespace-nowrap">
@@ -244,6 +257,11 @@ export default function DebtorsManager({ canManage }: { canManage: boolean }) {
                     </td>
                     <td className="px-5 py-3 font-bold text-danger-ink whitespace-nowrap">
                       -{fmt(r.debt)} so&apos;m
+                      {r.openingDebt > 0 && (
+                        <span className="block text-[11px] font-medium text-muted">
+                          shundan eski qarz: {fmt(r.openingDebt)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-5 py-3 text-muted hidden lg:table-cell whitespace-nowrap">
                       {r.lastPaymentAt ? new Date(r.lastPaymentAt).toLocaleDateString('ru-RU') : '—'}

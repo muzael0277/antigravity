@@ -123,3 +123,34 @@ export function pickCol(row: Record<string, string>, keys: string[]): string {
   }
   return '';
 }
+
+/** Eski qarzlar uchun bo'sh Excel shablon: 1-varaq ustunlar, 2-varaq yo'riqnoma */
+export async function buildOpeningDebtTemplate(headers: readonly string[]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Eski qarzlar');
+  ws.columns = headers.map((h) => ({ header: h, key: h, width: Math.max(18, h.length + 4) }));
+  ws.getRow(1).font = { bold: true };
+  // Telefon va sana matn sifatida qolsin (Excel raqamga/sanaga aylantirib yubormasin)
+  // ID, telefon va sana matn bo'lib qolsin (Excel raqam yoki sanaga aylantirmasin)
+  for (const name of ['ID', 'Telefon', 'Sana']) {
+    const idx = headers.findIndex((h) => h.startsWith(name));
+    if (idx >= 0) ws.getColumn(idx + 1).numFmt = '@';
+  }
+  const help = wb.addWorksheet("Yo'riqnoma");
+  help.columns = [{ header: "Qanday to'ldiriladi", key: 'a', width: 100 }];
+  help.getRow(1).font = { bold: true };
+  for (const line of [
+    "Har bir qatorga bitta o'quvchi va uning LXCRM'gacha bo'lgan qarzi yoziladi.",
+    "ID (ixtiyoriy): o'quvchining LXCRM'dagi ID raqami (masalan GL4821). Yozilsa, o'quvchi shu bo'yicha topiladi.",
+    "Telefon: ID bo'lmasa, o'quvchi LXCRM'da qaysi raqam bilan kiritilgan bo'lsa, o'sha (masalan +998901234567).",
+    "ID ham, telefon ham bo'lmasa, ism-familiya LXCRM'dagidek to'liq yozilishi kerak.",
+    "Qarz summasi: so'mda, masalan 350000 yoki 350 000.",
+    "Sana (ixtiyoriy): qarz qachondan beri, masalan 01.09.2026. Bo'sh qolsa, bugungi sana yoziladi.",
+    "Izoh (ixtiyoriy): masalan \"Sentyabr-oktyabr oylari uchun\".",
+    "O'quvchilar avval LXCRM'ga kiritilgan bo'lishi kerak. Fayl yuklangach, saqlashdan oldin tekshiruv natijasi ko'rsatiladi.",
+  ]) {
+    help.addRow({ a: line });
+  }
+  const arr = await wb.xlsx.writeBuffer();
+  return Buffer.from(arr as ArrayBuffer);
+}

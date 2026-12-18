@@ -545,3 +545,31 @@ contact your admin" both in the bot and on the site.
 - Barcha matn `src/lib/help-content.ts` da (sof modul, testlari `help-content.test.ts`). Matnlar UI'dagi tugma
   nomlariga mos: tugma nomi o'zgarsa, shu faylni ham yangilang. Maqola `needs` bo'yicha xodimga faqat
   huquqi bor bo'limlar uchun ko'rinadi. Video: maqolaga `videoUrl` qo'shing (YouTube embed sahifa ichida chiqadi).
+
+### Eski (boshlang'ich) qarzlar
+- Markaz LXCRM'ga o'tganda o'quvchilarning avvalgi qarzini kiritadi. Jadval o'zgarmagan: eski qarz
+  `Charge` yozuvi, `kind = 'OPENING'`, `groupId = null` (shuning uchun o'qituvchi maoshidagi tushumga
+  kirmaydi), `period/periodStart` = qarz sanasi, `source` = `MANUAL` (bittadan) yoki `IMPORT` (Excel).
+  To'lovlar uni boshqa hisoblar kabi yopadi; bekor qilish oddiy "Hisobni bekor qilish" orqali.
+- Kim: faqat ADMIN va Moliya "qo'shish" huquqi bilan (`src/lib/opening-debt-access.ts`).
+- Bittadan: O'quvchi profili → "Eski qarz qo'shish" (`POST /api/students/[id]/billing`,
+  `action: 'openingDebt'`, `{ amount, date?, note? }`). Shu summadagi faol eski qarz bo'lsa 409.
+- Excel/CSV: Qarzdorlar sahifasi → "Eski qarzlarni yuklash". `GET /api/finance/opening-debts` shablon,
+  `POST` (FormData `file`, `mode=preview|save`, `expected`). preview saqlamaydi; save faylni qayta
+  tekshiradi va `expected` (to'g'ri qatorlar soni) mos kelmasa 409. Moslash: telefon (oxirgi 9 raqam),
+  telefon bo'lmasa to'liq ism (faqat bitta mos kelsa). Sof mantiq va testlar: `src/lib/opening-debt.ts`.
+- Qarzdorlar ro'yxatida "shundan eski qarz" ko'rsatiladi (`listDebtors().rows[].openingDebt`).
+
+### O'quvchi ID (masalan GL4821)
+- Har bir o'quvchiga markaz nomining bosh harflari + tasodifiy 4 xonali raqam beriladi
+  (`src/lib/student-code-core.ts` sof mantiq, `src/lib/student-code.ts` baza).
+- Prefiks birinchi ID berilganda `Center.studentCodePrefix`ga yoziladi va keyin o'zgarmaydi
+  (markaz nomi o'zgarsa ham). "markaz", "o'quv", "NTM" kabi so'zlar hisobga olinmaydi.
+- 4 xonali raqamlarning 90% band bo'lsa, yangilari 5 xonali bo'ladi.
+- Noyoblik `student_code_registry` jadvalida (birlamchi kalit: markaz + ID). `users` jadvaliga
+  unique qo'shilmagan, chunki mavjud jadvalga unique qo'shish build'dagi `prisma db push`ni
+  `--accept-data-loss` so'rab to'xtatadi. Reestr yozuvi o'quvchi o'chirilsa ham qoladi, ID qayta berilmaydi.
+- ID qo'shilganda beriladi (`/api/users` POST, Excel import) va ID'siz o'quvchilarga
+  `ensureStudentCodesSafe(centerId)` orqali avtomatik (Foydalanuvchilar, Qarzdorlar, profil, eski qarz importi).
+- Qidiruv: Foydalanuvchilar va Qarzdorlar ro'yxatida ID bo'yicha ("gl 4821" ham ishlaydi).
+  Eski qarz Excel shablonida birinchi ustun `ID` (ixtiyoriy, eng ustun moslash).
