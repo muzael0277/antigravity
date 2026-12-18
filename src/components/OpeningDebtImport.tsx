@@ -114,13 +114,13 @@ export default function OpeningDebtImport({ onDone }: { onDone?: () => void }) {
                 setPreview(null);
                 setError('');
               }}
-              className="text-sm flex-1"
+              className="flex-1 min-w-0 text-sm text-fg-2 cursor-pointer file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border file:border-border file:bg-surface-3 file:text-fg file:font-semibold file:cursor-pointer file:transition hover:file:bg-surface-4 focus-visible:outline-none focus-visible:file:ring-2 focus-visible:file:ring-primary"
             />
             <button
               type="button"
               disabled={!file || busy}
               onClick={() => send('preview')}
-              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer transition"
             >
               {busy && !preview ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
               Tekshirish
