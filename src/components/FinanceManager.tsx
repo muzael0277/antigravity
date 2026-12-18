@@ -24,6 +24,7 @@ import { TableEmpty } from '@/components/ui/Table';
 import Tabs, { tabId, tabPanelId } from '@/components/ui/Tabs';
 import StatCard from '@/components/ui/StatCard';
 import ReceiptsPanel from '@/components/ReceiptsPanel';
+import FinanceReport from '@/components/FinanceReport';
 import { getAutoReceipt, printReceipt, printReceiptForPayment } from '@/lib/receipt-print';
 
 interface PaymentRow {
@@ -90,7 +91,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
   const [teachers, setTeachers] = useState<SimplePerson[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const [tab, setTab] = useState<'payments' | 'debtors' | 'expenses' | 'receipts'>('payments');
+  const [tab, setTab] = useState<'payments' | 'debtors' | 'expenses' | 'receipts' | 'report'>('payments');
   const [printingId, setPrintingId] = useState<string | null>(null);
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
@@ -317,9 +318,10 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           colorValue
         />
         <StatCard
-          label="Sof foyda"
+          label="Kirim − chiqim"
           value={<>{summary.netProfit.toLocaleString('ru-RU')} so&apos;m</>}
           tone="primary"
+          hint={<>Kassa va foyda alohida: «Hisobot» bo&apos;limida</>}
         />
         <StatCard
           label="Qarzdorlar (hozir)"
@@ -490,6 +492,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           { value: 'debtors', label: 'Qarzdorlar', count: summary.debtorsCount },
           { value: 'expenses', label: 'Xarajat va oyliklar', count: expenses.length },
           { value: 'receipts', label: 'Cheklar' },
+          { value: 'report', label: 'Hisobot' },
         ]}
       />
 
@@ -598,6 +601,8 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           </div>
         ) : tab === 'receipts' ? (
           <ReceiptsPanel />
+        ) : tab === 'report' ? (
+          <FinanceReport month={month} methodLabels={METHOD_LABELS} categoryLabels={CATEGORY_LABELS} />
         ) : tab === 'debtors' ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">

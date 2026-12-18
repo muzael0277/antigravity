@@ -5,21 +5,13 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
-import { isMonthString, localMonthString, tashkentNow, todayRangeUtc } from '@/lib/dates';
+import { isMonthString, localMonthString, monthRangeUtc, tashkentNow, todayRangeUtc } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
 import { MAX_MONEY, parseMoney } from '@/lib/validate';
 import { debtSummary } from '@/lib/billing-service';
 import { ensureReceipt, receiptForPrint } from '@/lib/receipts';
 
 const EXPENSE_CATEGORIES = ['SALARY', 'RENT', 'MARKETING', 'OTHER'];
-
-function monthRangeUtc(month: string) {
-  const [y, m] = month.split('-').map(Number);
-  // Toshkent (UTC+5) oy boshi va keyingi oy boshi UTC da
-  const start = new Date(Date.UTC(y, m - 1, 1, -5, 0, 0, 0));
-  const end = new Date(Date.UTC(y, m, 1, -5, 0, 0, 0));
-  return { start, end };
-}
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();

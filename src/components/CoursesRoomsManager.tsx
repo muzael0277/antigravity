@@ -1,12 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { BookOpen, DoorOpen, Loader2, Plus } from 'lucide-react';
+import { BookOpen, DoorOpen, History, Loader2, Plus } from 'lucide-react';
 import { sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import RowActions from '@/components/ui/RowActions';
-import { PRICING_LABELS, type PricingType } from '@/lib/billing';
+import MoneyInput from '@/components/ui/MoneyInput';
+import PriceConfirmDialog, { type PriceConfirm } from '@/components/PriceConfirmDialog';
+import PriceHistoryModal from '@/components/PriceHistoryModal';
+import RowActions, { IconButton } from '@/components/ui/RowActions';
+import { PRICING_LABELS, type CoursePricing, type PricingType } from '@/lib/billing';
+import { formatMoney } from '@/lib/money-input';
+import { coursePriceWarnings, coursePricingSnapshot, diffPricing, type PriceField } from '@/lib/pricing-rules';
 import { PageTitle } from '@/components/ui/PageHeader';
 
 const PRICING_OPTIONS = (['MONTHLY', 'PER_LESSON', 'PACKAGE'] as const).map((v) => ({
@@ -15,10 +20,29 @@ const PRICING_OPTIONS = (['MONTHLY', 'PER_LESSON', 'PACKAGE'] as const).map((v) 
 }));
 
 function coursePriceLabel(c: CourseRow): string {
-  const fmt = (n: number | null) => (n ?? 0).toLocaleString('ru-RU');
+  const fmt = (n: number | null) => formatMoney(n ?? 0);
   if (c.pricingType === 'PER_LESSON') return `${fmt(c.lessonPrice)} so'm / dars`;
   if (c.pricingType === 'PACKAGE') return `${fmt(c.packagePrice)} so'm / ${c.packageLessons ?? 0} dars`;
   return `${fmt(c.monthlyFee)} so'm / oy`;
+}
+
+/** Forma qiymatlaridan kurs narx sozlamasi (server bilan bir xil qoida uchun) */
+function courseFromValues(v: Record<string, string>): CoursePricing {
+  const num = (s: string | undefined) => (s ? Number(s) : null);
+  return {
+    pricingType: v.pricingType === 'PER_LESSON' || v.pricingType === 'PACKAGE' ? v.pricingType : 'MONTHLY',
+    monthlyFee: Number(v.monthlyFee || 0),
+    lessonPrice: num(v.lessonPrice),
+    packagePrice: num(v.packagePrice),
+    packageLessons: num(v.packageLessons),
+  };
+}
+
+/** Narx maydoni uchun ogohlantirish matni. Maydon bo'sh bo'lsa (hali yozilmagan) ogohlantirilmaydi. */
+function priceWarnFor(field: PriceField, v: Record<string, string>, prev: CoursePricing | null): string | null {
+  if (!v[field]) return null;
+  const w = coursePriceWarnings({ next: courseFromValues(v), prev }).find((x) => x.field === field);
+  return w ? w.message : null;
 }
 
 interface CourseRow {
@@ -55,14 +79,28 @@ export default function CoursesRoomsManager() {
   const [removeCourse, setRemoveCourse] = useState<CourseRow | null>(null);
   const [editRoom, setEditRoom] = useState<RoomRow | null>(null);
   const [removeRoom, setRemoveRoom] = useState<RoomRow | null>(null);
+  const [priceConfirm, setPriceConfirm] = useState<PriceConfirm | null>(null);
+  const [historyFor, setHistoryFor] = useState<CourseRow | null>(null);
 
-  async function saveCourse(values: FormValues) {
+  async function saveCourse(values: FormValues, confirmed = false): Promise<string | void> {
     if (!editCourse) return;
-    const { ok, data, error } = await sendJson<{ course: CourseRow }>('/api/courses', 'PATCH', {
-      id: editCourse.id,
-      ...values,
-    });
-    if (!ok) return error;
+    const { ok, data, error } = await sendJson<{ course: CourseRow; needsConfirm?: boolean }>(
+      '/api/courses',
+      'PATCH',
+      {
+        id: editCourse.id,
+        ...values,
+        confirmPriceWarning: confirmed || undefined,
+      }
+    );
+    if (!ok) {
+      // Shubhali narx: server to'xtatdi, foydalanuvchi aniq tasdiqlasa qayta yuboriladi
+      if (data.needsConfirm) {
+        setPriceConfirm({ message: error, retry: () => saveCourse(values, true) });
+        return;
+      }
+      return error;
+    }
     setCourses((prev) => prev.map((c) => (c.id === data.course.id ? data.course : c)));
     setEditCourse(null);
   }
@@ -134,37 +172,41 @@ export default function CoursesRoomsManager() {
     loadAll();
   }, []);
 
+  /** Kurs yaratish. Shubhali narx bo'lsa server to'xtatadi; tasdiqlangach `confirmed` bilan qayta yuboriladi */
+  async function createCourse(confirmed: boolean): Promise<string | void> {
+    const { ok, data, error } = await sendJson<{ course: CourseRow; needsConfirm?: boolean }>(
+      '/api/courses',
+      'POST',
+      {
+        name: courseName,
+        monthlyFee: Number(monthlyFee || 0),
+        durationMonths: Number(durationMonths),
+        branchId: branchId || null,
+        pricingType,
+        lessonPrice: lessonPrice || null,
+        packagePrice: packagePrice || null,
+        packageLessons: packageLessons || null,
+        confirmPriceWarning: confirmed || undefined,
+      }
+    );
+    if (!ok) {
+      if (data.needsConfirm) {
+        setPriceConfirm({ message: error, retry: () => createCourse(true) });
+        return;
+      }
+      setCourseError(error || "Kursni saqlab bo'lmadi");
+      return error;
+    }
+    setCourses((prev) => [data.course, ...prev]);
+    setCourseName('');
+  }
+
   async function handleCreateCourse(e: React.FormEvent) {
     e.preventDefault();
     setSavingCourse(true);
     setCourseError('');
-    try {
-      const res = await fetch('/api/courses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: courseName,
-          monthlyFee: Number(monthlyFee || 0),
-          durationMonths: Number(durationMonths),
-          branchId: branchId || null,
-          pricingType,
-          lessonPrice: lessonPrice || null,
-          packagePrice: packagePrice || null,
-          packageLessons: packageLessons || null,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setCourses((prev) => [data.course, ...prev]);
-        setCourseName('');
-      } else {
-        setCourseError(data.error || "Kursni saqlab bo'lmadi");
-      }
-    } catch {
-      setCourseError('Server bilan aloqa uzildi');
-    } finally {
-      setSavingCourse(false);
-    }
+    await createCourse(false);
+    setSavingCourse(false);
   }
 
   async function handleCreateRoom(e: React.FormEvent) {
@@ -189,6 +231,13 @@ export default function CoursesRoomsManager() {
       setSavingRoom(false);
     }
   }
+
+  // Yangi kurs formasi: kiritilgan narx shubhali bo'lsa (masalan, "260" ← 260 000) darhol ogohlantiradi
+  const createWarn = priceWarnFor(
+    pricingType === 'PER_LESSON' ? 'lessonPrice' : pricingType === 'PACKAGE' ? 'packagePrice' : 'monthlyFee',
+    { pricingType, monthlyFee, lessonPrice, packagePrice, packageLessons },
+    null
+  );
 
   return (
     <div className="space-y-8 animate-fade-in-up">
@@ -228,24 +277,22 @@ export default function CoursesRoomsManager() {
               ))}
             </select>
             {pricingType === 'PER_LESSON' && (
-              <input aria-label="Bitta dars narxi (so'm)"
-                type="number"
+              <MoneyInput
+                aria-label="Bitta dars narxi (so'm)"
                 required
-                min={1}
                 value={lessonPrice}
-                onChange={(e) => setLessonPrice(e.target.value)}
+                onChange={setLessonPrice}
                 placeholder="Bitta dars narxi (so'm)"
                 className="sm:col-span-3 px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             )}
             {pricingType === 'PACKAGE' && (
               <>
-                <input aria-label="Paket narxi (so'm)"
-                  type="number"
+                <MoneyInput
+                  aria-label="Paket narxi (so'm)"
                   required
-                  min={1}
                   value={packagePrice}
-                  onChange={(e) => setPackagePrice(e.target.value)}
+                  onChange={setPackagePrice}
                   placeholder="Paket narxi (so'm)"
                   className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                 />
@@ -260,13 +307,11 @@ export default function CoursesRoomsManager() {
                 />
               </>
             )}
-            <input aria-label="Oylik narx (so'm)"
-              type="number"
-              onFocus={(e) => e.currentTarget.select()}
+            <MoneyInput
+              aria-label="Oylik narx (so'm)"
               required={pricingType === 'MONTHLY'}
-              min={0}
               value={monthlyFee}
-              onChange={(e) => setMonthlyFee(e.target.value)}
+              onChange={setMonthlyFee}
               placeholder="Oylik narx (so'm)"
               className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
@@ -289,6 +334,11 @@ export default function CoursesRoomsManager() {
               Qo&apos;shish
             </button>
           </form>
+          {createWarn && (
+            <p role="status" className="text-xs font-medium text-warning-ink">
+              {createWarn}
+            </p>
+          )}
           {courseError && (
             <p role="alert" className="text-sm text-danger-ink">
               {courseError}
@@ -319,10 +369,11 @@ export default function CoursesRoomsManager() {
                         {PRICING_LABELS[c.pricingType]}
                       </span>
                     </span>
-                    <RowActions
-                      onEdit={() => setEditCourse(c)}
-                      onDelete={() => setRemoveCourse(c)}
-                    />
+                    <RowActions onEdit={() => setEditCourse(c)} onDelete={() => setRemoveCourse(c)}>
+                      <IconButton label="Narx tarixi" onClick={() => setHistoryFor(c)}>
+                        <History className="w-4 h-4" />
+                      </IconButton>
+                    </RowActions>
                   </div>
                 </div>
               ))}
@@ -419,24 +470,31 @@ export default function CoursesRoomsManager() {
           lessonPrice: editCourse?.lessonPrice != null ? String(editCourse.lessonPrice) : '',
           packagePrice: editCourse?.packagePrice != null ? String(editCourse.packagePrice) : '',
           packageLessons: editCourse?.packageLessons != null ? String(editCourse.packageLessons) : '',
+          priceChangeReason: '',
         }}
         fields={[
           { name: 'name', label: 'Kurs nomi', required: true, full: true },
           { name: 'pricingType', label: "To'lov turi", type: 'select', options: PRICING_OPTIONS },
-          { name: 'monthlyFee', label: "Oylik narx (so'm)", type: 'number', required: true, min: 0 },
+          {
+            name: 'monthlyFee',
+            label: "Oylik narx (so'm)",
+            type: 'money',
+            required: true,
+            warn: (v) => priceWarnFor('monthlyFee', v, editCourse),
+          },
           {
             name: 'lessonPrice',
             label: "Bitta dars narxi (so'm)",
-            type: 'number',
-            min: 1,
+            type: 'money',
             showIf: (v) => v.pricingType === 'PER_LESSON',
+            warn: (v) => priceWarnFor('lessonPrice', v, editCourse),
           },
           {
             name: 'packagePrice',
             label: "Paket narxi (so'm)",
-            type: 'number',
-            min: 1,
+            type: 'money',
             showIf: (v) => v.pricingType === 'PACKAGE',
+            warn: (v) => priceWarnFor('packagePrice', v, editCourse),
           },
           {
             name: 'packageLessons',
@@ -444,6 +502,15 @@ export default function CoursesRoomsManager() {
             type: 'number',
             min: 1,
             showIf: (v) => v.pricingType === 'PACKAGE',
+          },
+          {
+            name: 'priceChangeReason',
+            label: "Narx o'zgarish sababi",
+            full: true,
+            placeholder: "Masalan: yangi o'quv yili narxi",
+            hint: "Tarixda saqlanadi. Yangi narx faqat keyingi hisoblarga ta'sir qiladi: yozilgan hisoblar o'zgarmaydi.",
+            showIf: (v) =>
+              !!editCourse && diffPricing(editCourse, coursePricingSnapshot(courseFromValues(v))).length > 0,
           },
           { name: 'durationMonths', label: 'Davomiyligi (oy)', type: 'number', required: true, min: 1 },
           { name: 'description', label: 'Tavsif', type: 'textarea' },
@@ -483,6 +550,13 @@ export default function CoursesRoomsManager() {
             guruhlar xonasiz qoladi.
           </>
         }
+      />
+      <PriceConfirmDialog confirm={priceConfirm} onClose={() => setPriceConfirm(null)} />
+      <PriceHistoryModal
+        entityType="COURSE"
+        entityId={historyFor?.id ?? null}
+        name={historyFor?.name ?? ''}
+        onClose={() => setHistoryFor(null)}
       />
     </div>
   );

@@ -15,6 +15,18 @@ export function localMonthString(d: Date = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
 }
 
+/** Ko'rsatish uchun: ISO vaqtni Toshkent vaqtida "DD.MM.YYYY, HH:MM" ko'rinishida chiqaradi */
+export function formatDateTimeTashkent(iso: string | Date): string {
+  return new Date(iso).toLocaleString('ru-RU', {
+    timeZone: 'Asia/Tashkent',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 /** Server tomonda: Toshkent vaqti bo'yicha bugungi sana / oy (UTC+5, DST yo'q). */
 export function tashkentNow(): Date {
   const now = new Date();

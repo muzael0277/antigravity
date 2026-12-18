@@ -6,6 +6,9 @@ import { audit } from '@/lib/audit';
 import { courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
 import { checkGroupRules } from '@/lib/group-rules';
 import { parseGroupPricing } from '@/lib/billing';
+import { groupPriceWarnings, type PricingSnapshot } from '@/lib/pricing-rules';
+import { priceConfirmResponse } from '@/lib/price-guard';
+import { priceChangeReason, recordPriceChanges } from '@/lib/price-history';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -51,12 +54,16 @@ export async function PATCH(
       select: {
         id: true,
         name: true,
+        courseId: true,
         teacherId: true,
         roomId: true,
         daysOfWeek: true,
         startTime: true,
         endTime: true,
         isActive: true,
+        pricingType: true,
+        price: true,
+        packageLessons: true,
       },
     });
     if (!group) {
@@ -152,11 +159,66 @@ export async function PATCH(
       }
     }
 
+    // Narx, narx turi yoki kurs o'zgarganda: shubhali narx (0, "260" ← 260 000, 10 barobar farq)
+    // aniq tasdiqlanmaguncha saqlanmaydi. Narx o'zgarmasa eski narx uchun qayta so'ralmaydi.
+    const prevPricing: PricingSnapshot = {
+      pricingType: group.pricingType,
+      price: group.price,
+      packageLessons: group.packageLessons,
+    };
+    const courseChanged = data.courseId !== undefined && data.courseId !== group.courseId;
+    if (courseChanged || data.pricingType !== undefined || data.price !== undefined) {
+      const course = await prisma.course.findFirst({
+        where: { id: data.courseId ?? group.courseId, centerId: user.centerId },
+        select: {
+          pricingType: true,
+          monthlyFee: true,
+          lessonPrice: true,
+          packagePrice: true,
+          packageLessons: true,
+        },
+      });
+      if (course) {
+        const confirm = priceConfirmResponse(
+          groupPriceWarnings({
+            course,
+            next: {
+              pricingType: data.pricingType !== undefined ? data.pricingType : group.pricingType,
+              price: data.price !== undefined ? data.price : group.price,
+              packageLessons: data.packageLessons !== undefined ? data.packageLessons : group.packageLessons,
+            },
+            prev: { pricingType: group.pricingType, price: group.price, packageLessons: group.packageLessons },
+            courseChanged,
+          }),
+          body
+        );
+        if (confirm) return confirm;
+      }
+    }
+
     const beforeRow = await prisma.group.findUnique({ where: { id: group.id } });
-    const updated = await prisma.group.update({
-      where: { id: group.id },
-      data,
-      include: groupInclude,
+    // Narx tarixi: faqat so'rovda kelgan narx maydonlari solishtiriladi
+    const changedPricing: PricingSnapshot = {};
+    if (data.pricingType !== undefined) changedPricing.pricingType = data.pricingType;
+    if (data.price !== undefined) changedPricing.price = data.price;
+    if (data.packageLessons !== undefined) changedPricing.packageLessons = data.packageLessons;
+    const updated = await prisma.$transaction(async (tx) => {
+      const row = await tx.group.update({
+        where: { id: group.id },
+        data,
+        include: groupInclude,
+      });
+      await recordPriceChanges(tx, {
+        centerId: user.centerId!,
+        entityType: 'GROUP',
+        entityId: group.id,
+        entityName: row.name,
+        before: prevPricing,
+        after: changedPricing,
+        reason: priceChangeReason(body),
+        actor: user,
+      });
+      return row;
     });
     audit(user, {
       section: 'groups',

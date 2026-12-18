@@ -1,10 +1,26 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+
+/** Serverda false, brauzerda true: portal faqat brauzerda chiziladi (gidratatsiya xatosiz) */
+const subscribeNoop = () => () => {};
+const useIsClient = () =>
+  useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false
+  );
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Ochiq oynalar tartibi (eng ustkisi oxirida). Ichma-ich oynada (masalan, forma ustida tasdiqlash)
+ * Esc va Tab faqat eng ustki oynaga ta'sir qiladi: pastdagisi yopilib ketmaydi va fokusni tortib olmaydi.
+ */
+const openModals: symbol[] = [];
 
 /**
  * Kirish imkoniyati (a11y) hisobga olingan modal oyna:
@@ -24,6 +40,7 @@ export default function Modal({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const titleId = useId();
+  const isClient = useIsClient();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
 
@@ -34,7 +51,10 @@ export default function Modal({
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;
+    const me = Symbol('modal');
+    openModals.push(me);
     const onKey = (e: KeyboardEvent) => {
+      if (openModals[openModals.length - 1] !== me) return;
       if (e.key === 'Escape') {
         e.stopPropagation();
         onCloseRef.current();
@@ -72,17 +92,21 @@ export default function Modal({
     }, 30);
     return () => {
       clearTimeout(t);
+      const at = openModals.indexOf(me);
+      if (at >= 0) openModals.splice(at, 1);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
       prevFocus?.focus?.();
     };
   }, [open]);
 
-  if (!open) return null;
+  if (!open || !isClient) return null;
 
   const width = size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg';
 
-  return (
+  // Portal: sahifa o'rami `animate-fade-in-up` (transform) bo'lsa, `fixed` oyna shu o'ramga bog'lanib,
+  // ko'rinish oynasidan tashqarida qolardi. `document.body` ga chizish buni bartaraf etadi.
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
         className="absolute inset-0 bg-overlay backdrop-blur-[2px] animate-fade-in"
@@ -112,6 +136,7 @@ export default function Modal({
         </div>
         <div className="p-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

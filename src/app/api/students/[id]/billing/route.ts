@@ -5,6 +5,8 @@ import { can, getAccess, type Action } from '@/lib/permissions';
 import { canWriteAny } from '@/lib/access-core';
 import { audit } from '@/lib/audit';
 import { isYmd } from '@/lib/billing';
+import { effectivePricingView, personalPriceWarning } from '@/lib/pricing-rules';
+import { priceConfirmResponse } from '@/lib/price-guard';
 import { parseDebtAmount, parseDebtDate } from '@/lib/opening-debt';
 import { canEnterOpeningDebts } from '@/lib/opening-debt-access';
 import {
@@ -262,6 +264,24 @@ export async function POST(
         });
         if (!enrolled) {
           return NextResponse.json({ error: "O'quvchi bu guruhda emas" }, { status: 400 });
+        }
+        // Shubhali narx/chegirma (0, "260" ← 260 000, 100% chegirma) aniq tasdiqlanmaguncha saqlanmaydi.
+        // Taqqoslash bazasi: guruhning shaxsiy chegirmasiz amaldagi narxi (hisoblash bilan bir xil qoida).
+        const grp = await prisma.group.findFirst({
+          where: { id: groupId, centerId },
+          select: {
+            pricingType: true,
+            price: true,
+            packageLessons: true,
+            course: {
+              select: { pricingType: true, monthlyFee: true, lessonPrice: true, packagePrice: true, packageLessons: true },
+            },
+          },
+        });
+        if (grp) {
+          const warning = personalPriceWarning({ mode, value, base: effectivePricingView(grp.course, grp).price });
+          const confirm = priceConfirmResponse(warning ? [{ ...warning, field: 'personalPrice' }] : [], body);
+          if (confirm) return confirm;
         }
         const price = await prisma.studentPrice.create({
           data: {

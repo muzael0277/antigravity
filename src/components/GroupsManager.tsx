@@ -8,19 +8,32 @@ import {
   ArrowRightLeft,
   Clock,
   GraduationCap,
+  History,
   Loader2,
   Plus,
   Trash2,
+  TriangleAlert,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import MoneyInput from '@/components/ui/MoneyInput';
+import PriceConfirmDialog, { type PriceConfirm } from '@/components/PriceConfirmDialog';
+import PriceHistoryModal from '@/components/PriceHistoryModal';
 import RowActions, { IconButton } from '@/components/ui/RowActions';
 import { DAY_OPTIONS } from '@/lib/schedule';
 import { PRICING_LABELS, type PricingType } from '@/lib/billing';
 import { localDateString } from '@/lib/dates';
+import { formatMoney } from '@/lib/money-input';
+import {
+  PRICE_SOURCE_HINTS,
+  PRICE_SOURCE_LABELS,
+  effectivePricingView,
+  groupPriceHints,
+  groupPriceIssue,
+} from '@/lib/pricing-rules';
 import { PageTitle } from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 
@@ -31,17 +44,15 @@ const PRICING_OPTIONS = [
   { value: 'PACKAGE', label: PRICING_LABELS.PACKAGE },
 ];
 
-/** Guruhning amaldagi narx turi va narxi (guruh > kurs) */
-function effectivePricing(g: GroupRow): { type: PricingType; price: number; lessons: number | null } {
-  const type = g.pricingType || g.course.pricingType || 'MONTHLY';
-  const coursePrice =
-    type === 'PER_LESSON'
-      ? g.course.lessonPrice ?? 0
-      : type === 'PACKAGE'
-        ? g.course.packagePrice ?? 0
-        : g.course.monthlyFee;
-  const lessons = type === 'PACKAGE' ? g.packageLessons ?? g.course.packageLessons ?? null : null;
-  return { type, price: g.price ?? coursePrice, lessons };
+/** Guruh formalari uchun kurs: nom va narx sozlamalari (meros narxni ko'rsatish uchun) */
+interface CourseOption {
+  id: string;
+  name: string;
+  monthlyFee: number;
+  pricingType: PricingType;
+  lessonPrice: number | null;
+  packagePrice: number | null;
+  packageLessons: number | null;
 }
 
 interface GroupRow {
@@ -80,7 +91,7 @@ interface OptionItem {
 
 export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [groups, setGroups] = useState<GroupRow[]>([]);
-  const [courses, setCourses] = useState<OptionItem[]>([]);
+  const [courses, setCourses] = useState<CourseOption[]>([]);
   const [teachers, setTeachers] = useState<OptionItem[]>([]);
   const [rooms, setRooms] = useState<OptionItem[]>([]);
   const [branches, setBranches] = useState<OptionItem[]>([]);
@@ -94,14 +105,16 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [transferring, setTransferring] = useState<{ group: GroupRow; studentId: string; name: string } | null>(
     null
   );
+  const [priceConfirm, setPriceConfirm] = useState<PriceConfirm | null>(null);
+  const [historyFor, setHistoryFor] = useState<GroupRow | null>(null);
 
   function replaceGroup(updated: GroupRow) {
     setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
   }
 
-  async function saveEdit(values: FormValues) {
+  async function saveEdit(values: FormValues, confirmed = false): Promise<string | void> {
     if (!editing) return;
-    const { ok, data, error } = await sendJson<{ group: GroupRow }>(
+    const { ok, data, error } = await sendJson<{ group: GroupRow; needsConfirm?: boolean }>(
       `/api/groups/${editing.id}`,
       'PATCH',
       {
@@ -110,9 +123,18 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
         pricingType: values.pricingType || null,
         price: values.price || null,
         packageLessons: values.pricingType === 'PACKAGE' ? values.packageLessons || null : null,
+        priceChangeReason: values.priceChangeReason || undefined,
+        confirmPriceWarning: confirmed || undefined,
       }
     );
-    if (!ok) return error;
+    if (!ok) {
+      // Shubhali narx: server to'xtatdi, foydalanuvchi aniq tasdiqlasa qayta yuboriladi
+      if (data.needsConfirm) {
+        setPriceConfirm({ message: error, retry: () => saveEdit(values, true) });
+        return;
+      }
+      return error;
+    }
     replaceGroup(data.group);
     setEditing(null);
   }
@@ -188,44 +210,47 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     };
   }, []);
 
+  /** Guruh yaratish. Shubhali narx bo'lsa server to'xtatadi; tasdiqlangach `confirmed` bilan qayta yuboriladi */
+  async function createGroup(confirmed: boolean): Promise<string | void> {
+    const { ok, data, error: err } = await sendJson<{ group: GroupRow; needsConfirm?: boolean }>(
+      '/api/groups',
+      'POST',
+      {
+        name,
+        courseId,
+        teacherId,
+        branchId,
+        roomId: roomId || null,
+        daysOfWeek,
+        startTime,
+        endTime,
+        pricingType: pricingType || null,
+        price: price || null,
+        packageLessons: pricingType === 'PACKAGE' ? packageLessons || null : null,
+        confirmPriceWarning: confirmed || undefined,
+      }
+    );
+    if (!ok) {
+      if (data.needsConfirm) {
+        setPriceConfirm({ message: err, retry: () => createGroup(true) });
+        return;
+      }
+      setError(err || 'Guruh yaratishda xatolik');
+      return err;
+    }
+    setGroups((prev) => [data.group, ...prev]);
+    setName('');
+    setPrice('');
+    setPackageLessons('');
+    setShowForm(false);
+  }
+
   async function handleCreateGroup(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     setSubmitting(true);
-    try {
-      const res = await fetch('/api/groups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name,
-          courseId,
-          teacherId,
-          branchId,
-          roomId: roomId || null,
-          daysOfWeek,
-          startTime,
-          endTime,
-          pricingType: pricingType || null,
-          price: price || null,
-          packageLessons: pricingType === 'PACKAGE' ? packageLessons || null : null,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || 'Guruh yaratishda xatolik');
-        setSubmitting(false);
-        return;
-      }
-      setGroups((prev) => [data.group, ...prev]);
-      setName('');
-      setPrice('');
-      setPackageLessons('');
-      setShowForm(false);
-    } catch {
-      setError('Server bilan aloqa uzildi');
-    } finally {
-      setSubmitting(false);
-    }
+    await createGroup(false);
+    setSubmitting(false);
   }
 
   async function handleAddStudent(groupId: string) {
@@ -269,6 +294,14 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
 
   const archivedCount = groups.filter((g) => !g.isActive).length;
   const visibleGroups = groups.filter((g) => (showArchived ? true : g.isActive));
+  // Tahrirlash formasi: narx o'zgarganda "sabab" maydoni ko'rinadi
+  const editInitialPrice = editing?.price != null ? String(editing.price) : '';
+  const editInitialType = editing?.pricingType || '';
+  // Yangi guruh formasi: kursdan meros narx va shubhali narx haqida izoh (server bilan bir xil qoida)
+  const newPriceHints = groupPriceHints(
+    courses.find((c) => c.id === courseId),
+    { pricingType, price }
+  );
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -452,17 +485,27 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-fg-2 mb-1">
-                Guruh narxi (so&apos;m)
+              <label htmlFor="group-price" className="block text-xs font-medium text-fg-2 mb-1">
+                Guruh narxi (so&apos;m) — ixtiyoriy
               </label>
-              <input aria-label="Guruh narxi (so'm)"
-                type="number"
-                min={0}
+              <MoneyInput
+                id="group-price"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onChange={setPrice}
                 placeholder="Bo'sh — kurs narxi"
+                aria-describedby="group-price-help"
                 className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
+              {newPriceHints.help && (
+                <p id="group-price-help" className="mt-1 text-xs text-muted">
+                  {newPriceHints.help}
+                </p>
+              )}
+              {newPriceHints.warn && (
+                <p role="status" className="mt-1 text-xs font-medium text-warning-ink">
+                  {newPriceHints.warn.message}
+                </p>
+              )}
             </div>
 
             {pricingType === 'PACKAGE' && (
@@ -547,17 +590,49 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                   </p>
                   <p className="text-muted mt-0.5">{g.daysOfWeek}</p>
                   {(() => {
-                    const p = effectivePricing(g);
+                    const p = effectivePricingView(g.course, g);
+                    const issue = groupPriceIssue(g.course, g);
                     return (
-                      <p className="text-muted mt-0.5">
-                        {PRICING_LABELS[p.type]}: {p.price.toLocaleString('ru-RU')} so&apos;m
-                        {p.lessons ? ` / ${p.lessons} dars` : ''}
-                      </p>
+                      <>
+                        <p className="text-muted mt-0.5">
+                          {PRICING_LABELS[p.type]}: {formatMoney(p.price)} so&apos;m
+                          {p.lessons ? ` / ${p.lessons} dars` : ''}
+                        </p>
+                        <p className="mt-0.5">
+                          <span
+                            title={PRICE_SOURCE_HINTS[p.source]}
+                            className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              p.source === 'GROUP'
+                                ? 'bg-warning-soft text-warning-ink'
+                                : 'bg-surface-3 text-fg-2'
+                            }`}
+                          >
+                            {PRICE_SOURCE_LABELS[p.source]}
+                          </span>
+                          {p.source === 'GROUP' && p.coursePrice > 0 && (
+                            <span className="ml-1.5 text-[11px] text-muted">
+                              kurs: {formatMoney(p.coursePrice)}
+                            </span>
+                          )}
+                        </p>
+                        {issue && (
+                          <p className="mt-1 flex items-start justify-end gap-1 text-[11px] font-medium text-warning-ink text-right">
+                            <TriangleAlert className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
+                            <span>{issue.message}</span>
+                          </p>
+                        )}
+                      </>
                     );
                   })()}
                   {canManage && (
                     <div className="mt-1 -mr-2">
                       <RowActions onEdit={() => setEditing(g)} onDelete={() => setRemoving(g)}>
+                        <IconButton
+                          label="Narx tarixi"
+                          onClick={() => setHistoryFor(g)}
+                        >
+                          <History className="w-4 h-4" />
+                        </IconButton>
                         <IconButton
                           label={g.isActive ? 'Arxivlash' : 'Arxivdan chiqarish'}
                           onClick={() => setArchiving(g)}
@@ -699,8 +774,9 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           daysOfWeek: editing?.daysOfWeek || '',
           startTime: editing?.startTime || '',
           endTime: editing?.endTime || '',
-          pricingType: editing?.pricingType || '',
-          price: editing?.price != null ? String(editing.price) : '',
+          pricingType: editInitialType,
+          price: editInitialPrice,
+          priceChangeReason: '',
           packageLessons: editing?.packageLessons != null ? String(editing.packageLessons) : '',
         }}
         fields={[
@@ -748,10 +824,19 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           { name: 'pricingType', label: "To'lov turi", type: 'select', options: PRICING_OPTIONS },
           {
             name: 'price',
-            label: "Guruh narxi (so'm)",
-            type: 'number',
-            min: 0,
+            label: "Guruh narxi (so'm) — ixtiyoriy",
+            type: 'money',
             placeholder: "Bo'sh — kurs narxi",
+            help: (v) => groupPriceHints(courses.find((c) => c.id === v.courseId), v).help,
+            warn: (v) => groupPriceHints(courses.find((c) => c.id === v.courseId), v).warn?.message,
+          },
+          {
+            name: 'priceChangeReason',
+            label: "Narx o'zgarish sababi",
+            full: true,
+            placeholder: "Masalan: yangi o'quv yili narxi",
+            hint: "Tarixda saqlanadi. Yangi narx faqat keyingi hisoblarga ta'sir qiladi.",
+            showIf: (v) => v.price !== editInitialPrice || v.pricingType !== editInitialType,
           },
           {
             name: 'packageLessons',
@@ -849,6 +934,13 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             uchun o&apos;rniga <b>arxivlash</b>ni tanlang.
           </>
         }
+      />
+      <PriceConfirmDialog confirm={priceConfirm} onClose={() => setPriceConfirm(null)} />
+      <PriceHistoryModal
+        entityType="GROUP"
+        entityId={historyFor?.id ?? null}
+        name={historyFor?.name ?? ''}
+        onClose={() => setHistoryFor(null)}
       />
     </div>
   );

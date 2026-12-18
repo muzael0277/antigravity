@@ -3,6 +3,10 @@
  * Serverda ham, `node --test` da ham ishlaydi, shuning uchun `@/` importlari yo'q.
  */
 import { normalizeUzPhone } from './phone.ts';
+import { formatMoney } from './money-input.ts';
+
+// Yagona formatlovchi `money-input.ts`da; eski nom saqlanadi (`S.formatMoney`, testlar)
+export { formatMoney };
 
 // ---------------------------------------------------------------------------
 // Hodisalar (avtomatik qoidalar)
@@ -82,13 +86,6 @@ export const TEMPLATE_VAR_LABELS: Record<TemplateVar, string> = {
   amount: "To'lov summasi",
   school: 'Markaz nomi',
 };
-
-/** 1234567 → "1 234 567" (oddiy bo'shliq: SMS'da ham 1 belgi) */
-export function formatMoney(n: number): string {
-  const sign = n < 0 ? '-' : '';
-  const digits = String(Math.abs(Math.round(n)));
-  return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-}
 
 /** {student} kabi o'zgaruvchilarni almashtiradi. Noma'lum yoki bo'sh o'zgaruvchi bo'sh satr bo'ladi. */
 export function renderTemplate(text: string, vars: TemplateVars): string {

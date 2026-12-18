@@ -1,5 +1,6 @@
 // To'lov cheki (Xprinter va boshqa 80mm termoprinterlar uchun).
 // Bu fayl sof funksiyalardan iborat: brauzerda ham, serverda ham, testda ham ishlaydi.
+import { formatMoney } from './money-input.ts';
 
 export interface ReceiptSnapshot {
   centerName: string;
@@ -45,12 +46,8 @@ export function formatReceiptNumber(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(6, '0');
 }
 
-/** 1250000 -> "1 250 000" (printer shriftida ingichka bo'shliq chiqmasligi uchun oddiy bo'shliq) */
-export function formatMoneyPlain(n: number): string {
-  const sign = n < 0 ? '-' : '';
-  const digits = String(Math.abs(Math.round(n)));
-  return sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-}
+/** 1250000 -> "1 250 000" (printer shriftida ingichka bo'shliq chiqmasligi uchun oddiy bo'shliq). Yagona manba: money-input.ts */
+export const formatMoneyPlain = formatMoney;
 
 /** ISO vaqtni Toshkent vaqtida (UTC+5) "15.12.2026 20:14" ko'rinishida beradi */
 export function formatTashkentDateTime(iso: string): string {

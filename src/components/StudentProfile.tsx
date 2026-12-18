@@ -7,6 +7,7 @@ import { ArrowLeft, Ban, History, MinusCircle, Phone, Snowflake, Tag, Undo2, Wal
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import PriceConfirmDialog, { type PriceConfirm } from '@/components/PriceConfirmDialog';
 import { IconButton } from '@/components/ui/RowActions';
 import {
   CHARGE_KIND_LABELS,
@@ -16,6 +17,8 @@ import {
   type PricingType,
 } from '@/lib/billing';
 import { localDateString } from '@/lib/dates';
+import { digitsOnly } from '@/lib/money-input';
+import { personalPriceHints, priceSourceLabel } from '@/lib/pricing-rules';
 import { TableEmpty } from '@/components/ui/Table';
 import { StatusPill } from '@/components/ui/Badge';
 
@@ -92,8 +95,6 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   TRANSFER: "O'tkazma",
 };
 
-const SOURCE_LABELS = { PERSONAL: 'shaxsiy', GROUP: 'guruh', COURSE: 'kurs' } as const;
-
 const fmt = (n: number) => n.toLocaleString('ru-RU');
 const date = (s: string) => new Date(s).toLocaleDateString('ru-RU');
 
@@ -137,8 +138,9 @@ export default function StudentProfile({
   const [cancelling, setCancelling] = useState<Ledger['charges'][number] | null>(null);
   const [unfreezing, setUnfreezing] = useState<Ledger['freezes'][number] | null>(null);
   const [removingPrice, setRemovingPrice] = useState<Ledger['prices'][number] | null>(null);
+  const [priceConfirm, setPriceConfirm] = useState<PriceConfirm | null>(null);
 
-  const url = `/api/students/${encodeURIComponent(studentId)}/billing`;
+  const url =`/api/students/${encodeURIComponent(studentId)}/billing`;
 
   function apply({ ok, data: d }: { ok: boolean; data: Ledger }) {
     if (ok) setData(d);
@@ -160,9 +162,16 @@ export default function StudentProfile({
     };
   }, [url]);
 
-  async function act(body: Record<string, unknown>) {
-    const { ok, error } = await sendJson(url, 'POST', body);
-    if (!ok) return error;
+  async function act(body: Record<string, unknown>): Promise<string | void> {
+    const { ok, data: res, error } = await sendJson<{ needsConfirm?: boolean }>(url, 'POST', body);
+    if (!ok) {
+      // Shubhali shaxsiy narx yoki chegirma: server to'xtatdi, aniq tasdiqlansa bayroq bilan qayta yuboriladi
+      if (res.needsConfirm) {
+        setPriceConfirm({ message: error, retry: () => act({ ...body, confirmPriceWarning: true }) });
+        return;
+      }
+      return error;
+    }
     setDialog(null);
     await reload();
   }
@@ -190,6 +199,13 @@ export default function StudentProfile({
   const negative = balance.balance < 0;
   const groupOptions = data.enrollments.map((e) => ({ value: e.group.id, label: e.group.name }));
   const today = localDateString();
+  /** Shaxsiy narx formasi: tanlangan guruhning chegirmasiz narxiga qarab izoh va ogohlantirish */
+  const personalHints = (v: FormValues) =>
+    personalPriceHints({
+      mode: v.mode,
+      value: v.value,
+      base: data.enrollments.find((e) => e.group.id === v.groupId)?.pricing.basePrice,
+    });
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -321,7 +337,7 @@ export default function StudentProfile({
                   <p className="text-xs text-muted">
                     {PRICING_LABELS[e.pricing.pricingType]}
                     {e.pricing.packageLessons ? ` (${e.pricing.packageLessons} dars)` : ''} •{' '}
-                    {SOURCE_LABELS[e.pricing.source]} narxi
+                    {priceSourceLabel(e.pricing.source)}
                   </p>
                 </div>
               </div>
@@ -625,7 +641,8 @@ export default function StudentProfile({
             action: 'setPrice',
             groupId: v.groupId,
             mode: v.mode,
-            value: v.value,
+            // So'mda maydon faqat raqam ko'rsatadi: aynan ekrandagi qiymat yuboriladi
+            value: v.mode === 'PERCENT' ? v.value : digitsOnly(v.value),
             validFrom: v.validFrom,
             validTo: v.validTo || null,
             note: v.note,
@@ -644,7 +661,17 @@ export default function StudentProfile({
               { value: 'PRICE', label: "Qat'iy shaxsiy narx (so'm)" },
             ],
           },
-          { name: 'value', label: 'Qiymat', type: 'number', required: true, min: 0 },
+          {
+            name: 'value',
+            label: 'Qiymat',
+            type: 'number',
+            required: true,
+            min: 0,
+            // Foizda oddiy son, narx va summa chegirmasida ming ajratgichli pul maydoni
+            moneyIf: (v) => v.mode !== 'PERCENT',
+            help: (v) => personalHints(v).help,
+            warn: (v) => personalHints(v).warn,
+          },
           { name: 'validFrom', label: 'Boshlanish', type: 'date', required: true },
           { name: 'validTo', label: 'Tugash (ixtiyoriy)', type: 'date' },
           {
@@ -655,6 +682,8 @@ export default function StudentProfile({
           },
         ]}
       />
+
+      <PriceConfirmDialog confirm={priceConfirm} onClose={() => setPriceConfirm(null)} />
 
       <FormModal
         open={dialog?.type === 'refund'}
