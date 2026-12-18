@@ -17,6 +17,7 @@ interface DebtorRow {
   id: string;
   fullName: string;
   phone: string | null;
+  studentCode?: string | null;
   isActive: boolean;
   groups: { id: string; name: string; teacher: string }[];
   debt: number;
@@ -155,7 +156,7 @@ export default function DebtorsManager({ canManage, canImport = false }: { canMa
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Ism yoki telefon bo'yicha qidirish..."
+            placeholder="Ism, ID yoki telefon bo'yicha qidirish..."
             aria-label="Qarzdorlarni qidirish"
             className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-border bg-surface text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
           />
@@ -235,6 +236,11 @@ export default function DebtorsManager({ canManage, canImport = false }: { canMa
                       <Link href={`/dashboard/users/${r.id}`} className="hover:text-primary-ink hover:underline">
                         {r.fullName}
                       </Link>
+                      {r.studentCode && (
+                        <span className="ml-1.5 inline-flex px-1.5 py-0.5 rounded bg-surface-2 text-[11px] font-mono font-semibold text-fg-2 align-middle">
+                          {r.studentCode}
+                        </span>
+                      )}
                       <div className="sm:hidden text-xs text-muted">{r.phone || '—'}</div>
                     </td>
                     <td className="px-5 py-3 text-fg-2 hidden sm:table-cell whitespace-nowrap">

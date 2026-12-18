@@ -106,3 +106,22 @@ test('buildOpeningPreview: oldin kiritilgan eski qarz', () => {
   assert.equal(p.rows[1].error, null);
   assert.match(p.rows[1].warning!, /90\s000/);
 });
+
+test("buildOpeningPreview: ID bo'yicha moslash", () => {
+  const withCodes = students.map((s, i) => ({ ...s, studentCode: `GL${4821 + i}` }));
+  const p = buildOpeningPreview(
+    [
+      { id: 'gl 4823', 'qarz summasi': '100000' }, // s3: telefoni yo'q, ism takrorlanadi — ID hal qiladi
+      { id: 'GL4821', telefon: '911112233', 'qarz summasi': '50000' }, // telefon boshqa o'quvchiniki
+      { id: 'GL9999', 'ism-familiya': 'Ali Valiyev', 'qarz summasi': '1000' },
+    ],
+    withCodes,
+    { today: TODAY }
+  );
+  assert.equal(p.rows[0].studentId, 's3');
+  assert.equal(p.rows[0].error, null);
+  assert.equal(p.rows[1].studentId, 's1');
+  assert.match(p.rows[1].warning!, /telefoni boshqacha/);
+  assert.match(p.rows[2].error!, /ID bilan o'quvchi topilmadi/);
+  assert.equal(p.validCount, 2);
+});

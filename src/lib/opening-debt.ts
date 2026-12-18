@@ -11,6 +11,7 @@ export const MAX_OPENING_DEBT = 2_000_000_000;
 
 /** Shablon ustunlari (yuklab olinadigan Excel faylda shu tartibda) */
 export const OPENING_TEMPLATE_HEADERS = [
+  'ID',
   'Ism-familiya',
   'Telefon',
   'Qarz summasi',
@@ -20,6 +21,7 @@ export const OPENING_TEMPLATE_HEADERS = [
 
 /** Ustun nomlarining muqobil yozilishlari (kichik harfda) */
 const COLS = {
+  code: ['id', "o'quvchi id", 'oquvchi id', 'student id', 'kod'],
   name: ['ism-familiya', 'ism familiya', 'fio', 'f.i.o', 'ism', 'full name', 'fullname', "o'quvchi", 'oquvchi'],
   phone: ['telefon', 'tel', 'phone', 'telefon raqami'],
   amount: ['qarz summasi', 'qarz', 'summa', 'amount', 'debt'],
@@ -169,6 +171,7 @@ export interface OpeningStudent {
   id: string;
   fullName: string;
   phone: string | null;
+  studentCode?: string | null;
 }
 
 export interface OpeningPreviewRow {
@@ -204,7 +207,9 @@ export function buildOpeningPreview(
 ): OpeningPreview {
   const byPhone = new Map<string, OpeningStudent[]>();
   const byName = new Map<string, OpeningStudent[]>();
+  const byCode = new Map<string, OpeningStudent>();
   for (const s of students) {
+    if (s.studentCode) byCode.set(s.studentCode.toUpperCase(), s);
     const t = phoneTail(s.phone);
     if (t.length === 9) byPhone.set(t, [...(byPhone.get(t) ?? []), s]);
     const n = normalizeName(s.fullName);
@@ -215,6 +220,7 @@ export function buildOpeningPreview(
 
   rows.forEach((row, i) => {
     const line = i + 2;
+    const code = col(row, COLS.code).toUpperCase().replace(/[\s-]+/g, '');
     const name = col(row, COLS.name);
     const phone = col(row, COLS.phone);
     const rawAmount = col(row, COLS.amount);
@@ -236,7 +242,7 @@ export function buildOpeningPreview(
       r.error = msg;
     };
 
-    if (!name && !phone) return fail('Ism-familiya yoki telefon yozilmagan');
+    if (!code && !name && !phone) return fail('ID, ism-familiya yoki telefon yozilmagan');
     if (!rawAmount) return fail('Qarz summasi yozilmagan');
     if (r.amount === null) return fail(`Qarz summasi noto'g'ri: "${rawAmount.slice(0, 20)}"`);
     const d = parseDebtDate(col(row, COLS.date), opts.today);
@@ -244,7 +250,16 @@ export function buildOpeningPreview(
     r.date = d.value;
 
     let match: OpeningStudent | null = null;
-    if (phone) {
+    if (code) {
+      const found = byCode.get(code);
+      if (!found) return fail(`Bu ID bilan o'quvchi topilmadi: ${code.slice(0, 12)}`);
+      match = found;
+      if (phone && phoneTail(phone) !== phoneTail(match.phone)) {
+        r.warning = `ID bo'yicha topildi, telefoni boshqacha: ${match.fullName}`;
+      } else if (name && normalizeName(name) !== normalizeName(match.fullName)) {
+        r.warning = `Tizimda ismi boshqacha: ${match.fullName}`;
+      }
+    } else if (phone) {
       const t = phoneTail(phone);
       if (t.length !== 9) return fail(`Telefon raqami noto'g'ri: "${phone.slice(0, 20)}"`);
       const found = byPhone.get(t) ?? [];

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { ensureStudentCodesSafe } from '@/lib/student-code';
 import { getCurrentUser } from '@/lib/auth';
 import { audit } from '@/lib/audit';
 import { buildOpeningDebtTemplate, parseExcelRows } from '@/lib/excel';
@@ -63,9 +64,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Fayl bo'sh yoki o'qib bo'lmadi" }, { status: 400 });
     }
 
+    await ensureStudentCodesSafe(centerId);
     const students = await prisma.user.findMany({
       where: { centerId, role: 'STUDENT' },
-      select: { id: true, fullName: true, phone: true },
+      select: { id: true, fullName: true, phone: true, studentCode: true },
     });
     const preview = buildOpeningPreview(rows, students, {
       today: todayYmd(),

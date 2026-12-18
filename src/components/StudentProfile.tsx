@@ -20,7 +20,7 @@ import { TableEmpty } from '@/components/ui/Table';
 import { StatusPill } from '@/components/ui/Badge';
 
 interface Ledger {
-  student: { id: string; fullName: string; phone: string | null; email: string | null; isActive: boolean };
+  student: { id: string; fullName: string; phone: string | null; email: string | null; isActive: boolean; studentCode?: string | null };
   balance: { paid: number; charged: number; refunded: number; balance: number };
   billingStartedAt: string;
   payments: {
@@ -211,6 +211,11 @@ export default function StudentProfile({
             )}
           </h1>
           <p className="text-sm text-muted mt-0.5 flex items-center gap-1.5">
+            {student.studentCode && (
+              <span className="mr-2 inline-flex px-1.5 py-0.5 rounded bg-surface-2 text-xs font-mono font-semibold text-fg-2">
+                ID: {student.studentCode}
+              </span>
+            )}
             <Phone className="w-3.5 h-3.5" />
             {student.phone || '—'}
             {!student.isActive && <span className="ml-2 text-xs text-muted">(faol emas)</span>}

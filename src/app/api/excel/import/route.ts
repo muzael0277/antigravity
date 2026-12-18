@@ -6,6 +6,7 @@ import { can, rolesUserCanManage } from '@/lib/permissions';
 import { joinName, parseExcelRows, pickCol } from '@/lib/excel';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
 import { countUsage, getCenterPlan } from '@/lib/plan-service';
+import { ensureStudentCodesSafe } from '@/lib/student-code';
 import { limitErrorMessage } from '@/lib/plans';
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -307,6 +308,7 @@ export async function POST(req: NextRequest) {
       imported++;
     }
 
+    if (targetRole === 'STUDENT' && imported) await ensureStudentCodesSafe(centerId);
     return NextResponse.json({ imported, skipped, errors: errors.slice(0, 10) });
   } catch (error) {
     console.error('Excel import error:', error);

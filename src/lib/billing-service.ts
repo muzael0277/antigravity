@@ -899,6 +899,7 @@ export async function listDebtors(
             OR: [
               { fullName: { contains: q, mode: 'insensitive' as const } },
               { phone: { contains: q.replace(/[^\d+]/g, '') || q } },
+              { studentCode: { contains: q.toUpperCase().replace(/[\s-]+/g, '') } },
             ],
           }
         : {}),
@@ -907,6 +908,7 @@ export async function listDebtors(
       id: true,
       fullName: true,
       phone: true,
+      studentCode: true,
       isActive: true,
       enrollments: {
         select: {
@@ -936,6 +938,7 @@ export async function listDebtors(
       id: s.id,
       fullName: s.fullName,
       phone: s.phone,
+      studentCode: s.studentCode,
       isActive: s.isActive,
       groups: s.enrollments.map((e) => ({
         id: e.group.id,
@@ -964,7 +967,7 @@ export async function listDebtors(
 export async function getStudentLedger(centerId: string, studentId: string) {
   const student = await prisma.user.findFirst({
     where: { id: studentId, centerId, role: 'STUDENT' },
-    select: { id: true, fullName: true, phone: true, email: true, isActive: true, createdAt: true },
+    select: { id: true, fullName: true, phone: true, email: true, isActive: true, createdAt: true, studentCode: true },
   });
   if (!student) return null;
   const start = (await billingStart(centerId)) ?? new Date();

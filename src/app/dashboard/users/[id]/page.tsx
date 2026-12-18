@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
+import { ensureStudentCodesSafe } from '@/lib/student-code';
 import { can, getAccess } from '@/lib/permissions';
 import { canWriteAny } from '@/lib/access-core';
 import StudentProfile from '@/components/StudentProfile';
@@ -13,6 +14,7 @@ export default async function StudentProfilePage({
 }) {
   const user = await getCurrentUser();
   if (!user || !user.centerId) redirect('/login');
+  await ensureStudentCodesSafe(user.centerId);
   if (!(await can(user, 'finance', 'view'))) redirect('/dashboard');
   const { id } = await params;
 

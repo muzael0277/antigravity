@@ -559,3 +559,17 @@ contact your admin" both in the bot and on the site.
   tekshiradi va `expected` (to'g'ri qatorlar soni) mos kelmasa 409. Moslash: telefon (oxirgi 9 raqam),
   telefon bo'lmasa to'liq ism (faqat bitta mos kelsa). Sof mantiq va testlar: `src/lib/opening-debt.ts`.
 - Qarzdorlar ro'yxatida "shundan eski qarz" ko'rsatiladi (`listDebtors().rows[].openingDebt`).
+
+### O'quvchi ID (masalan GL4821)
+- Har bir o'quvchiga markaz nomining bosh harflari + tasodifiy 4 xonali raqam beriladi
+  (`src/lib/student-code-core.ts` sof mantiq, `src/lib/student-code.ts` baza).
+- Prefiks birinchi ID berilganda `Center.studentCodePrefix`ga yoziladi va keyin o'zgarmaydi
+  (markaz nomi o'zgarsa ham). "markaz", "o'quv", "NTM" kabi so'zlar hisobga olinmaydi.
+- 4 xonali raqamlarning 90% band bo'lsa, yangilari 5 xonali bo'ladi.
+- Noyoblik `student_code_registry` jadvalida (birlamchi kalit: markaz + ID). `users` jadvaliga
+  unique qo'shilmagan, chunki mavjud jadvalga unique qo'shish build'dagi `prisma db push`ni
+  `--accept-data-loss` so'rab to'xtatadi. Reestr yozuvi o'quvchi o'chirilsa ham qoladi, ID qayta berilmaydi.
+- ID qo'shilganda beriladi (`/api/users` POST, Excel import) va ID'siz o'quvchilarga
+  `ensureStudentCodesSafe(centerId)` orqali avtomatik (Foydalanuvchilar, Qarzdorlar, profil, eski qarz importi).
+- Qidiruv: Foydalanuvchilar va Qarzdorlar ro'yxatida ID bo'yicha ("gl 4821" ham ishlaydi).
+  Eski qarz Excel shablonida birinchi ustun `ID` (ixtiyoriy, eng ustun moslash).

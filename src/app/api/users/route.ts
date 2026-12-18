@@ -10,6 +10,7 @@ import { normalizeOptionalUzPhone } from '@/lib/phone';
 import { isValidBirthDate } from '@/lib/sms-core';
 import { todayYmd } from '@/lib/billing-service';
 import { limitBlock } from '@/lib/plan-service';
+import { ensureStudentCodesSafe } from '@/lib/student-code';
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -27,6 +28,8 @@ export async function GET() {
     );
   }
   const STUDENT_ROLES: Role[] = ['STUDENT', 'PARENT'];
+  // ID'si yo'q o'quvchilarga (eski yozuvlar, rol o'zgargan) ID beriladi
+  if (seeStudents) await ensureStudentCodesSafe(currentUser.centerId);
 
   // Multi-tenant: faqat joriy markaz (centerId) foydalanuvchilari olinadi.
   // Rollar matritsasi: faqat ko'rish huquqi bor turdagi foydalanuvchilar.
@@ -48,6 +51,7 @@ export async function GET() {
         isActive: true,
         createdAt: true,
         birthDate: true,
+        studentCode: true,
         customRoleId: true,
         customRole: { select: { id: true, name: true, archivedAt: true } },
         branch: {
@@ -176,6 +180,14 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    let studentCode: string | null = null;
+    if (newUser.role === 'STUDENT') {
+      await ensureStudentCodesSafe(currentUser.centerId, [newUser.id]);
+      studentCode =
+        (await prisma.user.findUnique({ where: { id: newUser.id }, select: { studentCode: true } }))
+          ?.studentCode ?? null;
+    }
+
     audit(currentUser, {
       section: userSection(newUser.role),
       action: 'CREATE',
@@ -190,7 +202,7 @@ export async function POST(req: NextRequest) {
         branchId: branchId || null,
       },
     });
-    return NextResponse.json({ user: newUser }, { status: 201 });
+    return NextResponse.json({ user: { ...newUser, studentCode } }, { status: 201 });
   } catch (error) {
     console.error('Create user error:', error);
     return NextResponse.json(
@@ -401,7 +413,7 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    const updated = await prisma.user.update({
+    let updated = await prisma.user.update({
       where: { id: target.id },
       data,
       select: {
@@ -413,11 +425,17 @@ export async function PATCH(req: NextRequest) {
         isActive: true,
         createdAt: true,
         birthDate: true,
+        studentCode: true,
         customRoleId: true,
         customRole: { select: { id: true, name: true, archivedAt: true } },
         branch: { select: { id: true, name: true } },
       },
     });
+    if (updated.role === 'STUDENT' && !updated.studentCode && currentUser.centerId) {
+      await ensureStudentCodesSafe(currentUser.centerId, [updated.id]);
+      const code = await prisma.user.findUnique({ where: { id: updated.id }, select: { studentCode: true } });
+      updated = { ...updated, studentCode: code?.studentCode ?? null };
+    }
 
     const archived = data.isActive !== undefined && data.isActive !== target.isActive;
     audit(currentUser, {
