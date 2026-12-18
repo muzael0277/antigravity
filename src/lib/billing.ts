@@ -24,6 +24,7 @@ export const CHARGE_KIND_LABELS: Record<string, string> = {
   LESSON: 'Dars',
   PACKAGE: 'Paket',
   MANUAL: "Qo'lda yechilgan",
+  OPENING: 'Eski qarz',
 };
 
 export const CHARGE_SOURCE_LABELS: Record<string, string> = {
@@ -32,6 +33,7 @@ export const CHARGE_SOURCE_LABELS: Record<string, string> = {
   BUTTON: 'Hisoblash tugmasi',
   ATTENDANCE: 'Davomat',
   MANUAL: "Qo'lda",
+  IMPORT: "Excel'dan yuklangan",
 };
 
 export const REFUND_REASON_LABELS: Record<string, string> = {

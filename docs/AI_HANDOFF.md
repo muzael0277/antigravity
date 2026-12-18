@@ -545,3 +545,17 @@ contact your admin" both in the bot and on the site.
 - Barcha matn `src/lib/help-content.ts` da (sof modul, testlari `help-content.test.ts`). Matnlar UI'dagi tugma
   nomlariga mos: tugma nomi o'zgarsa, shu faylni ham yangilang. Maqola `needs` bo'yicha xodimga faqat
   huquqi bor bo'limlar uchun ko'rinadi. Video: maqolaga `videoUrl` qo'shing (YouTube embed sahifa ichida chiqadi).
+
+### Eski (boshlang'ich) qarzlar
+- Markaz LXCRM'ga o'tganda o'quvchilarning avvalgi qarzini kiritadi. Jadval o'zgarmagan: eski qarz
+  `Charge` yozuvi, `kind = 'OPENING'`, `groupId = null` (shuning uchun o'qituvchi maoshidagi tushumga
+  kirmaydi), `period/periodStart` = qarz sanasi, `source` = `MANUAL` (bittadan) yoki `IMPORT` (Excel).
+  To'lovlar uni boshqa hisoblar kabi yopadi; bekor qilish oddiy "Hisobni bekor qilish" orqali.
+- Kim: faqat ADMIN va Moliya "qo'shish" huquqi bilan (`src/lib/opening-debt-access.ts`).
+- Bittadan: O'quvchi profili → "Eski qarz qo'shish" (`POST /api/students/[id]/billing`,
+  `action: 'openingDebt'`, `{ amount, date?, note? }`). Shu summadagi faol eski qarz bo'lsa 409.
+- Excel/CSV: Qarzdorlar sahifasi → "Eski qarzlarni yuklash". `GET /api/finance/opening-debts` shablon,
+  `POST` (FormData `file`, `mode=preview|save`, `expected`). preview saqlamaydi; save faylni qayta
+  tekshiradi va `expected` (to'g'ri qatorlar soni) mos kelmasa 409. Moslash: telefon (oxirgi 9 raqam),
+  telefon bo'lmasa to'liq ism (faqat bitta mos kelsa). Sof mantiq va testlar: `src/lib/opening-debt.ts`.
+- Qarzdorlar ro'yxatida "shundan eski qarz" ko'rsatiladi (`listDebtors().rows[].openingDebt`).

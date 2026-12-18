@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { PaymentMethod } from '@prisma/client';
-import { ArrowLeft, Ban, MinusCircle, Phone, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
+import { ArrowLeft, Ban, History, MinusCircle, Phone, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -102,6 +102,7 @@ function periodLabel(c: Ledger['charges'][number]) {
     return c.periodStart.endsWith('-01') ? c.period : `${c.periodStart} — ${c.periodEnd}`;
   }
   if (c.kind === 'PACKAGE') return c.period?.replace('PKG-', '') + '-paket';
+  if (c.kind === 'OPENING') return c.period ? `${c.period.split('-').reverse().join('.')} gacha` : 'Eski qarz';
   return c.period || '—';
 }
 
@@ -114,12 +115,21 @@ function priceLabel(p: Ledger['prices'][number]) {
 
 type Dialog =
   | { type: 'manual' }
+  | { type: 'opening' }
   | { type: 'freeze' }
   | { type: 'price' }
   | { type: 'refund'; payment: Ledger['payments'][number] }
   | null;
 
-export default function StudentProfile({ studentId, canManage }: { studentId: string; canManage: boolean }) {
+export default function StudentProfile({
+  studentId,
+  canManage,
+  canEnterOpening = false,
+}: {
+  studentId: string;
+  canManage: boolean;
+  canEnterOpening?: boolean;
+}) {
   const [data, setData] = useState<Ledger | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -208,6 +218,16 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
+            {canEnterOpening && (
+              <button
+                type="button"
+                onClick={() => setDialog({ type: 'opening' })}
+                className="px-4 py-2 rounded-xl border border-danger-line bg-danger-soft text-danger-ink text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+              >
+                <History className="w-4 h-4" />
+                Eski qarz qo&apos;shish
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDialog({ type: 'manual' })}
@@ -543,8 +563,29 @@ export default function StudentProfile({ studentId, canManage }: { studentId: st
             label: 'Izoh',
             type: 'textarea',
             required: true,
-            placeholder: "Masalan: kitob uchun, oldingi qarz",
+            placeholder: "Masalan: kitob uchun",
           },
+        ]}
+      />
+
+      <FormModal
+        open={dialog?.type === 'opening'}
+        title="Eski qarz qo'shish"
+        submitLabel="Qo'shish"
+        onClose={() => setDialog(null)}
+        onSubmit={(v: FormValues) => act({ action: 'openingDebt', amount: v.amount, date: v.date, note: v.note })}
+        initial={{ amount: '', date: today, note: '' }}
+        fields={[
+          {
+            name: 'amount',
+            label: "Qarz summasi (so'm)",
+            type: 'number',
+            required: true,
+            min: 1,
+            hint: "LXCRM'ga o'tishdan oldingi qarz. To'lovlar uni oddiy qarz kabi yopadi.",
+          },
+          { name: 'date', label: 'Qarz sanasi', type: 'date', hint: "Bilmasangiz, bugungi sana qoladi" },
+          { name: 'note', label: 'Izoh (ixtiyoriy)', type: 'textarea', placeholder: 'Masalan: sentyabr-oktyabr oylari uchun' },
         ]}
       />
 

@@ -5,11 +5,14 @@ import { can, getAccess, type Action } from '@/lib/permissions';
 import { canWriteAny } from '@/lib/access-core';
 import { audit } from '@/lib/audit';
 import { isYmd } from '@/lib/billing';
+import { parseDebtAmount, parseDebtDate } from '@/lib/opening-debt';
+import { canEnterOpeningDebts } from '@/lib/opening-debt-access';
 import {
   BillingError,
   cancelCharge,
   cancelFreeze,
   createFreeze,
+  createOpeningDebts,
   getStudentLedger,
   manualCharge,
   refundPayment,
@@ -38,6 +41,7 @@ export async function GET(
 /** Har bir amal uchun Moliya bo'limidagi kerakli huquq */
 const ACTION_RIGHT: Record<string, Action> = {
   manualCharge: 'create',
+  openingDebt: 'create',
   cancelCharge: 'archive',
   refundPayment: 'archive',
   freeze: 'edit',
@@ -49,6 +53,7 @@ const ACTION_RIGHT: Record<string, Action> = {
 /**
  * Amallar (body.action):
  * - manualCharge: { amount, comment, groupId? } — "Balansdan yechish"
+ * - openingDebt: { amount, date?, note? } — "Eski qarz qo'shish" (faqat ADMIN)
  * - cancelCharge: { chargeId, reason? }
  * - refundPayment: { paymentId, amount?, note? } — "To'lovni qaytarish"
  * - freeze: { groupId, fromDate, toDate, reason? }
@@ -104,6 +109,39 @@ export async function POST(
           after: { studentId, amount, comment, groupId, kind: 'MANUAL' },
         });
         return NextResponse.json({ charge }, { status: 201 });
+      }
+      case 'openingDebt': {
+        if (!(await canEnterOpeningDebts(user))) {
+          return NextResponse.json({ error: "Eski qarzni faqat markaz egasi (admin) kirita oladi" }, { status: 403 });
+        }
+        const amount = parseDebtAmount(body.amount);
+        if (amount === null) {
+          return NextResponse.json({ error: "Qarz summasini to'g'ri kiriting" }, { status: 400 });
+        }
+        const d = parseDebtDate(body.date, todayYmd());
+        if ('error' in d) return NextResponse.json({ error: d.error }, { status: 400 });
+        const note = cleanText(body.note, 500);
+        const { created } = await createOpeningDebts({
+          centerId,
+          items: [{ studentId, amount, date: d.value, note }],
+          source: 'MANUAL',
+          actorId: user.id,
+        });
+        if (created.length === 0) {
+          return NextResponse.json(
+            { error: "Bu o'quvchiga shu summadagi eski qarz allaqachon kiritilgan. Xato bo'lsa, uni bekor qiling." },
+            { status: 409 }
+          );
+        }
+        audit(user, {
+          section: 'finance',
+          action: 'CREATE',
+          entityType: 'Charge',
+          entityId: created[0].id,
+          summary: `Eski qarz kiritildi: ${student.fullName}, ${amount.toLocaleString('ru-RU')} so'm`,
+          after: { studentId, amount, date: d.value, note, kind: 'OPENING' },
+        });
+        return NextResponse.json({ charge: created[0] }, { status: 201 });
       }
       case 'cancelCharge': {
         const chargeId = String(body.chargeId || '');
