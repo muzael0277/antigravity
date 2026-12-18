@@ -573,3 +573,26 @@ contact your admin" both in the bot and on the site.
   `ensureStudentCodesSafe(centerId)` orqali avtomatik (Foydalanuvchilar, Qarzdorlar, profil, eski qarz importi).
 - Qidiruv: Foydalanuvchilar va Qarzdorlar ro'yxatida ID bo'yicha ("gl 4821" ham ishlaydi).
   Eski qarz Excel shablonida birinchi ustun `ID` (ixtiyoriy, eng ustun moslash).
+
+## EXXO yangilash (Dec 2026, branch claude/confident-wozniak-0zb2pb)
+
+Mahsulot nomi endi **EXXO CRM** (production `https://crm.exxo.uz`, Vercel loyihasi `crm-amber-omega`).
+20 bosqichli yangilash ishi bosqichma-bosqich olib borilmoqda. Barcha hujjatlar `docs/`da:
+
+- [`EXXO_UPGRADE_AUDIT.md`](./EXXO_UPGRADE_AUDIT.md): har bir imkoniyatning holati (IMPLEMENTED / PARTIALLY IMPLEMENTED /
+  MISSING / REQUIRES VERIFICATION / BUG / NEEDS REFACTORING) va topilgan xatolar F-01…F-15.
+- [`EXXO_UPGRADE_PLAN.md`](./EXXO_UPGRADE_PLAN.md): ish qoidalari, bosqichlar jadvali (holat ustuni), rollback.
+- [`EXXO_FINANCE_RULES.md`](./EXXO_FINANCE_RULES.md): balans formulasi, narx ustuvorligi, kassa va hisoblangan foyda ta'rifi.
+- [`EXXO_TEST_RESULTS.md`](./EXXO_TEST_RESULTS.md), [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md).
+
+Qoidalar (agent uchun):
+- `main`ga birlashtirish va production'ga chiqarish faqat foydalanuvchining aniq ruxsati bilan. PR ochilmaydi, so'ralmasa.
+- Sxema o'zgarishi faqat qo'shimcha (yangi jadval, nullable/default ustun, yangi enum qiymati). `prisma db push --accept-data-loss`
+  ishlatilmaydi. Vercel har bir build'da (Preview ham) `prisma db push` qiladi.
+- Mahalliy tekshiruv izolyatsiyalangan bazada: `createdb exxo_upgrade`, so'ng `DATABASE_URL=postgresql://…/exxo_upgrade npx prisma db push`
+  va `DATABASE_URL=… npx next build`. Production bazasiga ulanilmaydi. Yangi checkout'dan keyin `npx prisma generate`.
+- Har bosqich: testlar (`npm test`), `npx tsc --noEmit`, `npx eslint`, alohida commit, hujjatlar yangilanadi.
+
+Bosqichlar holati (har bosqich tugagach yangilanadi):
+- Phase 0 (audit, hujjatlar, bazaviy tekshiruv): bajarildi. Bazaviy: 214/214 test, tsc, eslint, build muvaffaqiyatli.
+- Phase 1…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang.

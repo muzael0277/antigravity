@@ -1,0 +1,216 @@
+# EXXO CRM — yangilash auditi (Phase 0)
+
+Sana: 2026-12-18 · Asos: `origin/main` @ `d8a9705` · Ishchi shox: `claude/confident-wozniak-0zb2pb`
+
+Bu hujjat "EXXO CRM upgrade" topshirig'ining 0-bosqichi (majburiy audit). Har bir so'ralgan imkoniyat
+quyidagi belgilardan biri bilan baholangan. Hech narsa "tayyor" deb yozilmagan, agar kodda ko'rilmagan bo'lsa.
+
+| Belgi | Ma'nosi |
+| --- | --- |
+| IMPLEMENTED | Kodda bor va ishlaydi (dalil: fayl/test) |
+| PARTIALLY IMPLEMENTED | Bor, lekin topshiriqdagi talablarning bir qismi yo'q |
+| MISSING | Umuman yo'q |
+| REQUIRES VERIFICATION | Kodda iz bor, lekin ishlashi/to'liqligi tekshirilmagan |
+| BUG | Aniq xato yoki xavfli xatti-harakat |
+| NEEDS REFACTORING | Ishlaydi, lekin talabga to'g'ri kelmaydigan tuzilma |
+
+## 1. Muhit va bazaviy tekshiruv
+
+| Tekshiruv | Natija |
+| --- | --- |
+| `npm test` (`node --test src/lib/*.test.ts`) | 214/214 o'tdi (21 fayl) |
+| `npx tsc --noEmit` | xatosiz (Prisma klienti `prisma generate` bilan yangilangach; eski klient 17 ta soxta xato bergan) |
+| `npx eslint` | xatosiz |
+| `next build` | muvaffaqiyatli, **faqat izolyatsiyalangan bazada** (`exxo_upgrade`) |
+| `prisma db push` | bo'sh izolyatsiyalangan bazaga muvaffaqiyatli; `--accept-data-loss` ishlatilmagan |
+
+Cheklov: sandbox `crm.exxo.uz` va production bazasiga ulana olmaydi (va ulanmasligi kerak). Production
+ma'lumotlariga asoslangan har qanday xulosa "REQUIRES VERIFICATION" deb belgilangan.
+
+**Muhim xavf (build skripti).** `npm run build` = `prisma generate && prisma db push && next build`.
+Vercel har bir build'da (Preview shoxlar ham) sozlangan `DATABASE_URL` ga `db push` qiladi. Shuning uchun
+barcha sxema o'zgarishlari **faqat qo'shimcha** (yangi jadval, yangi nullable/default ustun, yangi enum qiymati)
+bo'lishi shart. `--accept-data-loss` yo'q, ya'ni halokatli o'zgarish build'ni yiqitadi, ma'lumotni o'chirmaydi.
+
+## 2. Shoxlar holati
+
+| Shox | Holat |
+| --- | --- |
+| `feature/edusys-gaps` | `main` ichida (billing, ish haqi, SMS, onlayn test, rollar/audit, dizayn tizimi) |
+| `feature/xprinter-receipts` | `main` ichida (80mm chek) |
+| `feature/opening-debts` | `main` ichida; shoxda "ahead 2" ko'rinishi squash-merge qoldig'i (farq: 2 qatorli tugma, `main`da yangiroq) |
+| `feature/telegram-tariffs-agent` | `main` ichida |
+| `feature/platform-control` | `main` ichida |
+
+Ko'chirish uchun tugallanmagan ish topilmadi.
+
+## 3. Arxitektura xaritasi
+
+- **Stek:** Next.js 16 (App Router, `cacheComponents`), React 19, TypeScript, Tailwind 4, Prisma 6, PostgreSQL, jose JWT (`crm_token`).
+- **Tenant:** har bir jadvalda `centerId`; route'lar `getCurrentUser()` dan `centerId` oladi; tashqi ID'lar `tenant.ts` (`userInCenter`, `groupInCenter`...) bilan tekshiriladi. Mijoz yuborgan `centerId` hech qayerda ishlatilmaydi (tekshirildi: `courses`, `groups`, `finance`, `students/[id]/billing`).
+- **Huquqlar:** 20 bo'lim × 4 amal matritsasi (`access-core.ts`), `can()/getAccess()` (`permissions.ts`), maxsus rollar, `AuditLog`.
+- **Moliya modeli:** balans = to'lovlar (summa + chegirma − qaytarilgan) − faol `Charge` + `ChargeRefund`. Manfiy = qarz. Narx ustuvorligi: `StudentPrice` > `Group.price` > `Course`. `Charge.uniqueKey` UNIQUE takror hisobni to'sadi. Avtomatik hisoblash `BILLING_AUTO_CHARGE=1` bo'lgandagina (hozir o'chiq).
+- **Chek:** `Receipt` (markaz ichida ketma-ket raqam, JSON nusxa), 80mm brauzerdan chop etiladi.
+- **Ish haqi:** `SalaryRate` (4 tur), jonli hisob `salary.ts` + `salary-service.ts`, to'lov `Expense(SALARY, salaryMonth)`.
+- **Xabarlar:** `MessageRule/Template/Log` (Eskiz SMS + Telegram), `dedupeKey` UNIQUE, `SMS_DRY_RUN`.
+- **Autentifikatsiya route'lari:** barcha himoyalangan route'lar auth yordamchisidan o'tadi (`getCurrentUser`, `requireMessagesUser`, `requireAiChatUser`, `requireCenterAdmin`, `currentExamUser`, `canEnterOpeningDebts`). Autentifikatsiyasiz ochiq faqat: login/register/forgot/reset, Google/Telegram kirish, webhook'lar (maxfiy kalit bilan), cron (`CRON_SECRET`), `content/media/[id]/[token]` (token bilan). `exams/*` va `social/link-code` ichki ruxsatlari REQUIRES VERIFICATION (alohida tekshiriladi).
+- **Hajm:** 75 API route, 28 sahifa, 56 komponent, 62 lib fayl, 54 Prisma model/enum.
+
+## 4. Topilgan xato va xavflar
+
+Har bir band kod dalili bilan. Jiddiylik: **Y** yuqori, **O** o'rta, **P** past.
+
+| # | Jiddiylik | Belgi | Tavsif | Dalil |
+| --- | --- | --- | --- | --- |
+| F-01 | Y | BUG | To'lov formasi server xatosini yutadi: 409 (takror), 400 (tekshiruv), 403, 500 da foydalanuvchi hech narsa ko'rmaydi, modal ochiq qoladi, takror bosish xavfi | `FinanceManager.tsx` `handleAddPayment`: `if (res.ok) {...}`, `else` yo'q |
+| F-02 | Y | BUG/RISK | `Group.price` kurs narxini **ovozsiz** bosib o'tadi. API `0…2 000 000 000` oralig'idagi har qanday butun sonni qabul qiladi, formada ming ajratgich, kursdan meros narx va ogohlantirish yo'q. `260` kiritilsa, 260 000 so'mlik kurs uchun oyiga **260 so'm** hisoblanadi. 260000 (kurs) va 260 (guruh) kuzatuvining eng ehtimoliy sababi | `billing.ts` `resolvePricing`, `parseGroupPricing`; `GroupsManager.tsx` forma `type: 'number'`, karta narx manbasini ko'rsatmaydi |
+| F-03 | Y | BUG | To'lovni **qattiq o'chirish** mumkin (`DELETE /api/finance?type=payment`). Pul yozuvi yo'qoladi, chek `paymentId=NULL` bo'lib qoladi, daromad orqaga qarab o'zgaradi. "Asl tranzaksiyani o'chirma" qoidasiga zid | `finance/route.ts` `DELETE`; `Receipt.payment onDelete: SetNull` |
+| F-04 | Y | NEEDS REFACTORING | To'lov summasi/chegirma/oy/usul/o'quvchi joyida tahrirlanadi (audit bor, lekin chek nusxasi eski qiymatda qoladi: chek ≠ to'lov) | `finance/route.ts` `PATCH` |
+| F-05 | O | BUG | Qaytarish bitta yig'indi: `Payment.refundedAmount/refundedAt/refundNote` ustiga yoziladi. Ko'p bosqichli qisman qaytarishda tarix (vaqt, sabab, xodim) yo'qoladi; qaytarish cheki yo'q; `refundPayment` o'qish-so'ng-yozish (qulf/tranzaksiyasiz), parallel qaytarishda yangilanish yo'qolishi mumkin | `billing-service.ts` `refundPayment` |
+| F-06 | O | BUG | Takror to'lovdan himoya "tekshir-so'ng-yoz" (atomik emas) va faqat "bir kunda bir xil summa/usul/oy". Idempotentlik kaliti yo'q: parallel ikki so'rov o'tib ketishi mumkin; aksincha, bir kunda ikki xil maqsadli bir xil summa noto'g'ri 409 oladi | `finance/route.ts` `POST` |
+| F-07 | O | BUG/NEEDS REFACTORING | "Sof foyda" asoslari aralash: daromad `forMonth` bo'yicha, xarajat `spentAt` bo'yicha; qaytarish asl to'lov oyidan ayriladi (qaytarilgan sanada emas). Kassa oqimi va hisoblangan (accrual) foyda ajratilmagan. To'lovlar ro'yxati `take:100`, jami esa hammasidan | `finance/route.ts` `GET` |
+| F-08 | O | MISSING | To'lov maqsadi (o'qish/kitob/imtihon...), Uzum va maxsus usul, bo'lib to'lash, chegirma sababi yo'q (`PaymentMethod` enum 5 qiymat) | `schema.prisma` `Payment`, enum |
+| F-09 | P | PARTIALLY | `Payment`da `createdById` va `createdAt` yo'q; kassir faqat chek nusxasi/auditda | `schema.prisma` |
+| F-10 | O | RISK | To'lov formasida birinchi o'quvchi avtomatik tanlanadi (`setStudentId(prev => prev \|\| students[0].id)`), qidiruv yo'q, izoh (`notes`) yuborilmaydi: noto'g'ri o'quvchiga to'lov yozish xavfi | `FinanceManager.tsx` `applyFinance`, `handleAddPayment` |
+| F-11 | O | NEEDS REFACTORING | Mijoz tomonidagi `effectivePricing` server `resolvePricing`ni takrorlaydi (ikki manba) | `GroupsManager.tsx` |
+| F-12 | O | NEEDS REFACTORING | Dars kunlari faqat 3 tayyor naqsh (Du-Chor-Ju / Se-Pay-Sha / Har kuni = Du–Sha); yakshanba tanlanmaydi; bitta boshlanish/tugash vaqti | `schedule.ts` `DAY_OPTIONS`; `Group` modeli |
+| F-13 | P | RISK | Guruh narxi `0` API orqali qabul qilinadi → guruh jim tekin bo'lib qoladi (avtomatik hisob `amount<=0` ni o'tkazib yuboradi) | `parseGroupPricing`, `ensureMonthly` |
+| F-14 | P | RISK | `debtSummary` har `GET /api/finance`da barcha o'quvchi balansini yig'adi (O(N)); hozircha yetarli, katta markazda sekinlashadi | `billing-service.ts` |
+| F-15 | P | RISK | Eski qarz (`OPENING`) kalendar oy tushumi emas, lekin hisobot qoidasi hujjatlashtirilmagan | `opening-debt.ts` |
+
+## 5. Imkoniyatlar bo'yicha tasnif
+
+### Phase 1 — Moliyaviy to'g'rilik
+| Imkoniyat | Belgi | Izoh |
+| --- | --- | --- |
+| Narx konveyeri (Kurs/Guruh/Shaxsiy) | IMPLEMENTED | `resolvePricing`, `billing.test.ts` |
+| Hisob surati (unitPrice, priceSource, amount) | IMPLEMENTED | `Charge` ustunlari, o'zgartirilmaydi |
+| Takror avtomatik hisobdan himoya | IMPLEMENTED | `Charge.uniqueKey` UNIQUE, testlangan |
+| 260000 va 260 farqini tekshirish | BUG (F-02) | Production ma'lumotisiz sababi qat'iy isbotlanmaydi; kod yo'li aniq |
+| Narx manbasi belgisi (COURSE/GROUP/PERSONAL) | PARTIALLY | `Charge.priceSource` bor; guruh ro'yxati/formasida ko'rsatilmaydi |
+| Guruh formasida kurs narxini ko'rsatish | MISSING | faqat "Bo'sh — kurs narxi" |
+| Aniq shaxsiy narx boshqaruvi | PARTIALLY | `StudentPrice` (PRICE/PERCENT/AMOUNT) profilda bor |
+| Yozish paytida ming ajratgich | MISSING | barcha pul maydonlari `type=number` |
+| Katta farq ogohlantirishi | MISSING | |
+| Narx o'zgarishi tarixi (oldingi, yangi, sana, kim, sabab) | PARTIALLY | `AuditLog` before/after bor; tuzilgan tarix va sabab yo'q |
+| Mijoz/server narx qoidalari bir xil | NEEDS REFACTORING | F-11 |
+| Moliyaviy reconciliation hisoboti | MISSING | |
+| Ikki marta hisoblamaslik (daromad/hisob/chegirma/qaytarish/qarz) | REQUIRES VERIFICATION | testlar yoziladi (Phase 1) |
+| Kassa oqimi va hisoblangan foydani ajratish | MISSING | F-07 |
+
+### Phase 2 — To'lovlar
+| Imkoniyat | Belgi |
+| --- | --- |
+| To'lov oynasi: qidiruv (ism/telefon/ID) | MISSING (oddiy select) |
+| Rasm, balans, qarz, guruh/kurs ko'rsatish | MISSING (foto maydoni ham yo'q) |
+| Sana/vaqt, hisob davri tanlash | PARTIALLY (`forMonth` mavjud, oynada tanlanmaydi; `paidAt` faqat hozir) |
+| Chegirma + sabab | PARTIALLY (chegirma bor, sabab yo'q) |
+| Usullar: Naqd, Karta, Click, Payme, Bank o'tkazma | IMPLEMENTED |
+| Usullar: Uzum, maxsus | MISSING |
+| Maqsadlar (o'qish, kitob, imtihon, ro'yxat...) | MISSING |
+| Bo'lib to'lash (split) | MISSING |
+| Guruh/hisobga taqsimlash | MISSING (balans modeli bitta hovuz: loyiha qarori, tarixiy to'lovlar taqsimlanmagan holda saqlanadi) |
+| Qisman/to'liq qaytarish tarixi, qaytarish cheki | BUG/MISSING (F-05) |
+| Avto-chop | IMPLEMENTED (Xprinter) |
+| Chek oldindan ko'rish, "keyingi balans" | MISSING |
+| Asl tranzaksiyani o'chirmaslik | BUG (F-03) |
+
+### Phase 3 — O'quvchilar bo'limi
+| Imkoniyat | Belgi |
+| --- | --- |
+| Ro'yxat, qidiruv, filtr | PARTIALLY (`UsersManager`, umumiy foydalanuvchilar sahifasi) |
+| Profil (balans, to'lov, hisob, muzlatish, narx, a'zolik) | PARTIALLY (`StudentProfile`, moliya yo'nalishida; 15 yorliqli profil yo'q) |
+| Jins, foto, manzil, ko'p vasiy, teglar, maxsus maydonlar | MISSING (`User`da faqat `birthDate`; ota-ona hisoblari `ParentStudent` orqali = qisman vasiy) |
+| Guruhga qo'shish/ko'chirish | IMPLEMENTED (`enrollStudent`, `transferStudent`) |
+| Muzlatish/davom ettirish | IMPLEMENTED (guruh bo'yicha `GroupFreeze`) |
+| Filialga ko'chirish | REQUIRES VERIFICATION |
+| Chegirma | IMPLEMENTED (`StudentPrice`) |
+| Shartnoma, kirish kartasi | MISSING |
+| Arxivlash/tiklash | PARTIALLY (`isActive`; markaziy arxiv yo'q) |
+| Hisob faolligi ≠ ro'yxat holati | PARTIALLY |
+
+### Phase 4 — Guruhlar va jadval
+| Imkoniyat | Belgi |
+| --- | --- |
+| Istalgan hafta kunlari (yakshanba ham) | NEEDS REFACTORING (F-12) |
+| Kun bo'yicha alohida vaqt | MISSING |
+| Boshlanish/tugash sanasi, sig'im/bandlik, kutish ro'yxati | MISSING |
+| Yordamchi o'qituvchi | MISSING |
+| Xonalar | IMPLEMENTED (`Room`, `CoursesRoomsManager`) |
+| O'qituvchi/xona to'qnashuvi | IMPLEMENTED (`checkGroupRules`) |
+| O'quvchi to'qnashuvi, bayramlar | MISSING |
+| Bekor/ko'chirilgan/almashtirilgan/qo'shimcha/qoplash darsi | MISSING (`LessonSession`da faqat sana, mavzu, uy vazifasi) |
+| Kalendar, jadval ko'rinishlari | MISSING (REQUIRES VERIFICATION: davomat sahifasi sana tanlaydi) |
+| Guruh profili yorliqlari, nusxalash, bitiruv | MISSING (arxivlash bor) |
+
+### Phase 5 — Kengaytirilgan hisoblash
+| Imkoniyat | Belgi |
+| --- | --- |
+| Kalendar oy, darsbay, paket (yangilanish) | IMPLEMENTED |
+| Oy o'rtasida qo'shilish (proporsiya), muzlatish, kelmagan dars qoidasi | IMPLEMENTED |
+| Har 30 kun, ko'p oylik, choraklik, yillik, maxsus oraliq, to'lov kuni, imtiyozli kun | MISSING |
+| Hisoblash oldindan ko'rish | MISSING (REQUIRES VERIFICATION: `RunChargesButton` darhol ishlaydi) |
+| Idempotent / auditlanadigan | IMPLEMENTED (uniqueKey, audit) |
+| Tranzaksiyali | PARTIALLY (qaytarish `FOR UPDATE` tranzaksiyada; hisob yaratish alohida) |
+| Fon ishlari monitoringi va qayta urinish | MISSING (cron JSON qaytaradi, jadval yo'q) |
+
+### Phase 6 — Qarzdorlar CRM
+| Imkoniyat | Belgi |
+| --- | --- |
+| Aloqa holati va izoh | PARTIALLY (`DebtorNote`, har o'quvchiga bitta, tarix yo'q) |
+| Mas'ul menejer, va'da sanasi, tarix | MISSING |
+| Qarz yoshi (1–7, 8–15, 16–30, 31–60, 60+) | MISSING |
+| Ommaviy SMS/Telegram qarzdorlarga | PARTIALLY (xabarlar auditoriyasi) |
+| Takror eslatmadan himoya | IMPLEMENTED (`dedupeKey`) |
+
+### Phase 7–8 — Savdo CRM, sinov darslari
+| Imkoniyat | Belgi |
+| --- | --- |
+| Lid ro'yxati, holatlar (NEW/CONTACTED/TRIAL/ENROLLED/LOST), manbalar | PARTIALLY (qat'iy enum, sozlanmaydi) |
+| Maxsus bosqich/manba, Kanban (drag-drop), teg, eslatma, timeline | MISSING |
+| Takror lidni aniqlash | REQUIRES VERIFICATION |
+| Yo'qotish sababi, arxiv, UTM, ommaviy forma, qabul API | MISSING |
+| Sinov dars moduli, konversiya | MISSING (faqat `TRIAL` holati) |
+| AI agent (Telegram/Instagram/Facebook) | IMPLEMENTED (takrorlanmaydi) |
+
+### Phase 9–10 — Tahlil va hisobotlar
+| Imkoniyat | Belgi |
+| --- | --- |
+| Rolga xos bosh sahifalar | PARTIALLY (5 ta dashboard komponenti + admin bosh sahifa) |
+| Yorliqlar (Umumiy/Moliya/Savdo/Ta'lim/Jadval/Xodimlar), metrika ta'rifi, oldingi davr, drill-down, filial filtri | MISSING |
+| Excel eksport: o'quvchi, o'qituvchi, ota-ona, lid, moliya, davomat | PARTIALLY |
+| 24 hisobot turi, bosib chiqarish | MISSING |
+
+### Phase 11–12 — Imtihon, vazifalar
+| Imkoniyat | Belgi |
+| --- | --- |
+| Onlayn test (bo'limlar, urinishlar, avto baho) | IMPLEMENTED |
+| Oflayn ko'p mezonli imtihon, vazn, reyting, Excel baho import/eksport, ota-onaga xabar | MISSING |
+| Xodim vazifalari (Kanban, takroriy, izoh, fayl, KPI) | MISSING (`DirectorOrder`/`KpiRecord` boshqa vazifa) |
+
+### Phase 13–16 — Mini App, o'yinlashtirish, kutubxona, hujjatlar
+| Imkoniyat | Belgi |
+| --- | --- |
+| Telegram Mini App (initData tekshiruvi) | MISSING (bot bor, WebApp yo'q) |
+| Ballar, tangalar, reyting, nishonlar, sovg'a do'koni | MISSING |
+| Kutubxona (katalog, nusxa, qarz berish, QR) | MISSING |
+| Hujjat generatori (58mm/80mm/A5/A4/PDF, QR, ketma-ket raqam) | PARTIALLY (faqat 80mm chek, ketma-ket raqam bor) |
+
+### Phase 17–19 — Arxiv/sozlamalar, aloqa, UI/UX
+| Imkoniyat | Belgi |
+| --- | --- |
+| Markaziy arxiv, maxsus maydonlar, sabablar ro'yxati, saqlash paneli | MISSING |
+| Faollik tarixi | IMPLEMENTED (`AuditLog`) |
+| Integratsiya holati, xabar monitoringi | PARTIALLY |
+| Trigger/shablon/SMS hisoblagich/takror himoyasi/sinov rejimi | IMPLEMENTED |
+| Yetkazish holati, qayta urinish, jim soatlar | PARTIALLY / MISSING |
+| Yon panel guruhlari, Ctrl+K, breadcrumb, ommaviy amallar | MISSING (yon panel ~20 elementli tekis ro'yxat) |
+| Skeleton, yorug'/qorong'i rejim | IMPLEMENTED |
+| Mobil, kirish imkoniyati | PARTIALLY |
+
+### Phase 20 — Test va yetkazib berish
+Mavjud: 21 test fayli, 214 sof-mantiq testi. Yo'q: DB bilan integratsiya testlari, tenantlar o'rtasida ajratish testlari, parallellik (concurrency) testlari. Bular har bosqichda izolyatsiyalangan bazada qo'shiladi.
+
+## 6. Sxema ehtiyojlari (faqat qo'shimcha)
+
+Phase 1: `PriceChange` (narx o'zgarishi tarixi). Phase 2: `PaymentRefund`, `Payment` ga nullable `createdById`, `purpose`, `methodLabel`, `discountReason`, `idempotencyKey` (UNIQUE nullable), `voidedAt/By/Reason`; `PaymentMethod` enumiga `UZUM`, `OTHER`. Keyingi bosqichlar jadvallari tegishli bosqichda qo'shiladi. Hech bir mavjud ustun o'chirilmaydi yoki turi o'zgartirilmaydi.
