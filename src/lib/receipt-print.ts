@@ -1,4 +1,5 @@
 import { buildReceiptHtml, type ReceiptSnapshot } from '@/lib/receipt-core';
+import { printHtml } from '@/lib/print-html';
 
 export interface PrintableReceipt {
   id: string;
@@ -21,42 +22,6 @@ export function getAutoReceipt(): boolean {
 
 export function setAutoReceipt(on: boolean) {
   window.localStorage.setItem(AUTO_KEY, on ? '1' : '0');
-}
-
-/**
- * Chekni ko'rinmas iframe ichida chop etadi. Chrome --kiosk-printing bilan ochilgan
- * bo'lsa, dialogsiz to'g'ridan-to'g'ri asosiy printerga (Xprinter) chiqadi.
- */
-function printHtml(html: string): Promise<void> {
-  return new Promise((resolve) => {
-    const iframe = document.createElement('iframe');
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.tabIndex = -1;
-    iframe.style.cssText = 'position:fixed;left:-10000px;top:0;width:80mm;height:200mm;border:0';
-    document.body.appendChild(iframe);
-    const win = iframe.contentWindow;
-    const doc = iframe.contentDocument;
-    if (!win || !doc) {
-      iframe.remove();
-      resolve();
-      return;
-    }
-    doc.open();
-    doc.write(html);
-    doc.close();
-    const done = () => {
-      setTimeout(() => iframe.remove(), 1000);
-      resolve();
-    };
-    setTimeout(() => {
-      try {
-        win.focus();
-        win.print();
-      } finally {
-        done();
-      }
-    }, 300);
-  });
 }
 
 export async function printReceipt(r: PrintableReceipt): Promise<void> {

@@ -19,6 +19,10 @@ const ALLOWED_UNFILTERED: Record<string, { count: number; why: string }> = {
   'lib/finance-report-service.ts': { count: 1, why: "yaxlitlik tekshiruvi: barcha qatorlar (jumladan bekor qilinganlar)" },
   'lib/payment-service.ts': { count: 9, why: "id/batch bo'yicha qidiruv; holat (bekor/qaytarilgan) alohida tekshiriladi" },
   'lib/receipts.ts': { count: 4, why: "id/batch bo'yicha: chek shu to'lov(lar)ga tegishli" },
+  'lib/student-tabs-service.ts': {
+    count: 1,
+    why: "faoliyat tarixi: bekor qilingan to'lovlarning jurnali ham ko'rinadi (faqat id olinadi, summa hisoblanmaydi)",
+  },
 };
 
 const READS = /\b(?:prisma|tx)\.payment\.(findMany|findFirst|findFirstOrThrow|findUnique|aggregate|groupBy|count)\s*\(/g;

@@ -871,7 +871,7 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
                   </td>
                   <td className="px-4 py-3">
                     {r.studentId && r.recipientType === 'STUDENT' ? (
-                      <Link href={`/dashboard/users/${r.studentId}`} className="font-medium text-fg hover:text-primary-ink hover:underline">
+                      <Link href={`/dashboard/students/${r.studentId}`} className="font-medium text-fg hover:text-primary-ink hover:underline">
                         {r.recipientName}
                       </Link>
                     ) : (

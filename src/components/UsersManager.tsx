@@ -452,7 +452,7 @@ export default function UsersManager({
                   >
                     <td className="px-5 py-3.5 font-medium text-fg">
                       {u.role === 'STUDENT' ? (
-                        <Link href={`/dashboard/users/${u.id}`} className="hover:text-primary-ink hover:underline">
+                        <Link href={`/dashboard/students/${u.id}`} className="hover:text-primary-ink hover:underline">
                           {u.fullName}
                         </Link>
                       ) : (

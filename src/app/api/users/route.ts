@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
 import { getAccess, rolesUserCanManage } from '@/lib/permissions';
@@ -11,6 +11,35 @@ import { isValidBirthDate } from '@/lib/sms-core';
 import { todayYmd } from '@/lib/billing-service';
 import { limitBlock } from '@/lib/plan-service';
 import { ensureStudentCodesSafe } from '@/lib/student-code';
+import { generatePassword } from '@/lib/login-card';
+import { validateCustomValues } from '@/lib/custom-fields';
+import { listFieldDefs } from '@/lib/student-service';
+import { parseGuardianInput, parseProfilePatch } from '@/lib/student-profile';
+
+/** O'quvchi yaratishdagi ixtiyoriy profil maydonlari (eski forma yubormaydi) */
+type StudentCreateExtras = {
+  gender?: string | null;
+  phone2?: string | null;
+  address?: string | null;
+  school?: string | null;
+  gradeLevel?: string | null;
+  shift?: string | null;
+  registeredOn?: string | null;
+  tags?: string[];
+  studentStatus?: 'ACTIVE' | 'TRIAL';
+  customFields?: Prisma.InputJsonObject;
+};
+
+type GuardianRow = {
+  centerId: string;
+  fullName: string;
+  relation: string;
+  phone: string | null;
+  phone2: string | null;
+  workplace: string | null;
+  notes: string | null;
+  isPrimary: boolean;
+};
 
 export async function GET() {
   const currentUser = await getCurrentUser();
@@ -90,8 +119,10 @@ export async function POST(req: NextRequest) {
     if (!phoneCheck.ok) return NextResponse.json({ error: phoneCheck.error }, { status: 400 });
     const rawPhone = phoneCheck.value;
     const rawEmail = body.email ? String(body.email).trim().toLowerCase() : null;
-    const password = String(body.password || '');
     const role = body.role as Role;
+    // O'quvchi uchun parolni tizim o'zi yaratishi mumkin (kirish kartasi): u faqat shu javobda qaytadi
+    const generated = role === 'STUDENT' && body.generatePassword === true;
+    const password = generated ? generatePassword() : String(body.password || '');
     const branchId = body.branchId ? String(body.branchId) : currentUser.branchId;
 
     if (!fullName || fullName.length < 2) {
@@ -127,6 +158,62 @@ export async function POST(req: NextRequest) {
         { error: 'Tanlangan filial topilmadi' },
         { status: 400 }
       );
+    }
+
+    // Tug'ilgan sana (ixtiyoriy, barcha rollar uchun)
+    let birthDate: string | null = null;
+    if (body.birthDate !== undefined && body.birthDate !== null && body.birthDate !== '') {
+      if (!isValidBirthDate(body.birthDate, todayYmd())) {
+        return NextResponse.json({ error: "Tug'ilgan sanani to'g'ri kiriting" }, { status: 400 });
+      }
+      birthDate = body.birthDate;
+    }
+
+    // O'quvchi profili (ixtiyoriy maydonlar): eski forma ularni yubormaydi va avvalgidek ishlaydi
+    const studentData: StudentCreateExtras = {};
+    const guardianRows: GuardianRow[] = [];
+    if (role === 'STUDENT') {
+      const profile = parseProfilePatch(body, todayYmd());
+      if (!profile.ok) return NextResponse.json({ error: profile.error }, { status: 400 });
+      Object.assign(studentData, profile.data);
+      if (body.studentStatus !== undefined) {
+        if (body.studentStatus !== 'ACTIVE' && body.studentStatus !== 'TRIAL') {
+          return NextResponse.json({ error: "Yangi o'quvchi holati: o'qiyapti yoki sinov" }, { status: 400 });
+        }
+        studentData.studentStatus = body.studentStatus;
+      }
+      // Qo'shimcha maydonlar yuborilgan bo'lsa tekshiriladi (majburiylari ham)
+      if (body.customFields !== undefined) {
+        const v = validateCustomValues(await listFieldDefs(currentUser.centerId), body.customFields, {}, 'create');
+        if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
+        studentData.customFields = v.data as Prisma.InputJsonObject;
+      }
+      const rawGuardians: unknown[] = Array.isArray(body.guardians) ? body.guardians : body.guardian ? [body.guardian] : [];
+      if (rawGuardians.length > 5) {
+        return NextResponse.json({ error: "Yaratishda ko'pi bilan 5 ta ota-ona kontakti qo'shiladi" }, { status: 400 });
+      }
+      for (const raw of rawGuardians) {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          return NextResponse.json({ error: "Ota-ona ma'lumoti noto'g'ri" }, { status: 400 });
+        }
+        const g = parseGuardianInput(raw as Record<string, unknown>, { partial: false });
+        if (!g.ok) return NextResponse.json({ error: g.error }, { status: 400 });
+        guardianRows.push({
+          centerId: currentUser.centerId,
+          fullName: g.data.fullName ?? '',
+          relation: g.data.relation ?? 'OTHER',
+          phone: g.data.phone ?? null,
+          phone2: g.data.phone2 ?? null,
+          workplace: g.data.workplace ?? null,
+          notes: g.data.notes ?? null,
+          isPrimary: false,
+        });
+      }
+      // Bitta asosiy kontakt: aniq belgilangani, bo'lmasa birinchisi
+      if (guardianRows.length > 0) {
+        const marked = (rawGuardians as Array<Record<string, unknown>>).findIndex((g) => g.isPrimary === true);
+        guardianRows[marked >= 0 ? marked : 0].isPrimary = true;
+      }
     }
 
     if (role !== 'PARENT') {
@@ -165,6 +252,9 @@ export async function POST(req: NextRequest) {
         email: rawEmail || null,
         passwordHash,
         role,
+        birthDate,
+        ...studentData,
+        ...(guardianRows.length > 0 ? { guardians: { create: guardianRows } } : {}),
       },
       select: {
         id: true,
@@ -200,9 +290,15 @@ export async function POST(req: NextRequest) {
         email: newUser.email,
         role: newUser.role,
         branchId: branchId || null,
+        ...(newUser.role === 'STUDENT'
+          ? { studentStatus: studentData.studentStatus ?? 'ACTIVE', guardianCount: guardianRows.length }
+          : {}),
       },
     });
-    return NextResponse.json({ user: { ...newUser, studentCode } }, { status: 201 });
+    return NextResponse.json(
+      { user: { ...newUser, studentCode }, ...(generated ? { initialPassword: password } : {}) },
+      { status: 201, ...(generated ? { headers: { 'Cache-Control': 'no-store' } } : {}) }
+    );
   } catch (error) {
     console.error('Create user error:', error);
     return NextResponse.json(

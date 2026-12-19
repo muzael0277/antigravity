@@ -2,6 +2,28 @@
 
 Yangi yozuvlar tepaga qo'shiladi. Har bosqich alohida commit.
 
+## Phase 3 — O'quvchilar bo'limi (2026-12-19)
+
+**Muammo.** O'quvchilar umumiy foydalanuvchilar jadvalida edi; profil faqat moliya ko'rinishida bo'lib, jins, surat, manzil, bir nechta vasiy, teg, qo'shimcha maydon, shartnoma va kirish kartasi yo'q edi. Arxivlash faqat hisobni o'chirib qo'yish edi (kirish huquqi bilan aralashgan), muzlatishni sanadan davom ettirib bo'lmasdi.
+
+**Yangi:**
+- **O'quvchilar** sahifasi: qidiruv (ism, telefon, ID, teg), 9 filtr sonlari bilan (Hammasi, O'qiyotganlar, Guruhsiz, Sinov, Muzlatilgan, Chegirmali, Qarzdorlar, Bitirganlar, Arxiv), filial/teg/tartib, sahifalash, Excel, qo'shimcha maydonlar sozlash, yaratish oynasi (parolni tizim yaratadi va kartani darhol chop etish mumkin).
+- **Profil, 15 bo'lim:** Umumiy, Guruhlar, Davomat, Baholar, Uy vazifalari, Imtihonlar, Onlayn testlar, To'lovlar va hisoblar, Chegirmalar, Hujjatlar, Ballar va tangalar, Kutubxona, Xabarlar, Faoliyat tarixi, Izohlar. Ko'rinish huquqqa qarab serverda; Imtihonlar/Ballar/Kutubxona hozircha halol izoh bilan turadi. To'lovlar va Chegirmalar mavjud moliya kartochkasini ishlatadi (mantiq takrorlanmadi).
+- **Amallar:** to'lov qabul qilish, guruhga qo'shish, boshqa guruhga ko'chirish, guruhdan chiqarish, boshqa filialga ko'chirish, muzlatish, a'zolikni davom ettirish, chegirma, shartnoma yaratish va chop etish (A4), kirish kartasini chop etish (90×58), o'quv holatini o'zgartirish, arxivlash (sabab majburiy), tiklash.
+- **Akademik holat va hisob faolligi mustaqil:** holat (`StudentStatus`) o'zgarsa kirish huquqi o'zgarmaydi; hisobni faolsizlantirish alohida (arxivlash huquqi bilan).
+- **Ota-onalar:** bir nechta kontakt, asosiy belgi; bog'langan ota-ona hisoblari ko'rinadi. **Izohlar:** mahkamlash, muallif/moderator huquqi. **Hujjatlar:** fayl yuklash (PDF/rasm/Word, 5 MB, tarkibi tekshiriladi), raqamli shartnoma (SH-YYYY-NNNN, markaz bo'yicha ketma-ket).
+- `POST /api/students/{id}/billing` `resumeFreeze`; `GET /api/students/{id}/group-options`.
+- Umumiy `printHtml` (`src/lib/print-html.ts`): chek, kirish kartasi va shartnoma bitta mexanizm.
+- Menyuga "O'quvchilar"; `/dashboard/users/{id}` yangi profilga yo'naltiriladi; eski havolalar (Moliya, Qarzdorlar, Guruhlar, Xabarlar, Foydalanuvchilar) yangilandi.
+
+**O'zgargan (orqaga moslik):** `/api/users` POST ixtiyoriy profil maydonlari va `generatePassword` ni qabul qiladi (eski so'rovlar ishlaydi); guruhga o'quvchi qo'shishda arxivdagi o'quvchi 409 qaytaradi; to'lov qidiruvida telefon bo'yicha qidiruv kamida 3 raqamda ishlaydi.
+
+**Sxema (faqat qo'shimcha):** enum `StudentStatus`; `users` ga `gender`, `phone2`, `address`, `school`, `grade_level`, `shift`, `registered_on`, `photo_path`, `student_status` (standart ACTIVE), `status_changed_at`, `status_reason`, `tags`, `custom_fields`; jadvallar `student_guardians`, `student_notes`, `custom_field_defs`, `student_documents`. `db push` `--accept-data-loss`siz.
+
+**Tuzatildi:** tab endpointlarida o'qituvchi doirasi, `isCalendarYmd`, parallel arxivlashda P2025, to'lov qidiruvida ismdagi raqam.
+
+**Tekshiruv:** 433 birlik testi, 408 + 156 + 91 HTTP tekshiruv, brauzer ssenariylari. Tafsilot: `EXXO_TEST_RESULTS.md`.
+
 ## Phase 2 — To'lovlar: qidiruv, bo'lib to'lash, maqsad, qaytarish tarixi, bekor qilish (2026-12-19)
 
 **Muammo.** To'lov formasi server xatosini yutardi (F-01) va birinchi o'quvchini o'zi tanlardi (F-10). To'lovni qattiq o'chirish va joyida tahrirlash mumkin edi, chek esa eski qiymatda qolardi (F-03, F-04). Qaytarish bitta yig'indi sifatida ustiga yozilardi, tarixi va cheki yo'q, parallel qaytarishda yangilanish yo'qolishi mumkin edi (F-05). Takror to'lovdan himoya "tekshir-so'ng-yoz" edi (F-06). Uzum, maxsus usul, maqsad, bo'lib to'lash va chegirma sababi yo'q edi (F-08), to'lovni kim kiritgani saqlanmasdi (F-09).

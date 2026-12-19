@@ -185,6 +185,23 @@ Phase 2 da qoldirilganlar: `paidAt` ni qo'lda tanlash (orqa sana), o'quvchi rasm
 | Arxivlash/tiklash | PARTIALLY (`isActive`; markaziy arxiv yo'q) |
 | Hisob faolligi ≠ ro'yxat holati | PARTIALLY |
 
+#### Phase 3 dan keyin (2026-12-19)
+| Imkoniyat | Belgi |
+| --- | --- |
+| Alohida "O'quvchilar" bo'limi (`/dashboard/students`): qidiruv, 9 filtr (sonlari bilan), teg, filial, tartib, sahifalash | TUZATILDI/YANGI |
+| 15 bo'limli profil (`/dashboard/students/[id]`), bo'lim ko'rinishi huquqqa qarab serverda hal qilinadi | YANGI |
+| Jins, surat, manzil, maktab, sinf, smena, ro'yxatdan o'tgan sana, teglar, qo'shimcha maydonlar (`CustomFieldDef`) | YANGI |
+| Bir nechta ota-ona/vasiy kontakti (`StudentGuardian`), asosiy kontakt belgisi | YANGI |
+| Izohlar (`StudentNote`), hujjatlar va raqamli shartnoma (`StudentDocument`, SH-YYYY-NNNN) | YANGI |
+| Kirish kartasi (bir martalik yangi parol yoki faqat login) | YANGI |
+| O'quv holati (`StudentStatus`) hisob faolligidan (`isActive`) mustaqil; arxivlash sabab bilan, tiklash | YANGI |
+| Guruhga qo'shish/ko'chirish/chiqarish, filialga ko'chirish (tasdiq bilan; moliyaviy tarix o'zgarmaydi) | YANGI (profil ichidan) |
+| A'zolikni davom ettirish (`resumeFreeze`: muzlatishni sanadan tugatish) | YANGI |
+| Arxivdagi o'quvchini guruhga qo'shish taqiqlandi (409) | YANGI |
+| Imtihonlar, ballar va tangalar, kutubxona yorliqlari | HALOL PLACEHOLDER (Phase 11, 14, 15) |
+
+Phase 3 da qoldirilganlar: shartnoma shablonini sozlamalarda tahrirlash va boshqa hujjat shablonlari (Phase 16), ketish sabablari katalogi va markaziy arxiv sahifasi (Phase 17), o'quvchi suratini ro'yxatda yirik ko'rsatish, ommaviy amallar. `UsersManager` (Jamoa va Foydalanuvchilar) o'zgarishsiz qoldi.
+
 ### Phase 4 — Guruhlar va jadval
 | Imkoniyat | Belgi |
 | --- | --- |

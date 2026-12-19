@@ -32,6 +32,7 @@ import {
   Bot,
   Building,
   LifeBuoy,
+  UserRound,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -90,6 +91,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: uz.nav.dashboard,
       icon: LayoutDashboard,
       show: true,
+      soon: false,
+    },
+    {
+      href: '/dashboard/students',
+      label: uz.nav.students,
+      icon: UserRound,
+      show: can('students', 'view'),
       soon: false,
     },
     {

@@ -655,3 +655,34 @@ Tekshiruv: `npm test` (340), `npx tsc --noEmit`, `npx eslint src scripts/integra
 
 Qoldirilgan (Phase 2): `paidAt` ni qo'lda tanlash (orqa sana), o'quvchi rasmi, chek oldindan ko'rish va chekda keyingi balans, to'lovni
 boshqa o'quvchiga ko'chirish, haqiqiy Xprinter'da chop etish (REQUIRES VERIFICATION), xarajat/oylik formalaridagi pul maydoni (Phase 19).
+
+### Phase 3 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **Akademik holat (`User.studentStatus`) va hisob faolligi (`User.isActive`) mustaqil.** Holatni faqat `changeStudentStatus` (`student-service.ts`,
+  `POST /api/students/[id]/status`) o'zgartiradi; kirish huquqini `/api/users` PATCH `isActive` boshqaradi. Arxivlash va bitirish uchun avval
+  guruhlardan chiqish kerak (`leaveGroups: true` mavjud `leaveGroup` orqali hisoblarni to'g'rilaydi). Arxivlash sabab talab qiladi.
+- **O'quvchi ID'si (`studentCode`) hech qachon o'zgartirilmaydi**; kirish uchun faqat telefon yoki email.
+- **Profil ma'lumotlari:** asosiy (ism, telefon, email, tug'ilgan sana, `isActive`) mavjud `/api/users` PATCH orqali, profil maydonlari
+  `/api/students/[id]` PATCH orqali (faqat yuborilgan maydonlar). `students` route'larining hammasi `requireStudent` ishlatadi:
+  `centerId` bilan qidiradi, boshqa markaz o'quvchisi 404.
+- **Bo'limlar:** ro'yxat va huquq jadvali `student-tabs.ts` (`TAB_NEEDS`), server `GET /api/students/[id]` javobida `tabs` beradi, UI shuni
+  ko'rsatadi. Yangi bo'lim qo'shsangiz: `STUDENT_TABS`, `STUDENT_TAB_LABELS`, `TAB_NEEDS`, `StudentProfileView` ga panel va test.
+  Lazy bo'limlar (`/api/students/[id]/tabs/[tab]`) o'qituvchiga faqat o'zi o'qitadigan guruhlar doirasida ma'lumot beradi.
+- **Moliya UI takrorlanmaydi:** To'lovlar va Chegirmalar bo'limlari `StudentProfile` (`embedded`, `view`, `command`, `onChanged`) ni ishlatadi.
+  Profil sarlavhasidagi tugmalar `BillingCommand` orqali oynani ochadi.
+- **A'zolikni davom ettirish** — `resumeFreeze` (`billing-service.ts`), `cancelFreeze` esa muzlatishni butunlay bekor qiladi. Qoida:
+  `EXXO_FINANCE_RULES.md` §5b. Filialga ko'chirish moliyaviy yozuvlarni o'zgartirmaydi.
+- **Chop etish:** `printHtml` (`src/lib/print-html.ts`) bitta mexanizm (chek, kirish kartasi, shartnoma); Phase 16 hujjat generatori shuni kengaytiradi.
+  Kirish kartasidagi parol faqat bitta javobda ko'rinadi, jurnalga va keshga tushmaydi.
+- **Shartnoma raqami** markaz bo'yicha ketma-ket (SH-YYYY-NNNN, `createContractDocument`); shartnomani o'chirish `students: arxivlash` talab qiladi.
+- **Qo'shimcha maydonlar** o'chirilmaydi, faolsizlantiriladi (eski qiymatlar saqlanadi). Qiymatlar `users.custom_fields` JSON'ida.
+- **`prisma db push` cheklovi** (Phase 2 dagi kabi): mavjud jadvalga unique qo'shmang.
+- **Rollback:** sxema faqat qo'shimcha; eski commit'ni qayta build qilmang (`db push` yangi ustun/jadvallarni tashlashga urinadi), Vercel'ning oldingi deploy'iga qayting.
+
+Tekshiruv: `npm test` (433), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase3-students.mjs` (408),
+`phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91); brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
+`next start` bola `next-server` jarayonini ochadi: qayta ishga tushirishdan oldin uni (`pgrep -f next-server`) o'chiring, aks holda eski build bilan test bo'ladi.
+
+Qoldirilgan (Phase 3): shartnoma shablonini sozlamalarda tahrirlash va boshqa hujjat shablonlari (Phase 16), ketish sabablari katalogi va markaziy arxiv (Phase 17),
+Imtihonlar/Ballar/Kutubxona bo'limlari (Phase 11/14/15), ommaviy amallar, ro'yxatda surat. Eslatma: manba kodida ~44 ta "LXCRM" yozuvi qoldi (F-16, Phase 19 da to'liq almashtiriladi).

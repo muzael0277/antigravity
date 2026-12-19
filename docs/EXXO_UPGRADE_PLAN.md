@@ -24,7 +24,7 @@ Ustuvorlik: avval pul to'g'riligi (xatolar F-01…F-07), keyin kassada kundalik 
 | 0 | Audit, hujjatlar, bazaviy tekshiruv | bajarildi |
 | 1 | Narx manbasi, ogohlantirish, ming ajratgich, narx tarixi, kassa va hisoblangan foyda hisoboti, reconciliation | bajarildi (pul maydoni kurs, guruh, shaxsiy narx va Phase 2 da to'lov oynasida; xarajat va oylik formalari keyingilarda) |
 | 2 | To'lov oynasi, usullar/maqsadlar, bo'lib to'lash, qaytarish tarixi va cheki, void (o'chirish o'rniga) | bajarildi (qoldirilgan: `paidAt` ni qo'lda tanlash, o'quvchi rasmi, chek oldindan ko'rish, to'lovni boshqa o'quvchiga ko'chirish) |
-| 3 | O'quvchilar bo'limi | rejalashtirilgan |
+| 3 | O'quvchilar bo'limi: ro'yxat, 15 bo'limli profil, ota-onalar, izoh, hujjat/shartnoma, kirish kartasi, holat, a'zolikni davom ettirish | bajarildi (qoldirilgan: shablon sozlamalari Phase 16, arxiv markazi Phase 17, ommaviy amallar) |
 | 4 | Guruhlar va aqlli jadval | rejalashtirilgan |
 | 5 | Kengaytirilgan hisoblash | rejalashtirilgan |
 | 6 | Qarzdorlar CRM | rejalashtirilgan |
@@ -58,9 +58,20 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_R
 - **Tekshiruv:** `scripts/integration/phase2-payments.mjs` (156 HTTP tekshiruv, parallellik, tenant, ruxsat, Excel); Phase 1 regressiyasi (91) o'tadi.
 - **Qoldirildi:** `paidAt` ni qo'lda tanlash, o'quvchi rasmi, chek oldindan ko'rish va chekda keyingi balans, to'lovni boshqa o'quvchiga ko'chirish, xarajat/oylik formalaridagi pul maydoni (Phase 19), haqiqiy Xprinter'da chop etish (REQUIRES VERIFICATION).
 
+## Bosqich 3 — bajarilgan ishlar
+
+Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_RULES.md`](./EXXO_FINANCE_RULES.md) §5b, natijalar: [`EXXO_TEST_RESULTS.md`](./EXXO_TEST_RESULTS.md).
+
+- **Sof modullar:** `student-profile.ts` (holat o'tishlari, profil/ota-ona/izoh tekshiruvi), `custom-fields.ts`, `student-filters.ts`, `student-tabs.ts` (15 bo'lim, huquq jadvali, davomat/baho hisoblari), `student-documents.ts`, `student-photo.ts`, `contract-template.ts`, `login-card.ts`, `student-print.ts`.
+- **Server:** `student-service.ts`, `student-tabs-service.ts`, `student-http.ts`; `GET /api/students`, `/api/students/[id]` (GET/PATCH), `status`, `transfer-branch`, `guardians`, `notes`, `photo`, `documents`, `login-card`, `tabs/[tab]`, `group-options`, `/api/custom-fields`; `billing` ga `resumeFreeze`.
+- **Interfeys:** `src/components/student/*` (ro'yxat, yaratish oynasi, profil qobig'i, 15 bo'lim, dialoglar), `StudentProfile` (moliya) profil ichiga joylanadi; menyuga "O'quvchilar"; `/dashboard/users/[id]` yangi profilga yo'naltiradi.
+- **Sxema (faqat qo'shimcha):** enum `StudentStatus`; `users` ga 13 ta ixtiyoriy/standart ustun; jadvallar `student_guardians`, `student_notes`, `custom_field_defs`, `student_documents`.
+- **Tekshiruv:** `scripts/integration/phase3-students.mjs` (408 HTTP tekshiruv), Phase 1 (91) va Phase 2 (156) regressiyasi, 433 birlik testi, brauzer tekshiruvi.
+
 ## Qaytarish (rollback)
 
 - Kod: shox commit'larini `git revert` (har bosqich alohida commit bo'lgani uchun alohida qaytariladi).
 - Sxema: faqat qo'shimcha o'zgarishlar bo'lgani uchun eski kod yangi ustun/jadvallarga e'tibor bermaydi; ma'lumot yo'qolmaydi. **Istisno (Phase 2):** bazada `UZUM`/`OTHER` usulli to'lov yoki qaytarish bo'lsa, eski Prisma mijozi uni o'qiy olmaydi: avval `EXXO_FINANCE_RULES.md` §5a dagi SQL bilan ularni `TRANSFER` ga o'tkazing.
 - Tez qaytarish: Vercel'da oldingi muvaffaqiyatli deploy'ga qaytish (qayta build qilinmaydi). Eski commit'ni qayta build qilish `prisma db push` orqali yangi ustun/jadvallarni tashlashga urinadi va ma'lumot bo'lsa rad etadi (build to'xtaydi, ma'lumot saqlanadi): avval sxemani qo'lda qaytaring yoki oldingi deploy'ni tiklang.
+- **Phase 3:** sxema faqat qo'shimcha (yangi enum, ustun va jadvallar), eski kod ularga e'tibor bermaydi. Eski commit'ni qayta build qilish `prisma db push` orqali ularni tashlashga urinadi va ma'lumot bo'lsa rad etadi: tez qaytarish uchun Vercel'ning oldingi deploy'iga qaytish ishlatiladi. Qiymatli ma'lumot (ota-ona kontaktlari, izohlar, hujjatlar, shartnomalar) yangi jadvallarda qoladi.
 - Production'ga chiqarish alohida qaror: avval Preview + izolyatsiyalangan baza, so'ng foydalanuvchi tasdig'i.

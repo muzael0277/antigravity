@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { Prisma, type AttendanceStatus, type LeadStatus } from '@prisma/client';
+import { Prisma, type AttendanceStatus, type LeadStatus, type StudentStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { botForCenter, escapeHtml, sendMessage, type Bot } from '@/lib/telegram';
 import { sendSms } from '@/lib/sms';
@@ -409,6 +409,8 @@ export async function runDailyMessages(centerId: string, ymd: string = todayYmd(
           centerId,
           role: 'STUDENT',
           isActive: true,
+          // Arxivdagi va bitirgan o'quvchilar tabrik xabarini olmaydi (akademik holat hisob faolligidan alohida)
+          studentStatus: { in: ['ACTIVE', 'TRIAL'] as StudentStatus[] },
           birthDate: { not: null },
           ...(md === '02-28' ? {} : { birthDate: { endsWith: `-${md}` } }),
         },
@@ -467,7 +469,12 @@ async function audienceSubjects(centerId: string, a: S.Audience) {
       where: {
         centerId,
         role: 'STUDENT',
-        ...(a.studentStatus === 'ALL' ? {} : { isActive: a.studentStatus === 'ACTIVE' }),
+        // "Faol" — hisobi faol va o'qiyotgan yoki sinovdagi; "Nofaol" — hisobi o'chirilgan yoki bitirgan/arxivdagi
+        ...(a.studentStatus === 'ALL'
+          ? {}
+          : a.studentStatus === 'ACTIVE'
+            ? { isActive: true, studentStatus: { in: ['ACTIVE', 'TRIAL'] as StudentStatus[] } }
+            : { OR: [{ isActive: false }, { studentStatus: { in: ['GRADUATED', 'ARCHIVED'] as StudentStatus[] } }] }),
       },
       select: { id: true },
     });

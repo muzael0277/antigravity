@@ -782,6 +782,38 @@ export async function cancelFreeze(centerId: string, freezeId: string, actorId: 
   await reconcileStudentGroup(centerId, freeze.studentId, freeze.groupId, actorId, freeze);
 }
 
+/**
+ * Muzlatishni `resumeDate` dan tugatish ("davom ettirish"): o'tgan muzlatilgan kunlar muzlatilgan bo'lib qoladi,
+ * `resumeDate` va undan keyingi kunlar yana hisoblanadi (hisoblar qayta o'lchanib, farqi tuzatish yozuvi bilan
+ * yoziladi, eski yozuvlar o'zgarmaydi). Muzlatish hali boshlanmagan bo'lsa (`resumeDate` ≤ boshlanish), u
+ * butunlay bekor qilinadi. Allaqachon tugagan muzlatishni davom ettirib bo'lmaydi.
+ */
+export async function resumeFreeze(centerId: string, freezeId: string, resumeDate: string, actorId: string | null) {
+  const freeze = await prisma.groupFreeze.findFirst({
+    where: { id: freezeId, centerId, cancelledAt: null },
+  });
+  if (!freeze) throw new BillingError('Muzlatish topilmadi', 404);
+  if (resumeDate > freeze.toDate) throw new BillingError('Bu muzlatish allaqachon tugagan', 409);
+  if (resumeDate <= freeze.fromDate) {
+    await cancelFreeze(centerId, freezeId, actorId);
+    return { cancelled: true as const, from: freeze.fromDate, to: freeze.toDate, newTo: null };
+  }
+  const newTo = B.addDays(resumeDate, -1);
+  // Faqat muzlatish hali o'zgarmagan bo'lsa yoziladi: parallel so'rov ikki marta tuzatish yozmasin
+  const done = await prisma.groupFreeze.updateMany({
+    where: { id: freeze.id, centerId, cancelledAt: null, toDate: freeze.toDate },
+    data: { toDate: newTo },
+  });
+  if (done.count === 0) {
+    throw new BillingError("Muzlatish boshqa so'rov tomonidan o'zgartirilgan. Sahifani yangilang", 409);
+  }
+  await reconcileStudentGroup(centerId, freeze.studentId, freeze.groupId, actorId, {
+    fromDate: resumeDate,
+    toDate: freeze.toDate,
+  });
+  return { cancelled: false as const, from: freeze.fromDate, to: freeze.toDate, newTo };
+}
+
 // ---------------------------------------------------------------------------
 // Balans
 // ---------------------------------------------------------------------------

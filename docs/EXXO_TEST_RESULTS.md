@@ -105,3 +105,24 @@ Qamrov (156 tekshiruv):
 - Parallellik testi bitta Next jarayonida (6 parallel so'rov); himoya DB darajasida (advisory lock, UNIQUE indekslar, shartli `UPDATE`), shuning uchun jarayonlar soniga bog'liq emas, lekin bir nechta serverless nusxa bilan alohida sinalmagan.
 - Production ma'lumotida mavjud to'lovlar `purpose = TUITION` standart qiymatini oladi (bo'sh bazada va eski shakldagi so'rov bilan tekshirildi); haqiqiy production nusxasida tekshirilmagan (REQUIRES VERIFICATION).
 - Server logida `payment_request_keys` va `payment_refunds` dagi kutilgan unikal cheklov xabarlari (`prisma:error`, P2002) ko'rinadi: kod ularni ushlab, takror so'rov sifatida qayta ishlaydi.
+
+### Phase 3 — o'quvchilar bo'limi
+
+Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanilmagan.
+
+| Tekshiruv | Buyruq | Natija |
+| --- | --- | --- |
+| Birlik testlari | `npm test` | **433 / 433** o'tdi (Phase 2: 340 + 93 yangi: `student-profile`, `custom-fields`, `student-filters`, `student-tabs`, `student-documents`, `student-photo`, `contract-template`, `login-card`, `student-print`) |
+| Tur tekshiruvi | `npx tsc --noEmit` | xatosiz |
+| Lint | `npx eslint src` | xatosiz |
+| Build | `DATABASE_URL=<izolyatsiyalangan> npx next build`, sxema `prisma db push` (`--accept-data-loss`siz) | muvaffaqiyatli; baza sinxron |
+| HTTP integratsiya (Phase 3) | `scripts/integration/phase3-students.mjs` | **408 / 408** o'tdi |
+| HTTP integratsiya (Phase 2 regressiya) | `scripts/integration/phase2-payments.mjs` | **156 / 156** o'tdi |
+| HTTP integratsiya (Phase 1 regressiya) | `scripts/integration/phase1-pricing-report.mjs` | **91 / 91** o'tdi |
+| Brauzer tekshiruvi (Chromium, vaqtinchalik skript, repoga kirmaydi) | `smoke` + `flow` | **33 / 33** o'tdi, brauzer xatolari yo'q |
+
+**HTTP integratsiya qamrovi** (`npm test` ga kirmaydi; baza nomi himoyasi, ikkita markaz, oxirida tozalanadi): ro'yxat va filtr sonlari (to'qqiz filtr), qidiruv, tartib, sahifalash; profil GET/PATCH (faqat yuborilgan maydonlar); qo'shimcha maydonlar (majburiy, faolsiz, SELECT, son, sana); ota-ona kontaktlari (asosiy yagona); izohlar (muallif/moderator huquqi); surat (turini tekshirish, 2 MB); hujjat va shartnoma raqamlari (ketma-ket, parallel); kirish kartasi (yangi parol, sessiyalar bekor, jurnalda parol yo'q); tab ma'lumotlari (o'qituvchi faqat o'z guruhlari); holat o'tishlari, arxivlash (sabab, HAS_GROUPS, parallel so'rovlar), tiklash, hisob faolligi mustaqilligi; filialga ko'chirish (tasdiq, moliya o'zgarmaydi); faoliyat tarixi; `/api/users` kengaytmasi; xabar auditoriyasi; markazlararo izolyatsiya (har bir yo'l 401/404); rol huquqlari. **Phase 3 oxirida qo'shildi (24 ta):** arxivdagi o'quvchini guruhga qo'shish 409; `group-options` (a'zolik belgisi, huquq 403, markazlararo 404, 401); `resumeFreeze` (noto'g'ri sana 400, mavjud emas 404, huquqsiz 403, boshqa markaz 404, sanadan tugatish, qayta tugatish 409, boshlanish kunidan bekor qilish, balans idempotentligi, jurnal).
+
+**Brauzer ssenariylari:** ro'yxat va filtrlar; yaratish oynasi; 15 bo'limning hammasi xatosiz ochiladi; amallar menyusi (9 band); kirish kartasi va shartnoma oynalari; eski `/dashboard/users/{id}` yangi profilga yo'naltiriladi; mobil (390 px) da gorizontal siljish yo'q; profilni tahrirlash (bazada tekshirildi); ota-ona qo'shish; guruhga qo'shish; izoh; arxivlash (guruhdan chiqarish bilan, hisob faol qoldi) va tiklash; yangi o'quvchi yaratish va bir martalik parol.
+
+**Topilgan va tuzatilgan:** (1) tab endpointlarida o'qituvchi doirasi; (2) `isCalendarYmd` (mavjud bo'lmagan sana qabul qilinardi); (3) parallel arxivlashda Prisma P2025; (4) `searchPaymentStudents` ismdagi raqamni telefon deb qidirardi (Phase 2 testi tasodifiy `rand` ga bog'liq bo'lib qolgan edi) — tuzatildi.

@@ -357,6 +357,10 @@ export interface PaymentStudentHit {
 /** Ism, telefon yoki o'quvchi ID'si bo'yicha (faqat shu markaz). Bo'sh so'rov — faol o'quvchilar alifbo tartibida. */
 export async function searchPaymentStudents(centerId: string, rawQuery: string, limit = 20): Promise<PaymentStudentHit[]> {
   const q = rawQuery.trim().slice(0, 80);
+  // Telefon bo'yicha qidiruv: so'rovda kamida 3 ta raqam bo'lsa yoki so'rov faqat raqam/belgilardan iborat bo'lsa.
+  // Aks holda ismdagi bitta raqam ("Karimov 6") telefon raqamlariga tasodifan mos kelib, natijani ifloslantiradi.
+  const digits = q.replace(/[^\d+]/g, '');
+  const phoneSearch = digits.length >= 3 || (digits.length > 0 && /^[\d+\s()-]+$/.test(q));
   const students = await prisma.user.findMany({
     where: {
       centerId,
@@ -365,7 +369,7 @@ export async function searchPaymentStudents(centerId: string, rawQuery: string, 
         ? {
             OR: [
               { fullName: { contains: q, mode: 'insensitive' as const } },
-              { phone: { contains: q.replace(/[^\d+]/g, '') || q } },
+              ...(phoneSearch ? [{ phone: { contains: digits } }] : []),
               { studentCode: { contains: q.toUpperCase().replace(/[\s-]+/g, '') } },
             ],
           }

@@ -105,9 +105,18 @@ export async function POST(
         entityId: enrollment.id,
         summary: `Ko'chirildi: ${student.fullName}, ${group.name} → ${toGroup?.name ?? ''} (${date})`,
         before: { groupId },
-        after: { groupId: toGroupId, date },
+        // studentId faqat `after` da: o'quvchi profilidagi "Faoliyat tarixi" ko'chirishni shu orqali topadi
+        after: { groupId: toGroupId, studentId, date },
       });
       return NextResponse.json({ enrollment, charged }, { status: 201 });
+    }
+
+    // Arxivdagi o'quvchi guruhga qo'shilmaydi: avval profilidan tiklash kerak (holat va hisoblar aralashmasin)
+    if (student.studentStatus === 'ARCHIVED') {
+      return NextResponse.json(
+        { error: "Arxivdagi o'quvchini guruhga qo'shib bo'lmaydi. Avval uni tiklang" },
+        { status: 409 }
+      );
     }
 
     const startDate = checkDate(body.startDate, today);
