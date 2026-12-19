@@ -2,6 +2,46 @@
 
 Yangi yozuvlar tepaga qo'shiladi. Har bosqich alohida commit.
 
+## Phase 2 — To'lovlar: qidiruv, bo'lib to'lash, maqsad, qaytarish tarixi, bekor qilish (2026-12-19)
+
+**Muammo.** To'lov formasi server xatosini yutardi (F-01) va birinchi o'quvchini o'zi tanlardi (F-10). To'lovni qattiq o'chirish va joyida tahrirlash mumkin edi, chek esa eski qiymatda qolardi (F-03, F-04). Qaytarish bitta yig'indi sifatida ustiga yozilardi, tarixi va cheki yo'q, parallel qaytarishda yangilanish yo'qolishi mumkin edi (F-05). Takror to'lovdan himoya "tekshir-so'ng-yoz" edi (F-06). Uzum, maxsus usul, maqsad, bo'lib to'lash va chegirma sababi yo'q edi (F-08), to'lovni kim kiritgani saqlanmasdi (F-09).
+
+**Yangi:**
+- **To'lov oynasi** (`PaymentModal`; Moliya va o'quvchi profili uchun bitta): o'quvchi qidiruvi (ism, telefon yoki ID; natijada balans va guruhlar; avtomatik tanlash yo'q), summa (ming ajratgich), usul, maqsad, guruh belgisi, oy, izoh, chegirma (sabab bilan), xulosa ("Balans: eski → yangi"), server xatolari ko'rinadi. Profildan ochilsa o'quvchi oldindan tanlangan.
+- **Bo'lib to'lash:** 6 tagacha qator (naqd + Uzum + ...). Har qator alohida `Payment` yozuvi (umumiy `batchId`), bitta umumiy chek va bitta bildirishnoma; bekor qilish butun to'plamga tegadi.
+- **Usullar:** Uzum va "Boshqa" (foydalanuvchi nomi bilan; hisobotda alohida qator). **Maqsadlar:** o'qish to'lovi, ro'yxatdan o'tish, kitob va materiallar, imtihon, boshqa. Faqat "o'qish to'lovi" o'quvchi balansini oshiradi; qolganlari kirim, lekin o'qish qarzini yopmaydi.
+- **Qaytarish:** har biri alohida `PaymentRefund` (summa, usul, sabab, kim, vaqt) va alohida "Qaytarish cheki" (umumiy chek raqamlari ketma-ketligida); qisman va to'liq. Qaytarish atomik (shartli `UPDATE`): parallel qaytarishlar to'lov summasidan oshmaydi.
+- **Bekor qilish (void):** to'lov o'chirilmaydi, sabab bilan "bekor qilingan" bo'ladi va kirim hamda balansdan chiqadi. Qaytarilgan to'lovni bekor qilib bo'lmaydi.
+- **Takrordan himoya:** brauzer har to'lov oynasi uchun kalit yaratadi (`PaymentRequestKey`, markaz + kalit noyob): takror yuborish yangi to'lov yozmaydi, birinchisining natijasini qaytaradi (parallel so'rovlar ham). Bundan tashqari 10 daqiqa ichida shu o'quvchiga shu oy uchun bir xil jami summali to'lov bo'lsa `409 duplicateWarning` va "Baribir saqlash" (o'sha kalit bilan).
+- **Cheklar paneli:** "Qaytarish cheki" va "Bekor qilingan" nishonlari, bo'lingan to'lov usullari ("Naqd + Uzum + Humo kartasi").
+- **Hisobot:** "Boshqa kirimlar" (o'qish bo'lmagan maqsadlar), qaytarish kassada qaytarilgan sanada, maxsus usul nomi bo'yicha alohida qator.
+- `GET /api/finance/students?q=` (to'lov oynasi qidiruvi, `finance: ko'rish`).
+
+**O'zgargan (orqaga moslik):**
+- `POST /api/finance` `type: "payment"`: yangi `lines[]`, `idempotencyKey`, `confirmDuplicate`, `discountReason`. Eski shakl (`amount` + `method`, `lines`siz) ishlayveradi. **Chegirma uchun sabab majburiy** (kamida 3 belgi).
+- `POST /api/finance` `type: "voidPayment"` yangi (ruxsat `finance: arxivlash`). `DELETE /api/finance?type=payment` endi 400 (to'lov o'chirilmaydi); xarajatni o'chirish o'zgarmagan.
+- `PATCH /api/finance` `type: "payment"` faqat `notes` ni o'zgartiradi; summa, chegirma, usul, oy yoki o'quvchi o'zgarsa 400, bekor qilingan to'lov 409.
+- `POST /api/students/{id}/billing` `action: "refundPayment"`: **sabab majburiy**; javobda `receipt` (qaytarish cheki).
+- `GET /api/finance` endi `students` qaytarmaydi (qidiruv alohida route); `summary` kalitlari o'zgarmagan. Dashboardning 6 oylik grafigi endi qaytarishlar ayirilgan (sof).
+- Excel eksport (moliya): ikkita qo'shimcha oxirgi ustun "Usul nomi" va "Maqsad"; mavjud ustunlar joyida.
+- `GET /api/receipts`: `kind` (`PAYMENT` / `REFUND`), `methods`, `voided`. Dashboard "so'nggi to'lovlar" maxsus usul nomini ko'rsatadi.
+- Hisobot: `Accrual.otherIncome` qo'shildi; `orphan-receipts` tekshiruvi qaytarish cheklarini hisobga olmaydi.
+
+**Ma'lumotlar bazasi (faqat qo'shimcha, `--accept-data-loss` kerak emas):**
+- `PaymentMethod` enum'iga `UZUM`, `OTHER`; yangi enum `PaymentPurpose`.
+- `payments`: yangi ustunlar `purpose` (standart `TUITION`), `method_label`, `discount_reason`, `group_id`, `batch_id`, `batch_seq` (standart 0), `created_by_id`, `voided_at`, `voided_by_id`, `void_reason`; indeks `batch_id`.
+- Yangi jadvallar: `payment_refunds` (UNIQUE `(center_id, idempotency_key)`) va `payment_request_keys` (UNIQUE `(center_id, key)`). `receipts.refund_id` (+ indeks, noyob emas).
+- Mavjud jadvalga unique cheklov qo'shilmagan: `prisma db push` buni `--accept-data-loss`siz rad etadi (kodda sinab ko'rilgan). Eski qatorlar o'zgarmaydi: eski to'lovlar `purpose = TUITION`.
+
+**Yangi fayllar:** `src/lib/{payment-methods,payment-rules}.ts` (+ testlar) va `payment-guard.test.ts`, `src/lib/payment-service.ts`, `src/app/api/finance/students/route.ts`, `src/components/{PaymentModal,PaymentActionModals}.tsx`, `scripts/integration/phase2-payments.mjs`.
+**Asosiy o'zgargan fayllar:** `prisma/schema.prisma`, `src/app/api/finance/route.ts`, `src/app/api/students/[id]/billing/route.ts`, `src/app/api/receipts/route.ts`, `src/lib/{receipts,receipt-core,receipt-print,billing-service,notify,messages,finance-report,finance-report-service,ai,social-tools,telegram-bot}.ts`, `src/components/{FinanceManager,StudentProfile,ReceiptsPanel,FinanceReport}.tsx`, `src/components/dashboards/FinanceDashboard.tsx`, `src/app/dashboard/page.tsx`, `src/app/api/{excel/export,kpi,platform/centers}/route.ts`.
+
+**Tekshiruv (izolyatsiyalangan bazada):** 340/340 birlik testi, `tsc`, `eslint`, `npm run build` (`prisma generate && prisma db push && next build`), 156/156 HTTP integratsiya (parallellik, tenant, ruxsat, hisobot, Excel), 91/91 Phase 1 regressiya, 40/40 brauzer tekshiruvi. Tafsilot: `EXXO_TEST_RESULTS.md`.
+
+**Qoldirilgan:** to'lov sanasini (`paidAt`) qo'lda tanlash, o'quvchi rasmi to'lov oynasida, chek oldindan ko'rish va chekda "keyingi balans", xarajat va oylik formalaridagi pul maydoni (Phase 19 UI), to'lovni boshqa o'quvchiga ko'chirish (hozircha: bekor qilish va qayta kiritish). Guruhga belgi faqat hisobot uchun (balans bitta umumiy hovuz).
+
+**Qaytarish (rollback):** 1) Tez yo'l: Vercel'da oldingi muvaffaqiyatli deploy'ga qaytish (qayta build qilinmaydi, `db push` ishlamaydi). 2) Eski kod yangi ustun va jadvallarga e'tibor bermaydi, LEKIN bazada `payments.method` yoki `payment_refunds.method` `UZUM`/`OTHER` bo'lgan qator bo'lsa, eski Prisma mijozi uni o'qiganda xato beradi. Avval: `UPDATE payments SET method='TRANSFER', method_label=COALESCE(method_label,'Uzum') WHERE method IN ('UZUM','OTHER');` va xuddi shunday `payment_refunds` uchun. 3) Eski commit'ni qayta build qilish (`prisma db push`) yangi ustun/jadvallarni tashlashga urinadi va ma'lumot bor bo'lsa rad etadi (build to'xtaydi, ma'lumot saqlanadi): avval qo'lda sxemani qaytaring yoki oldingi deploy'ni tiklang. Production'ga chiqarishdan oldin baza zaxira nusxasini oling.
+
 ## Phase 1 — Moliyaviy to'g'rilik: narx manbasi, narx xavfsizligi, hisobot (2026-12-18)
 
 **Muammo.** 260 000 so'mlik kurs uchun guruhda `Group.price = 260` jim qabul qilinar va guruh o'quvchilariga oyiga 260 so'm hisoblanardi (F-02). Narx manbasi ko'rinmasdi, pul maydonlarida ming ajratgich yo'q, narx tarixi yo'q, kassa va foyda aralash edi (F-07).

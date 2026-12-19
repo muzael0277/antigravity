@@ -1,6 +1,25 @@
 // To'lov cheki (Xprinter va boshqa 80mm termoprinterlar uchun).
 // Bu fayl sof funksiyalardan iborat: brauzerda ham, serverda ham, testda ham ishlaydi.
 import { formatMoney } from './money-input.ts';
+import { METHOD_LABELS, creditsTuition, methodDisplay, purposeDisplay } from './payment-methods.ts';
+
+/** Bo'lingan to'lovning bitta qatori (usul + maqsad + summa) */
+export interface ReceiptLine {
+  amount: number;
+  method: string;
+  methodLabel?: string | null;
+  purpose?: string | null;
+  groupName?: string | null;
+}
+
+/** Qaytarish chekida: qaysi to'lovdan, qancha qaytarildi */
+export interface ReceiptRefundInfo {
+  reason?: string | null;
+  /** Asl to'lov cheki raqami (bo'lsa) */
+  originalNumber?: number | null;
+  /** Asl to'lovning naqd summasi */
+  originalAmount: number;
+}
 
 export interface ReceiptSnapshot {
   centerName: string;
@@ -9,13 +28,24 @@ export interface ReceiptSnapshot {
   branchName?: string | null;
   studentName: string;
   studentPhone?: string | null;
+  /** To'lov cheki: to'langan jami summa. Qaytarish cheki: qaytarilgan summa. */
   amount: number;
   discount: number;
-  method: string; // CASH | CARD | PAYME | CLICK | TRANSFER
+  method: string; // CASH | CARD | UZUM | PAYME | CLICK | TRANSFER | OTHER
   forMonth: string; // YYYY-MM
+  /** To'lov vaqti (qaytarish chekida — qaytarish vaqti) */
   paidAt: string; // ISO
   cashierName?: string | null;
   notes?: string | null;
+  /** Eski cheklarda yo'q: to'lov cheki hisoblanadi */
+  kind?: 'PAYMENT' | 'REFUND';
+  /** method = OTHER bo'lsa, foydalanuvchi yozgan usul nomi */
+  methodLabel?: string | null;
+  purpose?: string | null;
+  /** Bo'lingan to'lov: har bir usul/maqsad alohida qator (amount = hammasining yig'indisi) */
+  lines?: ReceiptLine[];
+  /** Faqat qaytarish chekida */
+  refund?: ReceiptRefundInfo;
 }
 
 export interface ReceiptView {
@@ -25,17 +55,14 @@ export interface ReceiptView {
   copy?: boolean;
   /** Keyinchalik qaytarilgan summa (to'lov tarixidan) */
   refundedAmount?: number;
-  /** To'lov keyin o'chirilgan bo'lsa */
+  /** To'lov keyin o'chirilgan bo'lsa (eski qattiq o'chirish) */
   paymentDeleted?: boolean;
+  /** To'lov keyin bekor qilingan bo'lsa (yozuv saqlanadi, kirimga kirmaydi) */
+  voided?: boolean;
 }
 
-export const METHOD_LABELS_UZ: Record<string, string> = {
-  CASH: 'Naqd',
-  CARD: 'Karta',
-  PAYME: 'Payme',
-  CLICK: 'Click',
-  TRANSFER: "O'tkazma",
-};
+/** Yagona katalogdan (payment-methods.ts); eski nomi saqlangan — boshqa fayllar import qiladi */
+export const METHOD_LABELS_UZ: Record<string, string> = METHOD_LABELS;
 
 const MONTHS_UZ = [
   'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun',
@@ -90,8 +117,17 @@ function row(label: string, value: string, bold = false): string {
 }
 
 /** 80mm termoprinter uchun to'liq HTML hujjat (iframe ichida chop etiladi) */
+/** Bo'lingan to'lov qatori yorlig'i: "Karta (Kitob va materiallar) — Ingliz tili A1" */
+function lineLabel(l: ReceiptLine): string {
+  let s = methodDisplay(l.method, l.methodLabel);
+  if (l.purpose && !creditsTuition(l.purpose)) s += ` (${purposeDisplay(l.purpose)})`;
+  if (l.groupName) s += ` — ${l.groupName}`;
+  return s;
+}
+
 export function buildReceiptHtml(view: ReceiptView): string {
   const d = view.data;
+  const isRefund = d.kind === 'REFUND';
   const paid = d.amount;
   const lines: string[] = [];
   lines.push(`<div class="c big">${escapeHtml(d.centerName)}</div>`);
@@ -99,7 +135,9 @@ export function buildReceiptHtml(view: ReceiptView): string {
   if (d.centerAddress) lines.push(`<div class="c sm">${escapeHtml(d.centerAddress)}</div>`);
   if (d.centerPhone) lines.push(`<div class="c sm">Tel: ${escapeHtml(d.centerPhone)}</div>`);
   lines.push('<div class="hr"></div>');
-  lines.push(`<div class="c b">TO'LOV CHEKI № ${formatReceiptNumber(view.number)}</div>`);
+  lines.push(
+    `<div class="c b">${isRefund ? 'QAYTARISH CHEKI' : "TO'LOV CHEKI"} № ${formatReceiptNumber(view.number)}</div>`
+  );
   if (view.copy) lines.push('<div class="c b">NUSXA</div>');
   lines.push(`<div class="c sm">${escapeHtml(formatTashkentDateTime(d.paidAt))}</div>`);
   lines.push('<div class="hr"></div>');
@@ -107,22 +145,43 @@ export function buildReceiptHtml(view: ReceiptView): string {
   lines.push(row("O'quvchi", d.studentName));
   const phone = maskPhone(d.studentPhone);
   if (phone) lines.push(row('Telefon', phone));
-  lines.push(row('Oy', formatMonthUz(d.forMonth)));
-  lines.push(row("To'lov usuli", METHOD_LABELS_UZ[d.method] ?? d.method));
-  if (d.discount > 0) lines.push(row('Chegirma', `${formatMoneyPlain(d.discount)} so'm`));
+  lines.push(row(isRefund ? "To'lov oyi" : 'Oy', formatMonthUz(d.forMonth)));
+  if (isRefund) {
+    lines.push(row('Qaytarish usuli', methodDisplay(d.method, d.methodLabel)));
+    if (d.refund) {
+      lines.push(row("Asl to'lov", `${formatMoneyPlain(d.refund.originalAmount)} so'm`));
+      if (d.refund.originalNumber) lines.push(row("Asl chek №", formatReceiptNumber(d.refund.originalNumber)));
+    }
+  } else if (d.lines && d.lines.length > 1) {
+    // Bo'lingan to'lov: har bir usul/maqsad o'z summasi bilan
+    for (const l of d.lines) lines.push(row(lineLabel(l), `${formatMoneyPlain(l.amount)} so'm`));
+  } else {
+    lines.push(row("To'lov usuli", methodDisplay(d.method, d.methodLabel)));
+    if (d.purpose && !creditsTuition(d.purpose)) lines.push(row('Maqsad', purposeDisplay(d.purpose)));
+    const group = d.lines?.[0]?.groupName;
+    if (group) lines.push(row('Guruh', group));
+  }
+  if (!isRefund && d.discount > 0) lines.push(row('Chegirma', `${formatMoneyPlain(d.discount)} so'm`));
   lines.push('</table>');
   lines.push('<div class="hr"></div>');
   lines.push('<table>');
-  lines.push(row("TO'LANDI", `${formatMoneyPlain(paid)} so'm`, true));
-  if (view.refundedAmount && view.refundedAmount > 0) {
-    lines.push(row('Qaytarilgan', `-${formatMoneyPlain(view.refundedAmount)} so'm`));
+  if (isRefund) {
+    lines.push(row('QAYTARILDI', `-${formatMoneyPlain(paid)} so'm`, true));
+  } else {
+    lines.push(row("TO'LANDI", `${formatMoneyPlain(paid)} so'm`, true));
+    if (view.refundedAmount && view.refundedAmount > 0) {
+      lines.push(row('Qaytarilgan', `-${formatMoneyPlain(view.refundedAmount)} so'm`));
+    }
   }
   lines.push('</table>');
-  if (view.paymentDeleted) lines.push('<div class="c b">TO\'LOV BEKOR QILINGAN</div>');
+  if (view.paymentDeleted || view.voided) lines.push('<div class="c b">TO\'LOV BEKOR QILINGAN</div>');
+  if (isRefund && d.refund?.reason) lines.push(`<div class="sm">Sabab: ${escapeHtml(d.refund.reason)}</div>`);
   if (d.notes) lines.push(`<div class="sm">Izoh: ${escapeHtml(d.notes)}</div>`);
   lines.push('<div class="hr"></div>');
-  if (d.cashierName) lines.push(`<div class="sm">Qabul qildi: ${escapeHtml(d.cashierName)}</div>`);
-  lines.push('<div class="c" style="margin-top:6px">Rahmat!</div>');
+  if (d.cashierName) {
+    lines.push(`<div class="sm">${isRefund ? 'Qaytardi' : 'Qabul qildi'}: ${escapeHtml(d.cashierName)}</div>`);
+  }
+  lines.push(`<div class="c" style="margin-top:6px">${isRefund ? 'Chek saqlab qo\'yilsin' : 'Rahmat!'}</div>`);
   lines.push('<div class="feed"></div>');
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Chek ${formatReceiptNumber(view.number)}</title><style>

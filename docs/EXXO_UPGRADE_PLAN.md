@@ -22,8 +22,8 @@ Ustuvorlik: avval pul to'g'riligi (xatolar F-01…F-07), keyin kassada kundalik 
 | Bosqich | Mazmun | Holat |
 | --- | --- | --- |
 | 0 | Audit, hujjatlar, bazaviy tekshiruv | bajarildi |
-| 1 | Narx manbasi, ogohlantirish, ming ajratgich, narx tarixi, kassa va hisoblangan foyda hisoboti, reconciliation | bajarildi (pul maydoni kurs, guruh va shaxsiy narxda; to'lov, xarajat, oylik formalari Phase 2 va keyingilarda) |
-| 2 | To'lov oynasi, usullar/maqsadlar, bo'lib to'lash, qaytarish tarixi va cheki, void (o'chirish o'rniga) | rejalashtirilgan |
+| 1 | Narx manbasi, ogohlantirish, ming ajratgich, narx tarixi, kassa va hisoblangan foyda hisoboti, reconciliation | bajarildi (pul maydoni kurs, guruh, shaxsiy narx va Phase 2 da to'lov oynasida; xarajat va oylik formalari keyingilarda) |
+| 2 | To'lov oynasi, usullar/maqsadlar, bo'lib to'lash, qaytarish tarixi va cheki, void (o'chirish o'rniga) | bajarildi (qoldirilgan: `paidAt` ni qo'lda tanlash, o'quvchi rasmi, chek oldindan ko'rish, to'lovni boshqa o'quvchiga ko'chirish) |
 | 3 | O'quvchilar bo'limi | rejalashtirilgan |
 | 4 | Guruhlar va aqlli jadval | rejalashtirilgan |
 | 5 | Kengaytirilgan hisoblash | rejalashtirilgan |
@@ -46,8 +46,21 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_R
 - **Interfeys:** `MoneyInput`, `FormModal` (`money`, `moneyIf`, `help`, `warn` maydonlari), `PriceConfirmDialog` (guruh, kurs, shaxsiy narx uchun bitta), `PriceHistoryModal`, `FinanceReport` (Moliya → "Hisobot"), narx manbasi nishonlari, `Modal` portali.
 - **Qoldirildi:** to'lov/xarajat/oylik formalaridagi pul maydoni (Phase 2+), "LXCRM" matnlarini almashtirish (Phase 19), balanslar o'zaro tekshiruvi, parallel hisoblash testi.
 
+## Bosqich 2 — bajarilgan ishlar
+
+Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_RULES.md`](./EXXO_FINANCE_RULES.md) §5a, §6, natijalar: [`EXXO_TEST_RESULTS.md`](./EXXO_TEST_RESULTS.md).
+
+- **Sof modullar:** `payment-methods.ts` (usul va maqsad katalogi, yorliqlar), `payment-rules.ts` (qatorlarni tekshirish, chegirmani taqsimlash, qaytarish va bekor qilish qoidalari, kalit formati, takror oynasi). Testlar: `payment-methods.test.ts`, `payment-rules.test.ts`, `payment-guard.test.ts`.
+- **Server:** `payment-service.ts` (`createPayment`, `refundPayment`, `voidPayment`, `searchPaymentStudents`; tranzaksiyalar, idempotentlik, atomik qaytarish), `receipts.ts` (qulf bilan chek raqami, qaytarish cheki), `GET /api/finance/students`, `POST /api/finance` (`payment` yangi `lines[]`, `voidPayment`), `POST /api/students/{id}/billing` (`refundPayment`).
+- **Interfeys:** `PaymentModal` (Moliya va o'quvchi profili uchun bitta), `PaymentActionModals` (qaytarish, bekor qilish), yangilangan `FinanceManager`, `StudentProfile`, `ReceiptsPanel`, `FinanceReport`, dashboard.
+- **Hisobot:** "Boshqa kirimlar", qaytarish kassada qaytarilgan sanada, maxsus usul nomi bo'yicha qator.
+- **Sxema (faqat qo'shimcha):** enum `UZUM`, `OTHER`, `PaymentPurpose`; `payments` yangi ustunlar; jadvallar `payment_refunds`, `payment_request_keys`; `receipts.refund_id`.
+- **Tekshiruv:** `scripts/integration/phase2-payments.mjs` (156 HTTP tekshiruv, parallellik, tenant, ruxsat, Excel); Phase 1 regressiyasi (91) o'tadi.
+- **Qoldirildi:** `paidAt` ni qo'lda tanlash, o'quvchi rasmi, chek oldindan ko'rish va chekda keyingi balans, to'lovni boshqa o'quvchiga ko'chirish, xarajat/oylik formalaridagi pul maydoni (Phase 19), haqiqiy Xprinter'da chop etish (REQUIRES VERIFICATION).
+
 ## Qaytarish (rollback)
 
 - Kod: shox commit'larini `git revert` (har bosqich alohida commit bo'lgani uchun alohida qaytariladi).
-- Sxema: faqat qo'shimcha o'zgarishlar bo'lgani uchun eski kod yangi ustun/jadvallarga e'tibor bermaydi; ma'lumot yo'qolmaydi.
+- Sxema: faqat qo'shimcha o'zgarishlar bo'lgani uchun eski kod yangi ustun/jadvallarga e'tibor bermaydi; ma'lumot yo'qolmaydi. **Istisno (Phase 2):** bazada `UZUM`/`OTHER` usulli to'lov yoki qaytarish bo'lsa, eski Prisma mijozi uni o'qiy olmaydi: avval `EXXO_FINANCE_RULES.md` §5a dagi SQL bilan ularni `TRANSFER` ga o'tkazing.
+- Tez qaytarish: Vercel'da oldingi muvaffaqiyatli deploy'ga qaytish (qayta build qilinmaydi). Eski commit'ni qayta build qilish `prisma db push` orqali yangi ustun/jadvallarni tashlashga urinadi va ma'lumot bo'lsa rad etadi (build to'xtaydi, ma'lumot saqlanadi): avval sxemani qo'lda qaytaring yoki oldingi deploy'ni tiklang.
 - Production'ga chiqarish alohida qaror: avval Preview + izolyatsiyalangan baza, so'ng foydalanuvchi tasdig'i.

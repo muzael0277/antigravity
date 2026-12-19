@@ -110,7 +110,7 @@ Har bir band kod dalili bilan. Jiddiylik: **Y** yuqori, **O** o'rta, **P** past.
 | F-11 | TUZATILDI | `effectivePricingView` → `resolvePricing`; mijozdagi nusxa olib tashlandi |
 | F-13 | TUZATILDI | Guruh narxi 0 tasdiq talab qiladi (jim tekin bo'lmaydi) |
 | F-15 | TUZATILDI | Eski qarz qoidasi `EXXO_FINANCE_RULES.md` §6 da yozilgan va hisobotda alohida ko'rsatiladi |
-| F-01, F-03…F-06, F-08…F-10 | OCHIQ | Phase 2 (to'lovlar) |
+| F-01, F-03…F-06, F-08…F-10 | TUZATILDI (Phase 2) | pastdagi "Phase 2 dan keyin" jadvallariga qarang |
 | F-12 | OCHIQ | Phase 4 (guruhlar va jadval) |
 | F-14 | OCHIQ | `debtSummary` O(N); yangi hisobot ham `getBalances` ni bir marta chaqiradi (katta markazda kuzatiladi) |
 
@@ -138,6 +138,38 @@ Phase 1 jarayonida topilgan yangi bandlar:
 | Avto-chop | IMPLEMENTED (Xprinter) |
 | Chek oldindan ko'rish, "keyingi balans" | MISSING |
 | Asl tranzaksiyani o'chirmaslik | BUG (F-03) |
+
+#### Phase 2 dan keyin (2026-12-19)
+
+| Imkoniyat | Holat |
+| --- | --- |
+| To'lov oynasi: ism, telefon, ID bo'yicha qidiruv | IMPLEMENTED (`PaymentModal`, `GET /api/finance/students`; natijada balans, qarz, guruhlar; avtomatik tanlash yo'q) |
+| O'quvchi rasmi | MISSING (sxemada rasm maydoni yo'q; keyingi bosqichlar) |
+| Balans, qarz, guruh ko'rsatish | IMPLEMENTED (guruh nomi bilan; kurs nomi alohida ko'rsatilmaydi) |
+| Sana/vaqt, hisob davri | PARTIALLY (davr "Qaysi oy uchun" tanlanadi; `paidAt` hozirgi vaqt, qo'lda sana yo'q) |
+| Chegirma + sabab | IMPLEMENTED (sabab majburiy, kamida 3 belgi) |
+| Usullar: Uzum, maxsus | IMPLEMENTED (`UZUM`, `OTHER` + `methodLabel`; hisobotda alohida qator) |
+| Maqsadlar (o'qish, ro'yxatdan o'tish, kitob, imtihon, boshqa) | IMPLEMENTED (faqat o'qish balansga kiradi) |
+| Bo'lib to'lash | IMPLEMENTED (1…6 qator, bitta `batchId`, bitta chek) |
+| Guruh/hisobga taqsimlash | PARTIALLY (guruhga belgi faqat hisobot uchun; balans bitta hovuz: loyiha qarori) |
+| Qisman/to'liq qaytarish tarixi va cheki | IMPLEMENTED (`PaymentRefund`, "Qaytarish cheki", atomik) |
+| Avto-chop | IMPLEMENTED (to'lov va qaytarish cheki; haqiqiy printerda REQUIRES VERIFICATION) |
+| Chek oldindan ko'rish, chekda "keyingi balans" | MISSING (to'lov oynasida "Balans: eski → yangi" xulosasi bor, chekda yo'q) |
+| Asl tranzaksiyani o'chirmaslik | IMPLEMENTED (void; `DELETE` 400; `PATCH` faqat izoh) |
+| Takror to'lovdan himoya | IMPLEMENTED (idempotentlik kaliti + 10 daqiqalik tasdiq; parallel testda tasdiqlangan) |
+
+| # | Holat | Izoh |
+| --- | --- | --- |
+| F-01 | TUZATILDI | Forma server xatosini ko'rsatadi; 409 takror ogohlantirishi tasdiq oynasi bilan |
+| F-03 | TUZATILDI | Qattiq o'chirish yo'q: sabab bilan bekor qilish (void); `DELETE` 400 |
+| F-04 | TUZATILDI | Tahrirda faqat izoh; summa, chegirma, usul, oy, o'quvchi o'zgarmaydi |
+| F-05 | TUZATILDI | `PaymentRefund` (har qaytarish alohida), sabab majburiy, atomik shartli `UPDATE`, qaytarish cheki; 6 parallel qaytarishda summa oshmaydi (integratsiya testi) |
+| F-06 | TUZATILDI | Idempotentlik kaliti (UNIQUE `(center_id, key)`) + yumshoq tasdiq; 6 parallel bir xil kalitli so'rov = 1 to'lov (integratsiya testi) |
+| F-08 | TUZATILDI | Uzum, maxsus usul, maqsadlar, bo'lib to'lash, chegirma sababi |
+| F-09 | TUZATILDI | `createdById` (kassir), qaytarish va bekor qilishda ham; vaqt `paidAt` |
+| F-10 | TUZATILDI | Avtomatik tanlash yo'q, qidiruv, izoh yuboriladi |
+
+Phase 2 da qoldirilganlar: `paidAt` ni qo'lda tanlash (orqa sana), o'quvchi rasmi, chek oldindan ko'rish va chekda keyingi balans, to'lovni boshqa o'quvchiga ko'chirish (hozircha bekor qilish va qayta kiritish), xarajat/oylik formalaridagi pul maydoni (Phase 19).
 
 ### Phase 3 — O'quvchilar bo'limi
 | Imkoniyat | Belgi |

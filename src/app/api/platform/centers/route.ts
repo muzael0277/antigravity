@@ -36,7 +36,8 @@ export async function GET() {
       _max: { lastSeenAt: true },
     }),
     prisma.auditLog.groupBy({ by: ['centerId'], _max: { createdAt: true } }),
-    prisma.payment.groupBy({ by: ['centerId'], _max: { paidAt: true } }),
+    // Faollik ko'rsatkichi: bekor qilingan to'lovlar hisobga olinmaydi
+    prisma.payment.groupBy({ by: ['centerId'], where: { voidedAt: null }, _max: { paidAt: true } }),
     prisma.user.findMany({
       where: { role: 'ADMIN', centerId: { not: null } },
       orderBy: { createdAt: 'asc' },

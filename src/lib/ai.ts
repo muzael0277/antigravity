@@ -52,7 +52,7 @@ export async function buildCenterAiContext(user: {
   if (access.can('finance', 'view')) {
     const [inc, exp, debt] = await Promise.all([
       prisma.payment.aggregate({
-        where: { centerId, forMonth: month },
+        where: { centerId, forMonth: month, voidedAt: null },
         _sum: { amount: true, refundedAmount: true },
         _count: true,
       }),

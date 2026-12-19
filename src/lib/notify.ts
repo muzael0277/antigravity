@@ -1,4 +1,4 @@
-import type { AttendanceStatus, PaymentMethod, Role } from '@prisma/client';
+import type { AttendanceStatus, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import {
   botForCenter,
@@ -13,14 +13,6 @@ import {
  * Telegram orqali avtomatik xabarlar. Barchasi `after()` ichida chaqiriladi —
  * javobni kechiktirmaydi, xato bo'lsa asosiy amal buzilmaydi.
  */
-
-const METHOD: Record<PaymentMethod, string> = {
-  CASH: 'naqd',
-  CARD: 'karta',
-  PAYME: 'Payme',
-  CLICK: 'Click',
-  TRANSFER: "o'tkazma",
-};
 
 async function safe(fn: () => Promise<unknown>) {
   try {
@@ -54,20 +46,23 @@ export function notifyAbsences(
   });
 }
 
-/** To'lov qabul qilinganini o'quvchi va ota-onasiga xabar qilish */
+/**
+ * To'lov qabul qilinganini o'quvchi va ota-onasiga xabar qilish.
+ * `methodText` — "naqd" yoki bo'lingan to'lovda "naqd + karta" (payment-methods.ts: methodsNotice).
+ */
 export function notifyPayment(p: {
   studentId: string;
   studentName: string;
   amount: number;
   discount: number;
   forMonth: string;
-  method: PaymentMethod;
+  methodText: string;
 }) {
   return safe(async () =>
     notifyUsers(
       await studentAndParentIds(p.studentId),
       `✅ To'lov qabul qilindi\nO'quvchi: <b>${e(p.studentName)}</b>\n` +
-        `Summa: <b>${p.amount.toLocaleString('ru-RU')} so'm</b> (${METHOD[p.method]})` +
+        `Summa: <b>${p.amount.toLocaleString('ru-RU')} so'm</b> (${e(p.methodText)})` +
         (p.discount ? `\nChegirma: ${p.discount.toLocaleString('ru-RU')} so'm` : '') +
         `\nOy: ${p.forMonth}`
     )

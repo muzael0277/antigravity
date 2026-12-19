@@ -17,9 +17,12 @@ import {
   createOpeningDebts,
   getStudentLedger,
   manualCharge,
-  refundPayment,
   todayYmd,
 } from '@/lib/billing-service';
+import { PaymentError, refundPayment } from '@/lib/payment-service';
+import { ensureRefundReceipt, receiptForPrint } from '@/lib/receipts';
+import { cleanMethodLabel, isPaymentMethod } from '@/lib/payment-methods';
+import { cleanReason, normalizeIdempotencyKey } from '@/lib/payment-rules';
 import { cleanText, parseMoney } from '@/lib/validate';
 
 /** O'quvchi balansi, to'lovlar, hisoblar, muzlatishlar va shaxsiy narxlar */
@@ -57,7 +60,8 @@ const ACTION_RIGHT: Record<string, Action> = {
  * - manualCharge: { amount, comment, groupId? } — "Balansdan yechish"
  * - openingDebt: { amount, date?, note? } — "Eski qarz qo'shish" (faqat ADMIN)
  * - cancelCharge: { chargeId, reason? }
- * - refundPayment: { paymentId, amount?, note? } — "To'lovni qaytarish"
+ * - refundPayment: { paymentId, amount?, reason, method?, methodLabel?, idempotencyKey? } — "To'lovni qaytarish"
+ *   (amount bo'sh = qolgan qismi to'liq; qaytarish alohida yozuv va chek bilan saqlanadi)
  * - freeze: { groupId, fromDate, toDate, reason? }
  * - cancelFreeze: { freezeId }
  * - setPrice: { groupId, mode: PRICE|PERCENT|AMOUNT, value, validFrom?, validTo?, note? }
@@ -166,35 +170,56 @@ export async function POST(
         return NextResponse.json({ ok: true });
       }
       case 'refundPayment': {
+        // Qaytarish alohida yozuv va alohida chek bilan saqlanadi; asl to'lov o'zgarmaydi (payment-service.ts)
         const paymentId = String(body.paymentId || '');
-        const owned = await prisma.payment.findFirst({
-          where: { id: paymentId, centerId, studentId },
-          select: { id: true, refundedAmount: true, refundNote: true },
-        });
-        if (!owned) return NextResponse.json({ error: "To'lov topilmadi" }, { status: 404 });
-        const amount =
-          body.amount === undefined || body.amount === null || body.amount === ''
-            ? null
-            : parseMoney(body.amount);
-        if (amount === null && body.amount !== undefined && body.amount !== null && body.amount !== '') {
+        const hasAmount = body.amount !== undefined && body.amount !== null && body.amount !== '';
+        const amount = hasAmount ? parseMoney(body.amount) : null;
+        if (hasAmount && amount === null) {
           return NextResponse.json({ error: "Qaytarish summasini to'g'ri kiriting" }, { status: 400 });
         }
-        const payment = await refundPayment({
+        const reason = cleanReason(body.reason ?? body.note);
+        if (!reason) {
+          return NextResponse.json({ error: 'Qaytarish sababini yozing (kamida 3 belgi)' }, { status: 400 });
+        }
+        if (body.method !== undefined && body.method !== null && body.method !== '' && !isPaymentMethod(body.method)) {
+          return NextResponse.json({ error: "Qaytarish usuli noto'g'ri" }, { status: 400 });
+        }
+        const done = await refundPayment({
           centerId,
           paymentId,
+          studentId,
           amount,
-          note: cleanText(body.note, 500),
+          reason,
+          method: isPaymentMethod(body.method) ? body.method : null,
+          methodLabel: cleanMethodLabel(body.methodLabel),
+          userId: user.id,
+          idempotencyKey: normalizeIdempotencyKey(body.idempotencyKey),
         });
-        audit(user, {
-          section: 'finance',
-          action: 'REFUND',
-          entityType: 'Payment',
-          entityId: paymentId,
-          summary: `To'lov qaytarildi: ${student.fullName}, ${(payment.refundedAmount - owned.refundedAmount).toLocaleString('ru-RU')} so'm`,
-          before: { refundedAmount: owned.refundedAmount, refundNote: owned.refundNote },
-          after: { refundedAmount: payment.refundedAmount, refundNote: payment.refundNote },
-        });
-        return NextResponse.json({ payment });
+        if (!done.replay) {
+          audit(user, {
+            section: 'finance',
+            action: 'REFUND',
+            entityType: 'Payment',
+            entityId: paymentId,
+            summary: `To'lov qaytarildi: ${student.fullName}, ${done.refund.amount.toLocaleString('ru-RU')} so'm — ${reason}`,
+            before: { refundedAmount: done.payment.refundedAmount - done.refund.amount },
+            after: {
+              refundedAmount: done.payment.refundedAmount,
+              refundId: done.refund.id,
+              method: done.refund.method,
+              reason,
+            },
+          });
+        }
+        // Qaytarish cheki: xato qaytarishni to'xtatmaydi (chek keyin ham chop etiladi)
+        let receipt = null;
+        try {
+          const r = await ensureRefundReceipt(done.refund.id, centerId, { id: user.id, fullName: user.fullName });
+          receipt = r ? await receiptForPrint(r.id, centerId) : null;
+        } catch (error) {
+          console.error('Refund receipt error:', error);
+        }
+        return NextResponse.json({ payment: done.payment, refund: done.refund, receipt, replay: done.replay });
       }
       case 'freeze': {
         const groupId = String(body.groupId || '');
@@ -332,6 +357,9 @@ export async function POST(
   } catch (error) {
     if (error instanceof BillingError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (error instanceof PaymentError) {
+      return NextResponse.json({ error: error.message, ...error.extra }, { status: error.status });
     }
     console.error('Student billing error:', error);
     return NextResponse.json({ error: 'Amalni bajarishda xatolik' }, { status: 500 });

@@ -61,3 +61,47 @@ Qamrov (91 tekshiruv):
 - Brauzer tekshiruvi bitta ko'rinish o'lchamida (1360×900), mobil o'lcham tekshirilmagan.
 - Parallel hisoblash (ikki so'rov bir vaqtda) uchun integratsiya testi yozilmagan; himoya DB UNIQUE (`Charge.uniqueKey`) ga tayanadi.
 - Server logida `student-code.ts` dagi kutilgan unikal cheklov poygasi (`prisma:error`, kod ushlaydi va qayta urinadi) ko'rinishi mumkin; bu Phase 1 dan oldingi, zararsiz holat.
+
+### Phase 2 — to'lovlar: qidiruv, bo'lib to'lash, qaytarish tarixi, bekor qilish
+
+Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanilmagan.
+
+| Tekshiruv | Buyruq | Natija |
+| --- | --- | --- |
+| Birlik testlari | `npm test` | **340 / 340** o'tdi (Phase 1: 295 + 45 yangi: `payment-methods` 10, `payment-rules` 21, `payment-guard` 1, `finance-report` +9, `receipt-core` +4) |
+| Tur tekshiruvi | `npx tsc --noEmit` | xatosiz (avval `npx prisma generate`) |
+| Lint | `npx eslint src scripts/integration` | xatosiz |
+| Build | `DATABASE_URL=<izolyatsiyalangan> npm run build` (`prisma generate && prisma db push && next build`) | muvaffaqiyatli; `db push` `--accept-data-loss`siz ishladi |
+| HTTP integratsiya (Phase 2) | `scripts/integration/phase2-payments.mjs` | **156 / 156** o'tdi |
+| HTTP integratsiya (Phase 1 regressiya) | `scripts/integration/phase1-pricing-report.mjs` | **91 / 91** o'tdi |
+| Brauzer tekshiruvi (Chromium) | vaqtinchalik Playwright skripti (repoga kirmaydi) | **40 / 40** o'tdi |
+
+**HTTP integratsiya** (`npm test` ga kirmaydi). Phase 1 dagi kabi baza nomi himoyasi (`exxo_upgrade`, `*_test`, `*_itest`), `JWT_SECRET` kamida 16 belgi, server 3999 portda; ikkita markaz yaratadi va oxirida o'zi o'chiradi (qoldiq 0 tekshirildi).
+
+```bash
+DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/phase2-payments.mjs
+```
+
+Qamrov (156 tekshiruv):
+- **qidiruv** (`GET /api/finance/students`): ism, telefon, ID, bo'sh so'rov, faol emas o'quvchi tartibi, boshqa markaz o'quvchisi ko'rinmaydi, o'qituvchi 403, kirmagan 401;
+- **to'lov yaratish:** oddiy, eski shakl (`lines`siz), `REGISTRATION` va kitob maqsadi balansga kirmaydi, bo'lib to'lash (chegirma birinchi o'qish qatoriga, bitta `batchId`, qator tartibi, bitta umumiy chek), buxgalter yarata oladi (o'qituvchi 403, kirmagan 401);
+- **rad etiladigan so'rovlar** (hech biri bazaga yozmaydi): chegirma sababsiz, chegirma faqat kitob qatorida, 7 ta qator, summa 0 / manfiy / matn, "Boshqa" usul nomsiz, noma'lum usul (jimgina naqdga aylanmaydi) va maqsad, qatorlar massiv emas yoki bo'sh, o'quvchi ko'rsatilmagan; boshqa markaz o'quvchisi, o'qituvchi ID'si, boshqa markaz guruhi va o'quvchi a'zo bo'lmagan guruh;
+- **takrordan himoya:** bir kalit bilan qayta yuborish = birinchi natija; **6 ta parallel bir xil kalitli so'rov = aniq 1 ta to'lov**; takroriy to'lov `409 duplicateWarning`, `confirmDuplicate` bilan o'sha kalitda o'tadi; kalit markaz bo'yicha alohida;
+- **qaytarish:** tekshiruvlar (sababsiz, summa 0, ortiqcha 400, to'liq qaytarilgan 409), qisman va to'liq, o'sha kalit bilan takror = bitta yozuv, **bir to'lovdan 6 ta parallel qaytarish: umumiy summadan oshmaydi (aniq 3 tasi o'tadi), chek raqamlari takrorlanmaydi**, bitta kalit bilan 5 ta parallel = 1 yozuv, qaytarish cheklari, boshqa markaz 404, ruxsat 403/401, buxgalter qaytara oladi;
+- **bekor qilish (void):** sabab majburiy, yagona va bo'lingan to'plam, qaytarilgan to'lov 409, ikkinchi marta bekor 409, `DELETE` 400, `PATCH` faqat izoh, boshqa markaz 404;
+- **ro'yxatlar va cheklar:** `GET /api/finance` jami, `GET /api/receipts` turi/usullari/bekor/raqamlar/qidiruv, chek yaratish endpointlari, o'quvchi profilidagi qaytarish tarixi;
+- **hisobot:** kassa kirimi, qaytarishlar (qaytarilgan sanada), "boshqa kirimlar", ko'prik tengligi, tekshiruvlar;
+- **Excel eksport** (exceljs bilan o'qiladi): ustunlar tartibi, faqat bekor qilinmagan qatorlar, maxsus usul nomi.
+
+**Brauzer tekshiruvi** (40, 1360×900 va mobil 375px): qidiruv (ism, ID, telefon, guruh, qarz ko'rinadi), Enter bilan tanlash formani yubormaydi, "60000" → "60 000", 3 qatorli bo'lib to'lash (naqd + Uzum + "Humo kartasi" kitob uchun) va xulosa summalari, chegirma sababsiz xato / sabab bilan saqlash, bazadagi yozuvlar (bitta batch), jadval nishonlari, takroriy to'lov oynasi va "Baribir saqlash", qaytarish ("To'liq" tugmasi, sababsiz va 2 belgili sabab rad, qisman 20 000, qaytarish cheki bazada), void ("sababsiz" rad, saqlandi, jadvalda "Bekor qilingan"), Cheklar yorlig'i ("Qaytarish cheki", "Naqd + Uzum + Humo kartasi"), o'quvchi profili (nishonlar, chek tugmalari, oldindan tanlangan o'quvchi, ro'yxatdan o'tish to'lovi balansni o'zgartirmaydi), hisobotdagi "Boshqa kirimlar" = 45 000 va "Humo kartasi", Esc, mobilda gorizontal siljish yo'q va oyna ekran ichida, brauzer konsolida kutilmagan xato yo'q (faqat takroriy to'lov uchun ataylab 1 ta 409).
+
+**Testlar topgan xatolar (tuzatilgan):**
+1. Poyga: bir xil kalitli parallel so'rovlardan biri birinchisini topmasdan "takroriy to'lov" ogohlantirishini olardi: `createPayment` ogohlantirishdan oldin kalit bo'yicha javobni qidiradi (6 parallel so'rov testi).
+2. `prisma db push` mavjud jadvalga unique cheklov qo'shishni (hatto yangi nullable ustunda ham) `--accept-data-loss`siz rad etadi: `Receipt.refundId` noyob emas, yagonalik chek yaratishdagi qulf (advisory lock) bilan; so'rov kaliti alohida yangi jadvalda.
+
+**Cheklovlar (halol holat):**
+- Chop etish (Xprinter) tekshirilmagan: brauzer testida avto-chop o'chirilgan; haqiqiy printerda tekshirish kerak (REQUIRES VERIFICATION).
+- Bildirishnomalar (Telegram/SMS) haqiqiy tokensiz sinalmagan; matn yo'li faqat birlik testlari bilan.
+- Parallellik testi bitta Next jarayonida (6 parallel so'rov); himoya DB darajasida (advisory lock, UNIQUE indekslar, shartli `UPDATE`), shuning uchun jarayonlar soniga bog'liq emas, lekin bir nechta serverless nusxa bilan alohida sinalmagan.
+- Production ma'lumotida mavjud to'lovlar `purpose = TUITION` standart qiymatini oladi (bo'sh bazada va eski shakldagi so'rov bilan tekshirildi); haqiqiy production nusxasida tekshirilmagan (REQUIRES VERIFICATION).
+- Server logida `payment_request_keys` va `payment_refunds` dagi kutilgan unikal cheklov xabarlari (`prisma:error`, P2002) ko'rinadi: kod ularni ushlab, takror so'rov sifatida qayta ishlaydi.

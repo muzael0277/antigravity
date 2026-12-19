@@ -3,21 +3,28 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Printer, Search } from 'lucide-react';
 import { TableEmpty } from '@/components/ui/Table';
-import { formatReceiptNumber, METHOD_LABELS_UZ, formatTashkentDateTime } from '@/lib/receipt-core';
+import { formatReceiptNumber, formatTashkentDateTime } from '@/lib/receipt-core';
 import { getAutoReceipt, printReceiptById, setAutoReceipt } from '@/lib/receipt-print';
+import { Badge } from '@/components/ui/Badge';
 
 interface ReceiptRow {
   id: string;
   number: number;
+  /** To'lov cheki yoki qaytarish cheki */
+  kind: 'PAYMENT' | 'REFUND';
   studentName: string;
   amount: number;
   method: string;
+  /** Ko'rinadigan usul(lar): bo'lingan to'lovda "Naqd + Uzum", maxsus nom bilan */
+  methods: string;
   forMonth: string;
   paidAt: string;
   cashierName: string | null;
   printCount: number;
   refundedAmount: number;
   paymentDeleted: boolean;
+  /** To'lov bekor qilingan: chekda "BEKOR QILINGAN" belgisi bor */
+  voided: boolean;
 }
 
 export default function ReceiptsPanel() {
@@ -128,16 +135,29 @@ export default function ReceiptsPanel() {
                   <td className="px-5 py-3 font-mono text-fg">{formatReceiptNumber(r.number)}</td>
                   <td className="px-5 py-3 text-fg">
                     {r.studentName}
+                    {r.kind === 'REFUND' && (
+                      <span className="block mt-0.5">
+                        <Badge tone="danger">Qaytarish cheki</Badge>
+                      </span>
+                    )}
+                    {r.voided && (
+                      <span className="block mt-0.5">
+                        <Badge tone="neutral">Bekor qilingan</Badge>
+                      </span>
+                    )}
                     {r.paymentDeleted && (
                       <span className="block text-[11px] font-semibold text-danger-ink">to&apos;lov o&apos;chirilgan</span>
                     )}
                   </td>
                   <td className="px-5 py-3 font-semibold text-fg whitespace-nowrap">
-                    {r.amount.toLocaleString('ru-RU')} so&apos;m
-                    <span className="block text-[11px] font-medium text-muted">
-                      {METHOD_LABELS_UZ[r.method] ?? r.method} · {r.forMonth}
+                    <span className={r.kind === 'REFUND' ? 'text-danger-ink' : r.voided ? 'text-muted line-through' : ''}>
+                      {r.kind === 'REFUND' ? '−' : ''}
+                      {r.amount.toLocaleString('ru-RU')} so&apos;m
                     </span>
-                    {r.refundedAmount > 0 && (
+                    <span className="block text-[11px] font-medium text-muted">
+                      {r.methods} · {r.forMonth}
+                    </span>
+                    {r.kind !== 'REFUND' && r.refundedAmount > 0 && (
                       <span className="block text-[11px] font-semibold text-danger-ink">
                         qaytarilgan: -{r.refundedAmount.toLocaleString('ru-RU')}
                       </span>

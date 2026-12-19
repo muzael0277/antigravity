@@ -598,8 +598,11 @@ Bosqichlar holati (har bosqich tugagach yangilanadi):
 - Phase 1 (narx manbasi, narx xavfsizligi va tarixi, kassa va hisoblangan foyda hisoboti): bajarildi. 295/295 birlik testi,
   tsc, eslint, build, 91/91 HTTP integratsiya, 38/38 brauzer tekshiruvi (izolyatsiyalangan bazada). Production'ga chiqarilmagan,
   `main`ga birlashtirilmagan. Qoldirilgan: to'lov/xarajat/oylik formalaridagi pul maydoni, "LXCRM" matnlari (Phase 19).
-- Phase 2 (to'lovlar, bo'lib to'lash, qaytarish tarixi, void): keyingi.
-- Phase 3…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang.
+- Phase 2 (to'lov oynasi va qidiruv, usullar/maqsadlar, bo'lib to'lash, qaytarish tarixi va cheki, bekor qilish, takrordan himoya): bajarildi.
+  340/340 birlik testi, tsc, eslint, build (`prisma db push` `--accept-data-loss`siz), 156/156 HTTP integratsiya (parallellik, tenant,
+  ruxsat, Excel), 91/91 Phase 1 regressiyasi, 40/40 brauzer tekshiruvi (izolyatsiyalangan bazada). Production'ga chiqarilmagan,
+  `main`ga birlashtirilmagan.
+- Phase 3…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 3 (o'quvchilar bo'limi).
 
 ### Phase 1 — keyingi agent uchun eslatmalar
 
@@ -612,7 +615,7 @@ Saqlanishi shart bo'lgan qoidalar:
 - **Narx tarixi:** `recordPriceChanges` (`price-history.ts`) kurs/guruh yaratish va o'zgartirish bilan bitta `$transaction` da chaqiriladi.
   Mavjud narxlar hech qachon avtomatik o'zgartirilmaydi.
 - **Pul maydoni:** `MoneyInput` / `FormModal` `type: 'money'` (yoki `moneyIf`). Qiymat faqat raqamlar qatori ("260000"); yuborishdan oldin
-  rejimga qarab `digitsOnly` qiling. Qolgan pul formalari (to'lov, xarajat, oylik) hali `type: 'number'`.
+  rejimga qarab `digitsOnly` qiling. To'lov oynasi (Phase 2) ham `MoneyInput` ishlatadi; xarajat va oylik formalari hali `type: 'number'`.
 - **Hisobot:** `finance-report.ts` (sof) + `finance-report-service.ts` (DB, faqat o'qiydi). Eski `GET /api/finance` `summary` kalitlari
   o'zgarmasligi kerak (orqaga moslik). Kassa va hisoblangan foyda hech qachon aralashtirilmaydi.
 - **Modal** `document.body` ga portal orqali chiziladi (sahifa o'ramidagi `animate-fade-in-up` `transform` tufayli `fixed` o'ramga bog'lanardi).
@@ -623,7 +626,32 @@ Saqlanishi shart bo'lgan qoidalar:
 Tekshiruv tartibi (qo'lda, Phase 1 integratsiyasi `npm test` ga kirmaydi): `docs/EXXO_TEST_RESULTS.md` dagi "HTTP integratsiya" buyruqlari.
 Yangi checkout yoki sxema o'zgargandan keyin `npx prisma generate`. `prisma format` ishlatilmaydi.
 
-Phase 2 uchun reja (kodlanmagan): `Payment` ga nullable `createdById`, `purpose`, `methodLabel`, `discountReason`, `idempotencyKey` (UNIQUE, nullable),
-`voidedAt/By/Reason`; `PaymentMethod` ga `UZUM` va `OTHER`; yangi `PaymentRefund` jadvali (har bir qaytarish alohida yozuv va chek;
-`Payment.refundedAmount` yig'indi bo'lib qoladi); qattiq o'chirish o'rniga void; qaytarish tranzaksiyada va qator qulfi bilan;
-to'lov oynasi: o'quvchi qidiruvi, balans, xato ko'rsatish (F-01), avtomatik tanlashsiz (F-10), izoh yuboriladi, bo'lib to'lash, pul maydoni.
+### Phase 2 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **To'lov yaratish, qaytarish va bekor qilish faqat `src/lib/payment-service.ts` orqali** (`createPayment`, `refundPayment`, `voidPayment`).
+  Route'lar faqat ruxsat va javob shaklini hal qiladi; boshqa joyda `prisma.payment.create/update/delete` chaqirmang. Qoidalar sof modullarda:
+  `payment-rules.ts` (forma ham shuni chaqiradi) va `payment-methods.ts` (usul/maqsad katalogi, yorliqlar). Yangi usul yoki maqsad
+  qo'shsangiz: enum (faqat qo'shimcha), katalog, testlar, hisobot yorlig'i.
+- **To'lovni o'qiydigan har bir joy** `voidedAt: null` bilan filtrlaydi, balansga va daromadga faqat `purpose = TUITION` kiradi
+  (`creditsTuition`, `affectsTuitionBalance`). Yangi so'rov yozsangiz shuni takrorlang. Phase 2 da barcha o'qish joylari tekshirildi
+  (`billing-service`, `finance-report-service`, `kpi`, `excel/export`, `ai`, `social-tools`, `telegram-bot`, `platform/centers`, dashboard).
+- **To'lov hech qachon o'chirilmaydi va pul maydonlari o'zgartirilmaydi** (`DELETE` 400, `PATCH` faqat `notes`). Tuzatish: sabab bilan
+  bekor qilish (void) yoki qaytarish (`PaymentRefund`) va kerak bo'lsa qayta kiritish.
+- **Idempotentlik:** to'lov va qaytarish so'rovi `idempotencyKey` bilan yuboriladi; server takrorda birinchi natijani qaytaradi
+  (`PaymentRequestKey`, `PaymentRefund.idempotencyKey`). Takroriy to'lov ogohlantirishi `409 { duplicateWarning: true }`; interfeys shu
+  kalit bilan `confirmDuplicate: true` yuboradi.
+- **Chek raqami** `pg_advisory_xact_lock` bilan beriladi (`receipts.ts`); to'lov va qaytarish cheklari bitta ketma-ketlikda.
+  `Receipt.refundId` ataylab UNIQUE emas.
+- **`prisma db push` cheklovi:** mavjud jadvalga unique cheklov qo'shish (hatto yangi nullable ustunga ham) `--accept-data-loss` talab
+  qiladi. Unique faqat yangi jadvalda (shuning uchun `PaymentRequestKey` alohida jadval).
+- **Rollback xavfi:** `payments.method` / `payment_refunds.method` da `UZUM`/`OTHER` qiymati eski Prisma mijozini buzadi; SQL va tez
+  qaytarish tartibi `EXXO_FINANCE_RULES.md` §5a oxirida.
+
+Tekshiruv: `npm test` (340), `npx tsc --noEmit`, `npx eslint src scripts/integration`, izolyatsiyalangan bazada `npm run build`,
+`scripts/integration/phase2-payments.mjs` (156) va `phase1-pricing-report.mjs` (91). Brauzer tekshiruvi vaqtinchalik Playwright skripti edi
+(repoda yo'q): ssenariylari `EXXO_TEST_RESULTS.md` da. Mahalliy Postgres konteyner qayta ishga tushganda to'xtashi mumkin
+(`pg_ctlcluster 16 main start`); `next start -p 3999` ni qayta ishga tushirish kerak.
+
+Qoldirilgan (Phase 2): `paidAt` ni qo'lda tanlash (orqa sana), o'quvchi rasmi, chek oldindan ko'rish va chekda keyingi balans, to'lovni
+boshqa o'quvchiga ko'chirish, haqiqiy Xprinter'da chop etish (REQUIRES VERIFICATION), xarajat/oylik formalaridagi pul maydoni (Phase 19).

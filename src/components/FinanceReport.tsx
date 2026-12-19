@@ -153,6 +153,12 @@ export default function FinanceReport({
           <Row label="Hisoblangan (oylik, dars, paket)" value={money(ac.charged)} />
           <Row label="Qaytarilgan (muzlatish, chiqish)" value={`− ${money(ac.chargeRefunds)}`} />
           <Row label="Berilgan chegirmalar" value={`− ${money(ac.discounts)}`} />
+          {ac.otherIncome !== 0 && (
+            <Row
+              label="Boshqa kirimlar (ro'yxatdan o'tish, kitob, imtihon...)"
+              value={signed(ac.otherIncome)}
+            />
+          )}
           <Row strong label="Sof daromad" value={money(ac.netRevenue)} />
           <Row label="Oyga tegishli xarajatlar (oylik — ish haqi oyi bo'yicha)" value={`− ${money(ac.expenses)}`} />
           {Object.entries(ac.expensesByCategory).map(([c, v]) => (

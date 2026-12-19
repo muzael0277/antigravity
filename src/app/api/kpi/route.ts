@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
       where: { centerId, status: 'ENROLLED', createdAt: { gte: start, lt: end } },
     }),
     prisma.payment.count({
-      where: { centerId, forMonth: month },
+      where: { centerId, forMonth: month, voidedAt: null },
     }),
   ]);
 

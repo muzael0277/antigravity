@@ -11,7 +11,9 @@ import {
   type PriceIssue,
   type ReconCheck,
   type ReportCharge,
+  type ReportPayment,
 } from './finance-report';
+import { methodReportKey } from './payment-methods';
 import { coursePriceWarnings, groupPriceIssue } from './pricing-rules';
 
 /**
@@ -23,13 +25,30 @@ import { coursePriceWarnings, groupPriceIssue } from './pricing-rules';
 export async function getFinanceReport(centerId: string, month: string) {
   const { start, end } = monthRangeUtc(month);
 
-  const [payments, expenses, chargeRows, balances] = await Promise.all([
+  const [paymentRows, expenses, chargeRows, balances] = await Promise.all([
+    // Bekor qilingan to'lovlar kirim emas. Oyga tegishli bo'lsa: shu oyda to'langan, yoki shu oyda
+    // (oxirgi yoki aniq) qaytarilgan to'lovlar.
     prisma.payment.findMany({
       where: {
         centerId,
-        OR: [{ paidAt: { gte: start, lt: end } }, { refundedAt: { gte: start, lt: end } }],
+        voidedAt: null,
+        OR: [
+          { paidAt: { gte: start, lt: end } },
+          { refundedAt: { gte: start, lt: end } },
+          { refunds: { some: { createdAt: { gte: start, lt: end } } } },
+        ],
       },
-      select: { amount: true, discount: true, method: true, paidAt: true, refundedAmount: true, refundedAt: true },
+      select: {
+        amount: true,
+        discount: true,
+        method: true,
+        methodLabel: true,
+        purpose: true,
+        paidAt: true,
+        refundedAmount: true,
+        refundedAt: true,
+        refunds: { select: { amount: true, createdAt: true } },
+      },
     }),
     prisma.expense.findMany({
       where: {
@@ -71,6 +90,18 @@ export async function getFinanceReport(centerId: string, month: string) {
     refundedSum: c.refunds.reduce((s, r) => s + r.amount, 0),
   }));
 
+  // Usul kaliti: o'zi yozgan nom bo'lsa shu (alohida satr), aks holda eski enum qiymati
+  const payments: ReportPayment[] = paymentRows.map((p) => ({
+    amount: p.amount,
+    discount: p.discount,
+    method: methodReportKey(p.method, p.methodLabel),
+    purpose: p.purpose,
+    paidAt: p.paidAt,
+    refundedAmount: p.refundedAmount,
+    refundedAt: p.refundedAt,
+    refunds: p.refunds.map((r) => ({ amount: r.amount, at: r.createdAt })),
+  }));
+
   const cashFlow = cashFlowForMonth(month, payments, expenses);
   const accrual = accrualForMonth(month, charges, payments, expenses);
   const bridge = reconcile(cashFlow, accrual);
@@ -100,8 +131,10 @@ export async function getFinanceReport(centerId: string, month: string) {
     status: overallStatus(checks),
     priceIssues,
     notes: [
-      "Qaytarishlar eski ma'lumotda to'lov darajasida yig'ilgan va oxirgi qaytarish sanasi bilan yozilgan: bir to'lovdan bir necha oyda qaytarilgan bo'lsa, pul oqimidagi qaytarish taxminiy.",
+      "Yangi qaytarishlar aniq sanasi bilan hisoblanadi. Eski qaytarishlar to'lov darajasida yig'ilgan va oxirgi qaytarish sanasi bilan yozilgan: bir to'lovdan bir necha oyda qaytarilgan bo'lsa, eski qismi taxminiy.",
+      "Bekor qilingan to'lovlar kirim hisoblanmaydi (na pul oqimida, na hisob-kitobda).",
       "Chegirma pul emas: pul oqimiga kirmaydi, hisob-kitobda daromadni kamaytiradi.",
+      "O'qish to'lovi bo'lmagan kirimlar (ro'yxatdan o'tish, kitob, imtihon) pul oqimida va hisob-kitobda alohida qator bo'lib ko'rinadi; ular o'quvchi qarzini yopmaydi.",
       "Eski qarzlar (OPENING) bu oyning daromadi emas: ular oldingi davrlardan o'tgan debitorlik.",
     ],
   };
@@ -132,21 +165,30 @@ async function runChecks(centerId: string, start: Date, end: Date, bridgeBalance
         _count: { _all: true },
         _sum: { amount: true },
       }),
+      // Faqat balansga kirishi kerak bo'lgan (o'qish to'lovi, bekor qilinmagan) to'lovlar
       prisma.payment.aggregate({
-        where: { centerId, paidAt: { lt: billingFrom }, forMonth: { lt: billingMonth } },
+        where: {
+          centerId,
+          voidedAt: null,
+          purpose: 'TUITION',
+          paidAt: { lt: billingFrom },
+          forMonth: { lt: billingMonth },
+        },
         _count: { _all: true },
         _sum: { amount: true },
       }),
+      // Bo'lingan to'lovning bir xil qatorlari bitta amal (batch_id) hisoblanadi: takror emas
       prisma.$queryRaw<CountSum[]>`
         SELECT COUNT(*)::int AS n, COALESCE(SUM((d.cnt - 1) * d.amount), 0)::float8 AS sum FROM (
-          SELECT student_id, amount, method, COUNT(*) AS cnt
+          SELECT student_id, amount, method, COUNT(DISTINCT COALESCE(batch_id, id)) AS cnt
           FROM payments
-          WHERE center_id = ${centerId} AND refunded_amount = 0
+          WHERE center_id = ${centerId} AND refunded_amount = 0 AND voided_at IS NULL
             AND paid_at >= ${start} AND paid_at < ${end}
           GROUP BY student_id, amount, method, (paid_at AT TIME ZONE 'Asia/Tashkent')::date
-          HAVING COUNT(*) > 1
+          HAVING COUNT(DISTINCT COALESCE(batch_id, id)) > 1
         ) d`,
-      prisma.receipt.count({ where: { centerId, paymentId: null } }),
+      // Qaytarish cheki to'lovga emas, qaytarishga (refundId) bog'lanadi: u "yetim" emas
+      prisma.receipt.count({ where: { centerId, paymentId: null, refundId: null } }),
       prisma.group.findMany({
         where: { centerId, isActive: true, price: { not: null } },
         select: {

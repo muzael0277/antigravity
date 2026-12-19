@@ -20,6 +20,7 @@ manfiy balans = qarzdor
 ```
 
 - To'lov kreditiga **chegirma ham kiradi** (chegirma qarzni yopadi, lekin pul kirimi emas).
+- Balansga faqat **bekor qilinmagan** (`voidedAt` bo'sh) va **maqsadi o'qish to'lovi** (`purpose = TUITION`; eski yozuvlar ham shunday) to'lovlar kiradi. Ro'yxatdan o'tish, kitob, imtihon va boshqa maqsadli to'lovlar kirim hisoblanadi, lekin o'qish qarzini yopmaydi (§5a).
 - `Center.billingStartedAt` dan oldingi to'lovlar (`paidAt` ham, `forMonth` ham eski) balansga hisoblanmaydi (`paymentCounts`).
 - Bekor qilingan hisob (`status = CANCELLED`) balansdan chiqadi; hisob o'chirilmaydi.
 
@@ -79,7 +80,42 @@ Avtomatik hisoblash faqat `BILLING_AUTO_CHARGE=1` da; qo'lda "Muddati kelganlarn
 ## 5. Qaytarishlar
 
 - **Hisobdan qaytarish** (`ChargeRefund`): muzlatish yoki guruhdan chiqish. "Reconcile" usuli: kerakli jami hisoblanadi, farqi yangi yozuv sifatida qo'shiladi (manfiy yozuv = oldingi qaytarishni bekor qilish). Qator `FOR UPDATE` bilan qulflanadi.
-- **To'lovni qaytarish**: pul talabaga qaytariladi. (Phase 2 dan: har bir qaytarish alohida `PaymentRefund` yozuvi; `Payment.refundedAmount` yig'indi sifatida saqlanadi, shu sababli balans formulasi o'zgarmaydi.)
+- **To'lovni qaytarish**: pul talabaga qaytariladi. Phase 2 dan har bir qaytarish alohida `PaymentRefund` yozuvi va alohida chek; `Payment.refundedAmount` yig'indi sifatida saqlanadi, shu sababli balans formulasi o'zgarmaydi. Batafsil: §5a.
+
+### 5a. To'lovlar: usul, maqsad, bo'lib to'lash, takrordan himoya, qaytarish, bekor qilish (Phase 2)
+
+Manba kod: `src/lib/payment-methods.ts` (katalog), `src/lib/payment-rules.ts` (sof qoidalar, testlangan), `src/lib/payment-service.ts` (DB va tranzaksiyalar), `src/lib/receipts.ts` (cheklar). To'lov oynasi va server bir xil qoidalarni chaqiradi (`normalizeLines`, `discountReasonFor`, `checkRefund`, `cleanReason`).
+
+**Usul va maqsad.** Usullar: `CASH`, `CARD`, `UZUM`, `PAYME`, `CLICK`, `TRANSFER`, `OTHER` ("Boshqa": nom majburiy, `methodLabel`; hisobotda shu nom bilan alohida qator). Maqsadlar: `TUITION` (o'qish), `REGISTRATION`, `BOOKS`, `EXAM`, `OTHER`. Noma'lum usul yoki maqsad 400 (jimgina naqdga aylantirilmaydi). **Faqat `TUITION` o'quvchi balansini oshiradi**; qolganlari kirim (kassa, hisobotda "Boshqa kirimlar"), lekin o'qish qarzini yopmaydi.
+
+**Bo'lib to'lash (split).** Bir amalda 1…6 qator (`MAX_SPLIT_LINES`). Har qator o'z summasi, usuli, maqsadi va (ixtiyoriy) guruhi bilan alohida `Payment` yozuvi; hammasi bitta `batchId` va `batchSeq` (0 = birinchi qator) bilan, bitta tranzaksiyada. Bitta umumiy chek (birinchi qatorga ulanadi) va bitta bildirishnoma. Bekor qilish butun `batchId` ga tegadi. **Chegirma** faqat birinchi `TUITION` qatoriga yoziladi (o'qish qatori bo'lmasa chegirma berib bo'lmaydi) va **sababi majburiy** (kamida 3 belgi, `discountReason`).
+
+**Guruhga belgi.** `groupId` faqat hisobot uchun belgi (o'quvchi shu markaz guruhining a'zosi bo'lishi shart). Balans bitta umumiy hovuz bo'lib qoladi: to'lov aniq hisobga bog'lanmaydi (tarixiy to'lovlar ham shunday saqlanadi).
+
+**Takrordan himoya** (ikki qatlam):
+1. *Idempotentlik kaliti.* To'lov oynasi ochilganda brauzer kalit yaratadi (`^[A-Za-z0-9_-]{8,64}$`). `PaymentRequestKey` (markaz + kalit UNIQUE) tufayli bir xil kalitli ikkinchi, hatto parallel so'rov yangi to'lov yozmaydi: birinchisining natijasi qaytariladi (`replay: true`). Kalitni band qilgan so'rov yutadi, boshqalari uning natijasini oladi.
+2. *Yumshoq ogohlantirish.* 10 daqiqa ichida shu o'quvchiga shu oy uchun bekor qilinmagan, bir xil jami summali to'lov bo'lsa (bo'lingan to'lov bitta amal sifatida jamlanadi; usul va maqsad solishtirilmaydi) server `409 { duplicateWarning: true }` qaytaradi; interfeys tasdiq so'raydi va **shu kalit bilan** `confirmDuplicate: true` yuboradi. Bu tasodifiy xatodan himoya, xavfsizlik chegarasi emas.
+
+**Qaytarish** (`POST /api/students/{id}/billing`, `action: "refundPayment"`; ruxsat `finance: arxivlash`). Har biri alohida `PaymentRefund` (summa, usul, sabab, kim, vaqt, kalit). Sabab majburiy (≥ 3 belgi). Summa qolgan qismdan (`amount − refundedAmount`) oshmaydi (400); to'liq qaytarilgan yoki bekor qilingan to'lov 409. **Atomik:** yozuv va `Payment.refundedAmount` bitta tranzaksiyada, ortishi shartli `UPDATE` bilan (`refunded_amount + x ≤ amount`), shuning uchun parallel qaytarishlar summadan oshmaydi. Har bir qaytarishga alohida **"Qaytarish cheki"** beriladi (raqam to'lov cheklari bilan bitta ketma-ketlikda, `Receipt.refundId`; raqam `pg_advisory_xact_lock` bilan beriladi). Asl to'lov va uning cheki o'zgarmaydi. O'qish to'lovi qaytarilsa summa balansdan ayiriladi; boshqa maqsadlarda faqat kassa chiqimi.
+
+**Bekor qilish (void)** (`POST /api/finance`, `type: "voidPayment"`, `id`, `reason`; ruxsat `finance: arxivlash`). Qattiq o'chirish yo'q: `DELETE /api/finance?type=payment` 400. Yozuv saqlanadi (`voidedAt`, `voidedById`, `voidReason`); bekor qilingan to'lov kassa, hisobot, balans va jami summalarga kirmaydi, ro'yxatlarda "Bekor qilingan" nishoni bilan va cheki bilan ko'rinadi. Sabab majburiy. Qaytarilgan to'lov bekor qilinmaydi (409): pul qaytgan bo'lsa qaytarish yozuvi bor. Qayta bekor qilish 409.
+
+**Tahrirlash.** `PATCH` faqat `notes` ni o'zgartiradi; summa, chegirma, usul, oy yoki o'quvchi o'zgarsa 400 (chek nusxasi bilan to'lov farq qilib qolmasin). Xato bo'lsa: to'lov bekor qilinadi va qayta kiritiladi.
+
+**Kim kiritdi.** `Payment.createdById` (kassir); qaytarishda `PaymentRefund.createdById`, bekor qilishda `voidedById`. Vaqt: `paidAt` (hozir; qo'lda sana tanlash hali yo'q).
+
+**Cheklar.** Chek tranzaksiyadan keyin yaratiladi; yaratilmay qolsa chop etish paytida avtomatik yaratiladi (`ensureReceipt` / `ensureRefundReceipt`, takror chaqirish xavfsiz).
+
+**Ruxsatlar.** Yaratish `finance: yaratish`; qaytarish va bekor qilish `finance: arxivlash`; qidiruv va cheklar `finance: ko'rish`; izoh tahriri `finance: tahrirlash`. O'qituvchi va marketolog uchun 403. Markaz doim sessiyadan: boshqa markaz o'quvchisi, guruhi, to'lovi yoki cheki 400/404.
+
+**Orqaga moslik.** Eski shakldagi so'rov (`amount` + `method`, `lines`siz) ishlaydi va bitta qatorli to'lovga aylanadi. Eski to'lovlar `purpose = TUITION`, `batch_seq = 0` qiymatini oladi (ustun standart qiymati).
+
+**Qaytarish (rollback) ogohlantirishi.** Eski kod yangi ustun va jadvallarga e'tibor bermaydi, lekin `payments.method` yoki `payment_refunds.method` da `UZUM`/`OTHER` bo'lgan qatorni eski Prisma mijozi o'qiy olmaydi. Eski kodga qaytishdan oldin:
+```sql
+UPDATE payments SET method = 'TRANSFER', method_label = COALESCE(method_label, 'Uzum') WHERE method IN ('UZUM','OTHER');
+UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_label, 'Uzum') WHERE method IN ('UZUM','OTHER');
+```
+(ma'no yo'qoladi: "Uzum"/maxsus usul o'rniga `TRANSFER`, nom `method_label` da qoladi). Eski commit'ni qayta build qilish (`prisma db push`) yangi ustun va jadvallarni tashlashga urinadi va ma'lumot bo'lsa rad etadi, shuning uchun tez qaytarishda Vercel'ning oldingi deploy'iga qaytish ishlatiladi (qayta build yo'q).
 
 ## 6. Hisobotlar: kassa va hisoblangan foyda (Phase 1)
 
@@ -87,20 +123,22 @@ Ikkalasi alohida ko'rsatiladi va hech qachon aralashtirilmaydi.
 
 **Kassa oqimi (cash flow)** — pul qachon kirdi/chiqdi:
 ```
-kirim  = Σ Payment.amount        (paidAt shu oyda)
-qaytarish = Σ to'lov qaytarishlari (qaytarilgan sana shu oyda)
+kirim  = Σ Payment.amount        (paidAt shu oyda; bekor qilinmagan; barcha maqsadlar)
+qaytarish = Σ PaymentRefund.amount (qaytarilgan sana shu oyda; eski yozuvsiz qaytarishlar `refundedAt` bilan)
 chiqim = Σ Expense.amount        (spentAt shu oyda; ish haqi ham)
 sof kassa = kirim − qaytarish − chiqim
 ```
-Chegirma kassaga kirmaydi (pul emas).
+Chegirma kassaga kirmaydi (pul emas). Kirim usullar bo'yicha ham bo'linadi; maxsus ("Boshqa") usul kiritilgan nomi bilan alohida qator bo'ladi.
 
 **Hisoblangan daromad (accrual)** — qaysi davr uchun xizmat ko'rsatildi:
 ```
 daromad = Σ faol Charge (net: − ChargeRefund), kind ≠ OPENING, davri shu oy
 chegirma = Σ Payment.discount     (shu oy yozilgan)
+boshqa kirimlar = Σ o'qish bo'lmagan maqsadli to'lovlar (to'langan oyda) − ularning qaytarishlari (qaytarilgan oyda)
 xarajat  = Σ Expense (SALARY: salaryMonth bo'yicha; boshqalar: spentAt oyi bo'yicha)
-hisoblangan foyda = daromad − chegirma − xarajat
+hisoblangan foyda = daromad − chegirma + boshqa kirimlar − xarajat
 ```
+Ro'yxatdan o'tish, kitob, imtihon kabi to'lovlar uchun hisob (`Charge`) yo'q, shuning uchun ular hisoblangan daromadda alohida "Boshqa kirimlar" qatori bo'lib, to'langan oyda daromad hisoblanadi (`Accrual.otherIncome`).
 Eski qarz (`OPENING`) o'tgan davr qarzi bo'lgani uchun joriy oy daromadiga kirmaydi.
 
 Mavjud `GET /api/finance` ning `summary.totalIncome/netProfit` (to'lovning `forMonth`i bo'yicha) o'zgarishsiz qoladi (orqaga moslik); yangi hisobotlar alohida maydonlarda beriladi va yorliqlari aniq bo'ladi.
@@ -108,7 +146,7 @@ Mavjud `GET /api/finance` ning `summary.totalIncome/netProfit` (to'lovning `forM
 **Ko'prik (bridge).** Ikkala ko'rsatkich nega farq qilishi hisobotda tenglik bilan ko'rsatiladi:
 ```
 hisoblangan foyda − sof kassa = debitorlik o'zgarishi − xarajat vaqti farqi
-debitorlik o'zgarishi = (daromad − chegirma) − (kirim − qaytarish)
+debitorlik o'zgarishi = (daromad − chegirma + boshqa kirimlar) − (kirim − qaytarish)
 xarajat vaqti farqi   = hisoblangan xarajat − kassa chiqimi
 ```
 Tenglik buzilsa, hisobot FAIL beradi (dasturiy xato belgisi).
@@ -119,7 +157,7 @@ Tenglik buzilsa, hisobot FAIL beradi (dasturiy xato belgisi).
 - hisob boshlanishidan oldingi to'lov kassada ko'rinadi, balansga kirmaydi (alohida tekshiruvda sanaladi);
 - oylik ish haqi hisoblangan xarajatda `salaryMonth` oyi bo'yicha, kassada to'langan kuni bo'yicha.
 
-**Qaytarishlar haqida cheklov.** Eski ma'lumotda qaytarish to'lov darajasida yig'indi sifatida va oxirgi qaytarish sanasi bilan saqlangan, shuning uchun bir to'lovdan bir necha oyda qaytarilgan bo'lsa, kassadagi qaytarish taxminiy (hisobotda yozilgan). Phase 2 da har bir qaytarish alohida yozuv bo'ladi.
+**Qaytarishlar haqida cheklov.** Phase 2 dan keyingi qaytarishlar `PaymentRefund` sifatida aniq sanasi bilan hisobga olinadi. Phase 2 dan oldingi qaytarishlar to'lov darajasida yig'indi sifatida va oxirgi qaytarish sanasi bilan saqlangan, shuning uchun bir to'lovdan bir necha oyda qaytarilgan bo'lsa, eski qismning kassadagi sanasi taxminiy qoladi (`refundEvents`: aniq yozuvlar + eski qoldiq).
 
 Hisobot: `GET /api/finance/report?month=YYYY-MM` (ruxsat `finance: ko'rish`; noto'g'ri oy joriy Toshkent oyiga tushadi), interfeysda Moliya → "Hisobot". Faqat o'qiydi.
 
@@ -132,7 +170,7 @@ Hisobot: `GET /api/finance/report?month=YYYY-MM` (ruxsat `finance: ko'rish`; not
 | `payments-nonpositive` | FAIL | to'lov summasi 0 dan katta |
 | `payments-before-billing` | WARN | hisob boshlanishidan oldingi to'lovlar balansga kirmaydi (qarz sun'iy ortib ketmasligi uchun ko'rsatiladi) |
 | `duplicate-payments` | WARN | tanlangan oyda bir kunda bir xil o'quvchi, summa va usulda bir necha to'lov (ortiqcha qismi summa sifatida) |
-| `orphan-receipts` | WARN | to'lovi o'chirilgan cheklar (eski qattiq o'chirish, F-03) |
+| `orphan-receipts` | WARN | to'lovi o'chirilgan cheklar (eski qattiq o'chirish, F-03). Qaytarish cheklari (`refund_id` bor) hisobga olinmaydi; endi to'lov o'chirilmaydi, bekor qilinadi |
 | `price-anomalies` | WARN | shubhali kurs va guruh narxlari (§3a qoidasi bilan); ro'yxat hisobotda alohida |
 | `bridge-balanced` | FAIL | kassa ↔ hisob-kitob ko'prigi tenglashadi |
 

@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { PaymentMethod } from '@prisma/client';
-import { ArrowLeft, Ban, History, MinusCircle, Phone, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
+import { ArrowLeft, Ban, History, Loader2, MinusCircle, Phone, Plus, Printer, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -16,11 +15,19 @@ import {
   REFUND_REASON_LABELS,
   type PricingType,
 } from '@/lib/billing';
-import { localDateString } from '@/lib/dates';
+import { localDateString, localMonthString } from '@/lib/dates';
 import { digitsOnly } from '@/lib/money-input';
 import { personalPriceHints, priceSourceLabel } from '@/lib/pricing-rules';
 import { TableEmpty } from '@/components/ui/Table';
-import { StatusPill } from '@/components/ui/Badge';
+import { Badge, StatusPill } from '@/components/ui/Badge';
+import PaymentModal, { type PaymentStudent } from '@/components/PaymentModal';
+import {
+  RefundPaymentModal,
+  VoidPaymentModal,
+  type PaymentActionTarget,
+} from '@/components/PaymentActionModals';
+import { creditsTuition, methodDisplay, purposeDisplay } from '@/lib/payment-methods';
+import { printReceiptForPayment, printReceiptForRefund } from '@/lib/receipt-print';
 
 interface Ledger {
   student: { id: string; fullName: string; phone: string | null; email: string | null; isActive: boolean; studentCode?: string | null };
@@ -30,7 +37,10 @@ interface Ledger {
     id: string;
     amount: number;
     discount: number;
-    method: PaymentMethod;
+    discountReason: string | null;
+    method: string;
+    methodLabel: string | null;
+    purpose: string;
     forMonth: string;
     paidAt: string;
     notes: string | null;
@@ -38,6 +48,12 @@ interface Ledger {
     refundedAt: string | null;
     refundNote: string | null;
     countsToBalance: boolean;
+    /** Bo'lingan to'lov (bir nechta usul) qatorlari bir xil batchId ga ega */
+    batchId: string | null;
+    voidedAt: string | null;
+    voidReason: string | null;
+    group: { id: string; name: string } | null;
+    refunds: { id: string; amount: number; reason: string | null; createdAt: string }[];
   }[];
   charges: {
     id: string;
@@ -87,14 +103,6 @@ interface Ledger {
   }[];
 }
 
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  CASH: 'Naqd',
-  CARD: 'Karta',
-  PAYME: 'Payme',
-  CLICK: 'Click',
-  TRANSFER: "O'tkazma",
-};
-
 const fmt = (n: number) => n.toLocaleString('ru-RU');
 const date = (s: string) => new Date(s).toLocaleDateString('ru-RU');
 
@@ -119,7 +127,6 @@ type Dialog =
   | { type: 'opening' }
   | { type: 'freeze' }
   | { type: 'price' }
-  | { type: 'refund'; payment: Ledger['payments'][number] }
   | null;
 
 export default function StudentProfile({
@@ -139,6 +146,11 @@ export default function StudentProfile({
   const [unfreezing, setUnfreezing] = useState<Ledger['freezes'][number] | null>(null);
   const [removingPrice, setRemovingPrice] = useState<Ledger['prices'][number] | null>(null);
   const [priceConfirm, setPriceConfirm] = useState<PriceConfirm | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [refunding, setRefunding] = useState<PaymentActionTarget | null>(null);
+  const [voiding, setVoiding] = useState<PaymentActionTarget | null>(null);
+  const [printingId, setPrintingId] = useState<string | null>(null);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
 
   const url =`/api/students/${encodeURIComponent(studentId)}/billing`;
 
@@ -176,6 +188,12 @@ export default function StudentProfile({
     await reload();
   }
 
+  async function printFor(key: string, run: () => Promise<string | null>) {
+    setPrintingId(key);
+    setReceiptError(await run());
+    setPrintingId(null);
+  }
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -197,6 +215,16 @@ export default function StudentProfile({
 
   const { student, balance } = data;
   const negative = balance.balance < 0;
+  /** To'lov oynasi shu o'quvchi bilan oldindan to'ldiriladi (qidiruv kerak emas) */
+  const paymentStudent: PaymentStudent = {
+    id: student.id,
+    fullName: student.fullName,
+    phone: student.phone,
+    studentCode: student.studentCode ?? null,
+    isActive: student.isActive,
+    balance: balance.balance,
+    groups: data.enrollments.map((e) => ({ id: e.group.id, name: e.group.name })),
+  };
   const groupOptions = data.enrollments.map((e) => ({ value: e.group.id, label: e.group.name }));
   const today = localDateString();
   /** Shaxsiy narx formasi: tanlangan guruhning chegirmasiz narxiga qarab izoh va ogohlantirish */
@@ -239,6 +267,14 @@ export default function StudentProfile({
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setPaying(true)}
+              className="px-4 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              To&apos;lov qabul qilish
+            </button>
             {canEnterOpening && (
               <button
                 type="button"
@@ -351,6 +387,14 @@ export default function StudentProfile({
         <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">
           To&apos;lovlar va hisoblar
         </h2>
+        {receiptError && (
+          <div
+            role="alert"
+            className="m-4 flex items-center gap-2 px-4 py-3 rounded-xl border border-danger-line bg-danger-soft text-sm text-danger-ink"
+          >
+            {receiptError}
+          </div>
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
@@ -360,57 +404,133 @@ export default function StudentProfile({
                 <th scope="col" className="px-5 py-3 font-semibold">Usul</th>
                 <th scope="col" className="px-5 py-3 font-semibold hidden sm:table-cell">Oy</th>
                 <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Izoh</th>
-                {canManage && (
-                  <th scope="col" className="px-3 py-3">
-                    <span className="sr-only">Amallar</span>
-                  </th>
-                )}
+                <th scope="col" className="px-3 py-3">
+                  <span className="sr-only">Amallar</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
               {data.payments.length === 0 ? (
                 <TableEmpty colSpan={6} title={<>To&apos;lovlar yo&apos;q.</>} />
               ) : (
-                data.payments.map((p) => (
-                  <tr key={p.id} className={p.countsToBalance ? '' : 'opacity-60'}>
-                    <td className="px-5 py-3 text-fg-2 whitespace-nowrap">{date(p.paidAt)}</td>
-                    <td className="px-5 py-3 whitespace-nowrap">
-                      <span className="font-bold text-success-ink">+{fmt(p.amount)} so&apos;m</span>
-                      {p.discount > 0 && (
-                        <span className="block text-[11px] text-muted">chegirma: {fmt(p.discount)}</span>
-                      )}
-                      {p.refundedAmount > 0 && (
-                        <span className="block text-[11px] font-semibold text-danger-ink">
-                          qaytarilgan: -{fmt(p.refundedAmount)}
-                          {p.refundedAt ? ` (${date(p.refundedAt)})` : ''}
+                data.payments.map((p) => {
+                  const voided = !!p.voidedAt;
+                  const tuition = creditsTuition(p.purpose);
+                  const target: PaymentActionTarget = {
+                    id: p.id,
+                    studentId: student.id,
+                    studentName: student.fullName,
+                    amount: p.amount,
+                    refundedAmount: p.refundedAmount,
+                    method: p.method,
+                    methodLabel: p.methodLabel,
+                    purpose: p.purpose,
+                    split: !!p.batchId,
+                  };
+                  return (
+                    <tr key={p.id} className={voided || (tuition && !p.countsToBalance) ? 'opacity-60' : ''}>
+                      <td className="px-5 py-3 text-fg-2 whitespace-nowrap">{date(p.paidAt)}</td>
+                      <td className="px-5 py-3 whitespace-nowrap">
+                        <span className={voided ? 'font-bold text-muted line-through' : 'font-bold text-success-ink'}>
+                          +{fmt(p.amount)} so&apos;m
                         </span>
-                      )}
-                      {!p.countsToBalance && (
-                        <span className="block text-[11px] text-muted">
-                          hisoblash boshlanishidan oldingi to&apos;lov (balansga kirmaydi)
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-fg-2">{METHOD_LABELS[p.method]}</td>
-                    <td className="px-5 py-3 text-muted hidden sm:table-cell">{p.forMonth}</td>
-                    <td className="px-5 py-3 text-muted text-xs hidden md:table-cell">
-                      {[p.notes, p.refundNote].filter(Boolean).join(' • ') || '—'}
-                    </td>
-                    {canManage && (
-                      <td className="px-3 py-1.5 text-right">
-                        {p.refundedAmount < p.amount && (
-                          <IconButton
-                            label="To'lovni qaytarish"
-                            tone="danger"
-                            onClick={() => setDialog({ type: 'refund', payment: p })}
-                          >
+                        {p.batchId && (
+                          <span className="block mt-0.5">
+                            <Badge tone="info">Bo&apos;lingan to&apos;lov</Badge>
+                          </span>
+                        )}
+                        {voided && (
+                          <span className="block mt-0.5">
+                            <Badge tone="neutral">Bekor qilingan</Badge>
+                          </span>
+                        )}
+                        {voided && p.voidReason && (
+                          <span className="block text-[11px] text-muted max-w-[16rem] whitespace-normal">
+                            {p.voidReason}
+                          </span>
+                        )}
+                        {p.discount > 0 && (
+                          <span className="block text-[11px] text-muted">
+                            chegirma: {fmt(p.discount)}
+                            {p.discountReason ? ` (${p.discountReason})` : ''}
+                          </span>
+                        )}
+                        {!voided && p.refundedAmount > 0 && (
+                          <span className="block text-[11px] font-semibold text-danger-ink">
+                            qaytarilgan: -{fmt(p.refundedAmount)}
+                          </span>
+                        )}
+                        {!voided &&
+                          p.refunds.map((r) => (
+                            <span key={r.id} className="flex items-center gap-1 text-[11px] text-muted">
+                              −{fmt(r.amount)} · {date(r.createdAt)}
+                              <button
+                                type="button"
+                                onClick={() => printFor(r.id, () => printReceiptForRefund(r.id))}
+                                disabled={printingId === r.id}
+                                aria-label={`${fmt(r.amount)} so'm qaytarish chekini chop etish`}
+                                title="Qaytarish chekini chiqarish"
+                                className="p-1 rounded text-muted hover:text-fg hover:bg-surface-2 cursor-pointer"
+                              >
+                                {printingId === r.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Printer className="w-3 h-3" />
+                                )}
+                              </button>
+                            </span>
+                          ))}
+                        {!voided && tuition && !p.countsToBalance && (
+                          <span className="block text-[11px] text-muted">
+                            hisoblash boshlanishidan oldingi to&apos;lov (balansga kirmaydi)
+                          </span>
+                        )}
+                        {!voided && !tuition && (
+                          <span className="block text-[11px] text-muted">o&apos;qish balansiga kirmaydi</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3 text-fg-2">
+                        {methodDisplay(p.method, p.methodLabel)}
+                        {!tuition && (
+                          <span className="block mt-0.5">
+                            <Badge tone="warning">{purposeDisplay(p.purpose)}</Badge>
+                          </span>
+                        )}
+                        {p.group && <span className="block text-[11px] text-muted">{p.group.name}</span>}
+                      </td>
+                      <td className="px-5 py-3 text-muted hidden sm:table-cell">{p.forMonth}</td>
+                      <td className="px-5 py-3 text-muted text-xs hidden md:table-cell">
+                        {[p.notes, p.refundNote].filter(Boolean).join(' • ') || '—'}
+                      </td>
+                      <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => printFor(p.id, () => printReceiptForPayment(p.id))}
+                          disabled={printingId === p.id}
+                          aria-label="Chek chiqarish"
+                          title="Chek chiqarish"
+                          className="p-2 rounded-lg text-muted hover:text-fg hover:bg-surface-2 cursor-pointer"
+                        >
+                          {printingId === p.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Printer className="w-4 h-4" />
+                          )}
+                        </button>
+                        {canManage && !voided && p.amount - p.refundedAmount > 0 && (
+                          <IconButton label="To'lovni qaytarish" tone="danger" onClick={() => setRefunding(target)}>
                             <Undo2 className="w-4 h-4" />
                           </IconButton>
                         )}
+                        {canManage && !voided && p.refundedAmount === 0 && (
+                          <IconButton label="To'lovni bekor qilish" tone="danger" onClick={() => setVoiding(target)}>
+                            <Ban className="w-4 h-4" />
+                          </IconButton>
+                        )}
                       </td>
-                    )}
-                  </tr>
-                ))
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -685,33 +805,23 @@ export default function StudentProfile({
 
       <PriceConfirmDialog confirm={priceConfirm} onClose={() => setPriceConfirm(null)} />
 
-      <FormModal
-        open={dialog?.type === 'refund'}
-        title="To'lovni qaytarish"
-        submitLabel="Qaytarish"
-        onClose={() => setDialog(null)}
-        onSubmit={(v: FormValues) =>
-          dialog?.type === 'refund'
-            ? act({ action: 'refundPayment', paymentId: dialog.payment.id, amount: v.amount, note: v.note })
-            : Promise.resolve()
-        }
-        initial={{
-          amount: dialog?.type === 'refund' ? String(dialog.payment.amount - dialog.payment.refundedAmount) : '',
-          note: '',
-        }}
-        fields={[
-          {
-            name: 'amount',
-            label: "Qaytariladigan summa (so'm)",
-            type: 'number',
-            required: true,
-            min: 1,
-            hint: "To'lov yozuvi o'chirilmaydi, qaytarilgan summa balansdan ayiriladi.",
-            full: true,
-          },
-          { name: 'note', label: 'Sabab', type: 'textarea' },
-        ]}
+      <PaymentModal
+        open={paying}
+        onClose={() => setPaying(false)}
+        month={localMonthString()}
+        student={paymentStudent}
+        onSaved={reload}
+        onReceiptError={setReceiptError}
       />
+
+      <RefundPaymentModal
+        payment={refunding}
+        onClose={() => setRefunding(null)}
+        onDone={reload}
+        onReceiptError={setReceiptError}
+      />
+
+      <VoidPaymentModal payment={voiding} onClose={() => setVoiding(null)} onDone={reload} />
 
       <ConfirmDialog
         open={!!cancelling}

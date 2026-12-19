@@ -1,17 +1,26 @@
 import { NextRequest, NextResponse, after } from 'next/server';
 import { onPaymentCreated } from '@/lib/messages';
-import { PaymentMethod } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
 import { isMonthString, localMonthString, monthRangeUtc, tashkentNow, todayRangeUtc } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
-import { MAX_MONEY, parseMoney } from '@/lib/validate';
+import { MAX_MONEY, cleanText, parseMoney } from '@/lib/validate';
 import { debtSummary } from '@/lib/billing-service';
 import { ensureReceipt, receiptForPrint } from '@/lib/receipts';
+import { methodsNotice } from '@/lib/payment-methods';
+import { discountReasonFor, normalizeIdempotencyKey, normalizeLines } from '@/lib/payment-rules';
+import { PaymentError, createPayment, voidPayment } from '@/lib/payment-service';
 
 const EXPENSE_CATEGORIES = ['SALARY', 'RENT', 'MARKETING', 'OTHER'];
+
+function paymentErrorResponse(error: unknown) {
+  if (error instanceof PaymentError) {
+    return NextResponse.json({ error: error.message, ...error.extra }, { status: error.status });
+  }
+  return null;
+}
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -30,49 +39,49 @@ export async function GET(req: NextRequest) {
     : localMonthString(tashkentNow());
   const { start, end } = monthRangeUtc(currentMonth);
 
-  const [payments, expenses, incomeAgg, expenseAgg, students, teachers, debt] =
-    await Promise.all([
-      prisma.payment.findMany({
-        where: { centerId: user.centerId, forMonth: currentMonth },
-        orderBy: { paidAt: 'desc' },
-        take: 100,
-        include: {
-          student: { select: { id: true, fullName: true, phone: true } },
+  const [payments, expenses, incomeAgg, expenseAgg, teachers, debt] = await Promise.all([
+    // Bekor qilingan to'lovlar ham ro'yxatda ko'rinadi (belgi bilan), lekin kirimga kirmaydi
+    prisma.payment.findMany({
+      where: { centerId: user.centerId, forMonth: currentMonth },
+      orderBy: [{ paidAt: 'desc' }, { batchSeq: 'asc' }],
+      take: 100,
+      include: {
+        student: { select: { id: true, fullName: true, phone: true } },
+        group: { select: { id: true, name: true } },
+        refunds: {
+          orderBy: { createdAt: 'asc' },
+          include: { receipts: { select: { id: true, number: true }, take: 1 } },
         },
-      }),
-      prisma.expense.findMany({
-        where: {
-          centerId: user.centerId,
-          spentAt: { gte: start, lt: end },
-        },
-        orderBy: { spentAt: 'desc' },
-        take: 100,
-        include: {
-          teacher: { select: { id: true, fullName: true } },
-        },
-      }),
-      prisma.payment.aggregate({
-        where: { centerId: user.centerId, forMonth: currentMonth },
-        _sum: { amount: true, refundedAmount: true },
-      }),
-      prisma.expense.aggregate({
-        where: {
-          centerId: user.centerId,
-          spentAt: { gte: start, lt: end },
-        },
-        _sum: { amount: true },
-      }),
-      prisma.user.findMany({
-        where: { centerId: user.centerId, role: 'STUDENT', isActive: true },
-        select: { id: true, fullName: true },
-        orderBy: { fullName: 'asc' },
-      }),
-      prisma.user.findMany({
-        where: { centerId: user.centerId, role: 'TEACHER', isActive: true },
-        select: { id: true, fullName: true },
-      }),
-      debtSummary(user.centerId, 100),
-    ]);
+      },
+    }),
+    prisma.expense.findMany({
+      where: {
+        centerId: user.centerId,
+        spentAt: { gte: start, lt: end },
+      },
+      orderBy: { spentAt: 'desc' },
+      take: 100,
+      include: {
+        teacher: { select: { id: true, fullName: true } },
+      },
+    }),
+    prisma.payment.aggregate({
+      where: { centerId: user.centerId, forMonth: currentMonth, voidedAt: null },
+      _sum: { amount: true, refundedAmount: true },
+    }),
+    prisma.expense.aggregate({
+      where: {
+        centerId: user.centerId,
+        spentAt: { gte: start, lt: end },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.user.findMany({
+      where: { centerId: user.centerId, role: 'TEACHER', isActive: true },
+      select: { id: true, fullName: true },
+    }),
+    debtSummary(user.centerId, 100),
+  ]);
 
   // Qaytarilgan to'lovlar kirimdan ayriladi
   const totalIncome = (incomeAgg._sum.amount ?? 0) - (incomeAgg._sum.refundedAmount ?? 0);
@@ -93,7 +102,6 @@ export async function GET(req: NextRequest) {
     payments,
     expenses,
     debtors,
-    students,
     teachers,
   });
 }
@@ -105,117 +113,134 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Ruxsat berilmadi' }, { status: 401 });
     }
 
-    if (!(await can(user, 'finance', 'create'))) {
+    const body = await req.json();
+    const centerId = user.centerId;
+
+    // To'lovni bekor qilish — "arxivlash" huquqi, qolgan amallar — "qo'shish" huquqi
+    const needed = body.type === 'voidPayment' ? 'archive' : 'create';
+    if (!(await can(user, 'finance', needed))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
 
-    const body = await req.json();
-
     if (body.type === 'payment') {
       const studentId = String(body.studentId || '');
-      const amount = parseMoney(body.amount);
-      const discount = body.discount ? parseMoney(body.discount, { allowZero: true }) : 0;
       const forMonth = isMonthString(body.forMonth)
         ? body.forMonth
         : localMonthString(tashkentNow());
-      const method: PaymentMethod = [
-        'CASH',
-        'CARD',
-        'PAYME',
-        'CLICK',
-        'TRANSFER',
-      ].includes(body.method)
-        ? body.method
-        : 'CASH';
-      const notes = body.notes ? String(body.notes).trim() : null;
+      const discount = body.discount ? parseMoney(body.discount, { allowZero: true }) : 0;
 
-      if (!studentId || amount === null || discount === null) {
+      if (!studentId) {
+        return NextResponse.json({ error: "O'quvchini tanlang" }, { status: 400 });
+      }
+      if (discount === null) {
         return NextResponse.json(
-          { error: `O'quvchi va to'lov summasini to'g'ri kiriting (0 dan katta, ${MAX_MONEY.toLocaleString('ru-RU')} dan oshmasin)` },
+          { error: `Chegirma summasini to'g'ri kiriting (${MAX_MONEY.toLocaleString('ru-RU')} dan oshmasin)` },
           { status: 400 }
         );
       }
+      const parsed = normalizeLines(body);
+      if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      const reason = discountReasonFor(discount, body.discountReason);
+      if (!reason.ok) return NextResponse.json({ error: reason.error }, { status: 400 });
+      const notes = cleanText(body.notes, 1000);
 
-      if (!(await userInCenter(studentId, user.centerId, 'STUDENT'))) {
-        return NextResponse.json(
-          { error: "Tanlangan o'quvchi topilmadi" },
-          { status: 400 }
-        );
-      }
-
-      // Bir xil to'lov (o'quvchi, oy, summa, chegirma, usul) bugun ikkinchi marta kiritilmasin
-      const today = todayRangeUtc();
-      const samePayment = await prisma.payment.findFirst({
-        where: {
-          centerId: user.centerId,
-          studentId,
-          forMonth,
-          amount,
-          discount,
-          method,
-          paidAt: { gte: today.start, lt: today.end },
-        },
-        select: { id: true },
-      });
-      if (samePayment) {
-        return NextResponse.json(
-          {
-            error:
-              "Aynan shu to'lov bugun allaqachon kiritilgan. Xato bo'lsa, mavjud to'lovni tahrirlang.",
-          },
-          { status: 409 }
-        );
-      }
-
-      const payment = await prisma.payment.create({
-        data: {
-          centerId: user.centerId,
+      let result;
+      try {
+        result = await createPayment({
+          centerId,
           branchId: user.branchId,
+          userId: user.id,
           studentId,
-          amount,
-          discount,
-          method,
           forMonth,
+          lines: parsed.lines,
+          discount,
+          discountReason: reason.reason,
           notes,
-        },
-        include: {
-          student: { select: { id: true, fullName: true, phone: true } },
-        },
-      });
+          idempotencyKey: normalizeIdempotencyKey(body.idempotencyKey),
+          confirmDuplicate: body.confirmDuplicate === true,
+        });
+      } catch (error) {
+        const res = paymentErrorResponse(error);
+        if (res) return res;
+        throw error;
+      }
 
-      // SMS/Telegram: avtomatik qoida bo'yicha (qoida Telegramni qamramasa — eski Telegram xabari)
-      const paymentCenterId = user.centerId;
-      after(() =>
-        onPaymentCreated({
-          centerId: paymentCenterId,
-          paymentId: payment.id,
-          studentId,
-          studentName: payment.student.fullName,
-          amount,
-          discount,
-          forMonth,
-          method,
-        })
-      );
+      const head = result.payments[0];
+      if (!result.replay) {
+        const total = parsed.total;
+        const studentName = head.student.fullName;
+        // SMS/Telegram: avtomatik qoida bo'yicha (qoida Telegramni qamramasa — eski Telegram xabari).
+        // Bo'lingan to'lovda ham bitta xabar: jami summa va usullar.
+        after(() =>
+          onPaymentCreated({
+            centerId,
+            paymentId: head.id,
+            studentId,
+            studentName,
+            amount: total,
+            discount,
+            forMonth,
+            methodText: methodsNotice(parsed.lines),
+          })
+        );
 
-      audit(user, {
-        section: 'finance',
-        action: 'CREATE',
-        entityType: 'Payment',
-        entityId: payment.id,
-        summary: `To'lov qabul qilindi: ${payment.student.fullName}, ${amount.toLocaleString('ru-RU')} so'm (${forMonth})`,
-        after: { studentId, amount, discount, method, forMonth, notes },
-      });
+        audit(user, {
+          section: 'finance',
+          action: 'CREATE',
+          entityType: 'Payment',
+          entityId: head.id,
+          summary:
+            `To'lov qabul qilindi: ${studentName}, ${total.toLocaleString('ru-RU')} so'm (${forMonth})` +
+            (parsed.lines.length > 1 ? `, ${parsed.lines.length} qatorga bo'lingan` : ''),
+          after: {
+            studentId,
+            forMonth,
+            discount,
+            discountReason: reason.reason,
+            notes,
+            lines: parsed.lines,
+          },
+        });
+      }
 
       // Chek darhol bazaga yoziladi (yo'qolsa qayta chop etish uchun). Xato to'lovni to'xtatmaydi.
       let receipt = null;
       try {
-        const r = await ensureReceipt(payment.id, user.centerId, { id: user.id, fullName: user.fullName });
-        receipt = r ? await receiptForPrint(r.id, user.centerId) : null;
+        const r = await ensureReceipt(head.id, centerId, { id: user.id, fullName: user.fullName });
+        receipt = r ? await receiptForPrint(r.id, centerId) : null;
       } catch (error) {
         console.error('Receipt create error:', error);
       }
-      return NextResponse.json({ payment, receipt }, { status: 201 });
+      return NextResponse.json(
+        { payment: head, payments: result.payments, receipt, replay: result.replay },
+        { status: result.replay ? 200 : 201 }
+      );
+    }
+
+    if (body.type === 'voidPayment') {
+      try {
+        const done = await voidPayment({
+          centerId,
+          paymentId: String(body.id || ''),
+          reason: body.reason,
+          userId: user.id,
+        });
+        const total = done.rows.reduce((s, r) => s + r.amount, 0);
+        audit(user, {
+          section: 'finance',
+          action: 'CANCEL',
+          entityType: 'Payment',
+          entityId: done.rows[0].id,
+          summary: `To'lov bekor qilindi: ${done.rows[0].student.fullName}, ${total.toLocaleString('ru-RU')} so'm — ${done.reason}`,
+          before: { voidedAt: null },
+          after: { voidedAt: done.voidedAt.toISOString(), voidReason: done.reason, rows: done.rows.length },
+        });
+        return NextResponse.json({ ok: true, voidedAt: done.voidedAt, count: done.rows.length });
+      } catch (error) {
+        const res = paymentErrorResponse(error);
+        if (res) return res;
+        throw error;
+      }
     }
 
     if (body.type === 'expense') {
@@ -236,7 +261,7 @@ export async function POST(req: NextRequest) {
       if (
         category === 'SALARY' &&
         teacherId &&
-        !(await userInCenter(teacherId, user.centerId, 'TEACHER'))
+        !(await userInCenter(teacherId, centerId, 'TEACHER'))
       ) {
         return NextResponse.json(
           { error: "Tanlangan o'qituvchi topilmadi" },
@@ -247,7 +272,7 @@ export async function POST(req: NextRequest) {
       const today = todayRangeUtc();
       const sameExpense = await prisma.expense.findFirst({
         where: {
-          centerId: user.centerId,
+          centerId,
           title: { equals: title, mode: 'insensitive' },
           category,
           amount,
@@ -268,7 +293,7 @@ export async function POST(req: NextRequest) {
 
       const expense = await prisma.expense.create({
         data: {
-          centerId: user.centerId,
+          centerId,
           branchId: user.branchId,
           teacherId: category === 'SALARY' ? teacherId : null,
           title: title.slice(0, 200),
@@ -314,7 +339,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** Xato kiritilgan to'lov yoki xarajatni o'chirish */
+/**
+ * Xarajatni o'chirish. To'lovlar o'chirilmaydi: moliyaviy tarix saqlanadi, xato kiritilgan to'lov
+ * sabab ko'rsatib bekor qilinadi (POST type: "voidPayment").
+ */
 export async function DELETE(req: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -328,37 +356,25 @@ export async function DELETE(req: NextRequest) {
     const type = searchParams.get('type');
     const id = searchParams.get('id') || '';
 
-    const where = { id, centerId: user.centerId };
-    // Faollik tarixi uchun o'chirishdan oldingi holat
-    const oldPayment =
-      type === 'payment'
-        ? await prisma.payment.findFirst({ where, include: { student: { select: { fullName: true } } } })
-        : null;
-    const oldExpense = type === 'expense' ? await prisma.expense.findFirst({ where }) : null;
-    const { count } =
-      type === 'payment'
-        ? await prisma.payment.deleteMany({ where })
-        : type === 'expense'
-          ? await prisma.expense.deleteMany({ where })
-          : { count: -1 };
-
-    if (count === -1) {
+    if (type === 'payment') {
+      return NextResponse.json(
+        {
+          error:
+            "To'lovlar o'chirilmaydi: moliyaviy tarix saqlanadi. Xato kiritilgan to'lovni sabab ko'rsatib bekor qiling.",
+        },
+        { status: 400 }
+      );
+    }
+    if (type !== 'expense') {
       return NextResponse.json({ error: "Noto'g'ri tur" }, { status: 400 });
     }
+
+    const where = { id, centerId: user.centerId };
+    // Faollik tarixi uchun o'chirishdan oldingi holat
+    const oldExpense = await prisma.expense.findFirst({ where });
+    const { count } = await prisma.expense.deleteMany({ where });
     if (count === 0) {
       return NextResponse.json({ error: 'Yozuv topilmadi' }, { status: 404 });
-    }
-    if (oldPayment) {
-      const { student, ...row } = oldPayment;
-      audit(user, {
-        section: 'finance',
-        action: 'DELETE',
-        entityType: 'Payment',
-        entityId: id,
-        summary: `To'lov o'chirildi: ${student.fullName}, ${row.amount.toLocaleString('ru-RU')} so'm`,
-        before: row,
-        ignore: ['id', 'centerId'],
-      });
     }
     if (oldExpense) {
       audit(user, {
@@ -378,9 +394,11 @@ export async function DELETE(req: NextRequest) {
   }
 }
 
-const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'CARD', 'PAYME', 'CLICK', 'TRANSFER'];
-
-/** Xato kiritilgan to'lov yoki xarajatni tahrirlash */
+/**
+ * To'lovda faqat izoh tahrirlanadi: summa, chegirma, usul, oy va o'quvchi o'zgarmaydi
+ * (o'zgartirish moliyaviy tarixni jimgina buzadi). Xato bo'lsa — to'lovni bekor qilib, qayta kiritiladi.
+ * Xarajatni esa to'liq tahrirlash mumkin.
+ */
 export async function PATCH(req: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -400,50 +418,37 @@ export async function PATCH(req: NextRequest) {
       if (!current) {
         return NextResponse.json({ error: "To'lov topilmadi" }, { status: 404 });
       }
-      const studentId = body.studentId ? String(body.studentId) : current.studentId;
-      const amount = body.amount !== undefined ? parseMoney(body.amount) : current.amount;
-      const discount =
-        body.discount !== undefined
-          ? parseMoney(body.discount || 0, { allowZero: true })
-          : current.discount;
-      const forMonth =
-        body.forMonth !== undefined
-          ? isMonthString(body.forMonth)
-            ? body.forMonth
-            : null
-          : current.forMonth;
-      const method: PaymentMethod =
-        body.method !== undefined && PAYMENT_METHODS.includes(body.method)
-          ? body.method
-          : current.method;
-      const notes =
-        body.notes !== undefined ? String(body.notes || '').trim().slice(0, 1000) || null : current.notes;
-
-      if (amount === null || discount === null || !forMonth) {
-        return NextResponse.json(
-          { error: `Summa, chegirma va oyni to'g'ri kiriting (${MAX_MONEY.toLocaleString('ru-RU')} dan oshmasin)` },
-          { status: 400 }
-        );
+      if (current.voidedAt) {
+        return NextResponse.json({ error: "Bekor qilingan to'lov tahrirlanmaydi" }, { status: 409 });
       }
-      if (current.refundedAmount > 0 && (amount < current.refundedAmount || studentId !== current.studentId)) {
+
+      // Pul bilan bog'liq maydonlar o'zgarmasligi kerak (bir xil qiymat yuborilsa — e'tiborsiz)
+      const changed: string[] = [];
+      if (body.studentId !== undefined && String(body.studentId) !== current.studentId) changed.push("o'quvchi");
+      if (body.amount !== undefined && parseMoney(body.amount) !== current.amount) changed.push('summa');
+      if (
+        body.discount !== undefined &&
+        parseMoney(body.discount || 0, { allowZero: true }) !== current.discount
+      ) {
+        changed.push('chegirma');
+      }
+      if (body.forMonth !== undefined && body.forMonth !== current.forMonth) changed.push('oy');
+      if (body.method !== undefined && body.method !== current.method) changed.push('usul');
+      if (changed.length > 0) {
         return NextResponse.json(
           {
             error:
-              "Qaytarilgan to'lovning summasini qaytarilgandan kam qilib yoki boshqa o'quvchiga o'zgartirib bo'lmaydi",
+              `To'lovning ${changed.join(', ')} o'zgartirilmaydi: moliyaviy yozuv saqlanadi. ` +
+              "Xato bo'lsa, to'lovni sabab ko'rsatib bekor qiling va qayta kiriting.",
           },
           { status: 400 }
         );
       }
-      if (
-        studentId !== current.studentId &&
-        !(await userInCenter(studentId, user.centerId, 'STUDENT'))
-      ) {
-        return NextResponse.json({ error: "Tanlangan o'quvchi topilmadi" }, { status: 400 });
-      }
 
+      const notes = body.notes !== undefined ? cleanText(body.notes, 1000) : current.notes;
       const payment = await prisma.payment.update({
         where: { id: current.id },
-        data: { studentId, amount, discount, forMonth, method, notes },
+        data: { notes },
         include: {
           student: { select: { id: true, fullName: true, phone: true } },
         },
@@ -453,9 +458,9 @@ export async function PATCH(req: NextRequest) {
         action: 'UPDATE',
         entityType: 'Payment',
         entityId: payment.id,
-        summary: `To'lov o'zgartirildi: ${payment.student.fullName}`,
-        before: current,
-        after: { studentId, amount, discount, forMonth, method, notes },
+        summary: `To'lov izohi o'zgartirildi: ${payment.student.fullName}`,
+        before: { notes: current.notes },
+        after: { notes },
       });
       return NextResponse.json({ payment });
     }

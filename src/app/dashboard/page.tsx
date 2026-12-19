@@ -14,6 +14,7 @@ import MarketerDashboard from '@/components/dashboards/MarketerDashboard';
 import ReceptionDashboard from '@/components/dashboards/ReceptionDashboard';
 import StudentParentDashboard from '@/components/dashboards/StudentParentDashboard';
 import { debtSummary, getBalance } from '@/lib/billing-service';
+import { methodDisplay } from '@/lib/payment-methods';
 
 const MONTH_SHORT: Record<string, string> = {
   '01': 'Yan',
@@ -62,7 +63,7 @@ export default async function DashboardPage() {
       monthlyResults,
     ] = await Promise.all([
       prisma.payment.aggregate({
-        where: { centerId, forMonth: currentMonth },
+        where: { centerId, forMonth: currentMonth, voidedAt: null },
         _sum: { amount: true, refundedAmount: true },
       }),
       prisma.expense.aggregate({
@@ -71,7 +72,7 @@ export default async function DashboardPage() {
       }),
       debtSummary(centerId, 5),
       prisma.payment.findMany({
-        where: { centerId },
+        where: { centerId, voidedAt: null },
         orderBy: { paidAt: 'desc' },
         take: 5,
         include: { student: { select: { fullName: true } } },
@@ -85,8 +86,8 @@ export default async function DashboardPage() {
           const r = monthRangeUtc(m);
           const [inc, exp] = await Promise.all([
             prisma.payment.aggregate({
-              where: { centerId, forMonth: m },
-              _sum: { amount: true },
+              where: { centerId, forMonth: m, voidedAt: null },
+              _sum: { amount: true, refundedAmount: true },
             }),
             prisma.expense.aggregate({
               where: { centerId, spentAt: { gte: r.start, lt: r.end } },
@@ -96,7 +97,8 @@ export default async function DashboardPage() {
           return {
             month: m,
             label: MONTH_SHORT[m.slice(5, 7)] || m,
-            income: inc._sum.amount ?? 0,
+            // Qaytarilgan summa kirimdan ayriladi (yuqoridagi totalIncome bilan bir xil qoida)
+            income: (inc._sum.amount ?? 0) - (inc._sum.refundedAmount ?? 0),
             expense: exp._sum.amount ?? 0,
           };
         })
@@ -123,7 +125,7 @@ export default async function DashboardPage() {
         recentPayments={recentPayments.map((p) => ({
           id: p.id,
           amount: p.amount,
-          method: p.method,
+          methodLabel: methodDisplay(p.method, p.methodLabel),
           paidAt: localDateString(p.paidAt),
           studentName: p.student.fullName,
         }))}

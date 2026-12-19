@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { buildWorkbookBuffer, splitFullName } from '@/lib/excel';
+import { methodDisplay, purposeDisplay } from '@/lib/payment-methods';
 import {
   isMonthString,
   localDateString,
@@ -336,9 +337,10 @@ export async function GET(req: NextRequest) {
     const { start, end } = monthRangeUtc(month);
 
     const [payments, expenses, debt] = await Promise.all([
+      // Bekor qilingan to'lovlar eksportga kirmaydi (kirim emas)
       prisma.payment.findMany({
-        where: { centerId, forMonth: month },
-        orderBy: { paidAt: 'desc' },
+        where: { centerId, forMonth: month, voidedAt: null },
+        orderBy: [{ paidAt: 'desc' }, { batchSeq: 'asc' }],
         include: { student: { select: { fullName: true, phone: true } } },
       }),
       prisma.expense.findMany({
@@ -361,6 +363,9 @@ export async function GET(req: NextRequest) {
         Usul: p.method,
         Oy: p.forMonth,
         Sana: localDateString(p.paidAt),
+        // Yangi ustunlar oxirida: mavjud ustun tartibi o'zgarmaydi
+        "Usul nomi": methodDisplay(p.method, p.methodLabel),
+        Maqsad: purposeDisplay(p.purpose),
       };
     });
 

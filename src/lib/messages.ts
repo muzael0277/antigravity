@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { Prisma, type AttendanceStatus, type LeadStatus, type PaymentMethod } from '@prisma/client';
+import { Prisma, type AttendanceStatus, type LeadStatus } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { botForCenter, escapeHtml, sendMessage, type Bot } from '@/lib/telegram';
 import { sendSms } from '@/lib/sms';
@@ -310,10 +310,12 @@ export async function onPaymentCreated(p: {
   paymentId: string;
   studentId: string;
   studentName: string;
+  /** Bo'lingan to'lovda hamma qatorlar yig'indisi (bitta xabar) */
   amount: number;
   discount: number;
   forMonth: string;
-  method: PaymentMethod;
+  /** "naqd" yoki "naqd + karta" (payment-methods.ts: methodsNotice) */
+  methodText: string;
 }) {
   const rule = await safely('payment', () => enabledRule(p.centerId, 'PAYMENT'));
   if (rule) {
@@ -330,7 +332,7 @@ export async function onPaymentCreated(p: {
       amount: p.amount,
       discount: p.discount,
       forMonth: p.forMonth,
-      method: p.method,
+      methodText: p.methodText,
     });
   }
 }
