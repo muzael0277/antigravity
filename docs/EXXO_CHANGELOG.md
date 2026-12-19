@@ -2,6 +2,27 @@
 
 Yangi yozuvlar tepaga qo'shiladi. Har bosqich alohida commit.
 
+## Phase 6 — Qarzdorlar CRM (2026-12-19)
+
+**Muammo.** Qarzdorlar sahifasida har o'quvchiga faqat bitta holat va izoh bor edi: tarix, mas'ul menejer, oxirgi/keyingi bog'lanish, va'da sanasi yo'q; qarz qancha vaqtdan beri turgani ko'rinmasdi; eski qarz tafsiloti va qisman to'lov tarixi qarzdor kartochkasida yo'q; ommaviy eslatma umumiy xabarlar bo'limiga bog'liq edi; imtiyozli kunlar (Phase 5) hech qayerda ishlatilmasdi.
+
+**Yangi:**
+- **Aloqa holatlari:** Bog'lanilmagan, Javob bermadi, Bog'lanildi, To'lashga va'da berdi, Qisman to'langan, To'lov kechiktirildi, Hal qilindi (eski "Rad etdi" saqlangan).
+- **Qarzdor kartochkasi** ("Ochish"): bog'lanishni yozish (holat, kanal, izoh, va'da sanasi va summasi, keyingi bog'lanish sanasi, mas'ul menejer), qarz tafsiloti (to'lanmagan hisoblar o'z yoshi bilan), eski qarz tafsiloti (jami / to'langan / qoldiq), oxirgi to'lovlar ("bog'lanishdan keyin" belgisi bilan), to'liq bog'lanish tarixi va yuborilgan eslatmalar.
+- **Qarz yoshi:** 1–7, 8–15, 16–30, 31–60, 60 kundan ortiq (+ muddati kelmagan) kartochkalari (summa va o'quvchilar soni; bosilsa filtr). To'lov qoldiqni eng eski hisobdan yopadi; muddat = davr boshi + imtiyozli kunlar.
+- **Filtrlar va hisoblagichlar:** holat, mas'ul (yoki "mas'ulsiz"), qarz yoshi, "bog'lanish vaqti kelgan", "buzilgan va'dalar"; ro'yxat eng eski qarz birinchi.
+- **Ommaviy eslatma:** qarzdorlarni tanlab SMS/Telegram (o'quvchi va/yoki ota-ona), ixtiyoriy matn; avval hisob-kitob (necha qarzdor/xabar, qancha o'tkazib yuborildi), keyin tasdiqlash. Takror eslatmadan himoya: sozlanuvchi muddat (standart 3 kun) va kunlik takrorlanmas kalit.
+
+**O'zgargan (orqaga moslik):** `GET /api/finance/debtors` eski maydonlarni saqlaydi va yangilarini qo'shadi; `PATCH` (`studentId`, `contactStatus`, `note`) avvalgidek ishlaydi, endi har saqlash tarixga ham yoziladi. CRM balans, hisob va to'lovlarni o'zgartirmaydi.
+
+**Sxema (faqat qo'shimcha):** `debtor_notes` ga `responsible_id`, `last_contact_at`, `next_contact_at`, `promised_date`, `promised_amount`; yangi jadval `debtor_contacts` (faqat qo'shiladi). `db push` `--accept-data-loss`siz.
+
+**Tekshiruv:** 497 birlik testi, 97 + 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi. Tafsilot: `EXXO_TEST_RESULTS.md`.
+
+**Qoldirilgan:** qarz yoshi bo'yicha alohida hisobot sahifasi/Excel; muvaffaqiyatsiz eslatmani shu kuni qayta yuborish; holatni avtomatik o'zgartirish ataylab qilinmagan; qarzdor topshiriqlari (Phase 12).
+
+**Qaytarish:** commit'ni `git revert` qiling; sxema qo'shimcha bo'lgani uchun ma'lumot saqlanadi. Eski commit'ni qayta build qilmang (`db push` yangi ustun/jadvalni tashlashga urinadi): Vercel'ning oldingi deploy'iga qayting.
+
 ## Phase 5 — Kengaytirilgan hisoblash (2026-12-19)
 
 **Muammo.** Hisoblash faqat kalendar oy, darsbay va paket bo'yicha edi: har 30 kun, chorak, yil, necha oy, maxsus oraliq va hisoblash kuni yo'q; birinchi davr, bayram va uzrli kelmaslik qoidalari sozlanmasdi; hisoblash darhol yozilardi (oldindan ko'rish yo'q); cron natijasi JSON'da qolib ketardi (monitoring va qayta urinish yo'q); hisob va uning muzlatish qaytarishi alohida yozilardi.

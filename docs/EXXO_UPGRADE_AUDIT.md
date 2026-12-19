@@ -243,7 +243,7 @@ Phase 3 da qoldirilganlar: shartnoma shablonini sozlamalarda tahrirlash va boshq
 | --- | --- |
 | Har 30 kun, bir necha oy (1–24), chorak, yillik, maxsus oraliq (1–366 kun), hisoblash kuni (1–28) | IMPLEMENTED (kurs va guruh darajasida; guruh kursni bosadi; faqat oylik narxli kurslar uchun) |
 | Birinchi (to'liq bo'lmagan) davr, oy o'rtasida qo'shilish | IMPLEMENTED (markaz siyosati: mutanosib / to'liq / tekin) |
-| Bayram qoidasi, uzrli kelmaslik qoidasi, imtiyozli kunlar | IMPLEMENTED (imtiyozli kun hozircha faqat to'lov muddati sifatida ko'rsatiladi; qarzdor deb belgilashga Phase 6 da ulanadi) |
+| Bayram qoidasi, uzrli kelmaslik qoidasi, imtiyozli kunlar | IMPLEMENTED (imtiyozli kun Phase 6 da qarz yoshiga ulandi: to'lov muddati = davr boshi + imtiyozli kunlar) |
 | Hisoblash oldindan ko'rish | IMPLEMENTED (`previewDueCharges`: haqiqiy ishga tushirish bilan bir xil kod yo'li, hech narsa yozmaydi) |
 | Tranzaksiyali | IMPLEMENTED (hisob + boshlang'ich muzlatish qaytarishi bitta tranzaksiyada) |
 | Fon ishlari monitoringi va qayta urinish | IMPLEMENTED (`job_runs`, `/dashboard/jobs`; hisoblash va avtomatik xabarlar qayta uriniladi, post joylash faqat ko'rinadi) |
@@ -258,6 +258,18 @@ Phase 3 da qoldirilganlar: shartnoma shablonini sozlamalarda tahrirlash va boshq
 | Qarz yoshi (1–7, 8–15, 16–30, 31–60, 60+) | MISSING |
 | Ommaviy SMS/Telegram qarzdorlarga | PARTIALLY (xabarlar auditoriyasi) |
 | Takror eslatmadan himoya | IMPLEMENTED (`dedupeKey`) |
+
+#### Phase 6 dan keyin (2026-12-19)
+| Imkoniyat | Belgi |
+| --- | --- |
+| Aloqa holatlari: bog'lanilmagan, javob bermadi, bog'lanildi, to'lashga va'da berdi, qisman to'langan, kechiktirildi, hal qilindi | IMPLEMENTED (eski "Rad etdi" holati ham saqlangan) |
+| Mas'ul menejer, oxirgi/keyingi bog'lanish, va'da sanasi va summasi, izoh | IMPLEMENTED (`DebtorNote` ustunlari; mas'ul faqat ADMIN/MANAGER/RECEPTION/ACCOUNTANT) |
+| To'liq bog'lanish tarixi | IMPLEMENTED (`debtor_contacts`, faqat qo'shiladi; har yozuvda o'sha paytdagi qarz) |
+| Qarz yoshi va 1–7 / 8–15 / 16–30 / 31–60 / 60+ hisoboti | IMPLEMENTED (qoldiq eng eski hisobdan yopiladi; har hisob o'z yoshi bilan; imtiyozli kunlar hisobga olinadi) |
+| Qarz qoldig'i, qisman to'lov tarixi, eski qarz tafsiloti | IMPLEMENTED (qarzdor kartochkasi) |
+| Ommaviy SMS/Telegram eslatma | IMPLEMENTED (mavjud `MessageLog` va yetkazish; hisob-kitob → tasdiqlash) |
+| Takror eslatmadan himoya | IMPLEMENTED (kunlik `dedupeKey` + sozlanuvchi "yaqinda yuborilgan" muddati, standart 3 kun) |
+| Buzilgan va'da / bog'lanish vaqti kelganlar | IMPLEMENTED (ro'yxat filtrlari va hisoblagichlar; holat avtomatik o'zgarmaydi) |
 
 ### Phase 7–8 — Savdo CRM, sinov darslari
 | Imkoniyat | Belgi |

@@ -3,11 +3,15 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
-import { CONTACT_STATUSES, type ContactStatus } from '@/lib/billing';
-import { listDebtors } from '@/lib/billing-service';
-import { cleanText } from '@/lib/validate';
+import { CONTACT_STATUSES } from '@/lib/billing';
+import { todayYmd } from '@/lib/billing-service';
+import { isAgingKey, parseContactInput } from '@/lib/debt-aging';
+import { listDebtorsCrm, logContact } from '@/lib/debt-collection-service';
 
-/** Qarzdorlar ro'yxati: ?q=&groupId=&teacherId= */
+/**
+ * Qarzdorlar ro'yxati (CRM): ?q=&groupId=&teacherId=&status=&responsibleId=(id|NONE)&bucket=&followUp=due|broken
+ * Eski maydonlar (rows, count, totalDebt, groups, teachers) saqlangan; yangilari qo'shilgan.
+ */
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || !user.centerId) {
@@ -18,11 +22,27 @@ export async function GET(req: NextRequest) {
   }
   const { searchParams } = new URL(req.url);
   const centerId = user.centerId;
+  const status = searchParams.get('status') || undefined;
+  if (status && !CONTACT_STATUSES.includes(status as (typeof CONTACT_STATUSES)[number])) {
+    return NextResponse.json({ error: "Bog'lanish holati noto'g'ri" }, { status: 400 });
+  }
+  const bucket = searchParams.get('bucket') || undefined;
+  if (bucket && !isAgingKey(bucket)) {
+    return NextResponse.json({ error: "Qarz yoshi oralig'i noto'g'ri" }, { status: 400 });
+  }
+  const followUp = searchParams.get('followUp') || undefined;
+  if (followUp && followUp !== 'due' && followUp !== 'broken') {
+    return NextResponse.json({ error: "Filtr noto'g'ri" }, { status: 400 });
+  }
   const [result, groups, teachers] = await Promise.all([
-    listDebtors(centerId, {
+    listDebtorsCrm(centerId, {
       q: searchParams.get('q') || undefined,
       groupId: searchParams.get('groupId') || undefined,
       teacherId: searchParams.get('teacherId') || undefined,
+      status,
+      responsibleId: searchParams.get('responsibleId') || undefined,
+      bucket: bucket && isAgingKey(bucket) ? bucket : undefined,
+      followUp: followUp as 'due' | 'broken' | undefined,
     }),
     prisma.group.findMany({
       where: { centerId },
@@ -38,7 +58,10 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ ...result, groups, teachers });
 }
 
-/** Bog'lanish holati va izohni saqlash */
+/**
+ * Bog'lanishni saqlash (eski mijozlar bilan mos: studentId + contactStatus + note).
+ * Har saqlash tarixga yangi qator qo'shadi; yangi maydonlar: channel, promisedDate, promisedAmount, nextContactAt, responsibleId.
+ */
 export async function PATCH(req: NextRequest) {
   try {
     const user = await getCurrentUser();
@@ -48,41 +71,35 @@ export async function PATCH(req: NextRequest) {
     if (!(await can(user, 'debtors', 'edit'))) {
       return NextResponse.json({ error: "Huquq yo'q" }, { status: 403 });
     }
-    const body = await req.json();
+    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const studentId = String(body.studentId || '');
-    const contactStatus = CONTACT_STATUSES.includes(body.contactStatus)
-      ? (body.contactStatus as ContactStatus)
-      : null;
-    if (!studentId || !contactStatus) {
-      return NextResponse.json({ error: "O'quvchi va holatni tanlang" }, { status: 400 });
+    if (!studentId) {
+      return NextResponse.json({ error: "O'quvchini tanlang" }, { status: 400 });
     }
-    const student = await prisma.user.findFirst({
-      where: { id: studentId, centerId: user.centerId, role: 'STUDENT' },
-      select: { id: true, fullName: true },
-    });
-    if (!student) {
-      return NextResponse.json({ error: "O'quvchi topilmadi" }, { status: 404 });
-    }
-    const note = cleanText(body.note, 1000);
-    const old = await prisma.debtorNote.findUnique({
-      where: { centerId_studentId: { centerId: user.centerId, studentId } },
-      select: { contactStatus: true, note: true },
-    });
-    const saved = await prisma.debtorNote.upsert({
-      where: { centerId_studentId: { centerId: user.centerId, studentId } },
-      update: { contactStatus, note, updatedById: user.id },
-      create: { centerId: user.centerId, studentId, contactStatus, note, updatedById: user.id },
-    });
+    const parsed = parseContactInput(body, CONTACT_STATUSES, todayYmd());
+    if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+    const res = await logContact(user.centerId, user.id, studentId, parsed.data);
+    if (res === null) return NextResponse.json({ error: "O'quvchi topilmadi" }, { status: 404 });
+    if (res === 'BAD_RESPONSIBLE') return NextResponse.json({ error: "Mas'ul xodim noto'g'ri" }, { status: 400 });
     audit(user, {
       section: 'debtors',
-      action: old ? 'UPDATE' : 'CREATE',
+      action: res.before ? 'UPDATE' : 'CREATE',
       entityType: 'DebtorNote',
-      entityId: saved.id,
-      summary: `Qarzdor izohi: ${student.fullName} (${contactStatus})`,
-      before: old,
-      after: { contactStatus, note },
+      entityId: res.note.id,
+      summary: `Qarzdor bilan bog'lanish: ${res.student.fullName} (${res.note.contactStatus})`,
+      before: res.before
+        ? { contactStatus: res.before.contactStatus, note: res.before.note, responsibleId: res.before.responsibleId }
+        : null,
+      after: {
+        contactStatus: res.note.contactStatus,
+        note: res.note.note,
+        channel: parsed.data.channel,
+        promisedDate: res.note.promisedDate,
+        nextContactAt: res.note.nextContactAt,
+        responsibleId: res.note.responsibleId,
+      },
     });
-    return NextResponse.json({ note: saved });
+    return NextResponse.json({ note: res.note, contact: res.contact });
   } catch (error) {
     console.error('Debtor note error:', error);
     return NextResponse.json({ error: 'Saqlashda xatolik' }, { status: 500 });

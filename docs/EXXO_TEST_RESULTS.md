@@ -170,3 +170,25 @@ Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanil
 **Topilgan va tuzatilgan (tekshiruv jarayonida):** skriptdagi xatolar (kursni tahrirlash `PATCH`, muzlatish 201, qayta urinish kutilgan soni) — mahsulot xatosi topilmadi; interfeys: oldindan ko'rish jadvali ustuni sarlavhasi kesilib qolgani uchun "Muddati" deb qisqartirildi.
 
 **Cheklovlar (halol holat):** imtiyozli kun qarzdorlik tasnifiga ulanmagan (Phase 6); avtomatik hisoblash production'da `BILLING_AUTO_CHARGE` ga bog'liq (tekshirilmagan: real cron muhiti); `job_runs` tozalanmaydi (saqlash muddati yo'q); real foydalanuvchilar bilan ko'p qurilmali sinov o'tkazilmagan.
+
+### Phase 6 — qarzdorlar CRM
+
+Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanilmagan. SMS sinov rejimida (haqiqiy SMS ketmaydi).
+
+| Tekshiruv | Buyruq | Natija |
+| --- | --- | --- |
+| Birlik testlari | `npm test` | **497 / 497** o'tdi (Phase 5: 481 + 16 yangi: `debt-aging`) |
+| Tur tekshiruvi | `npx tsc --noEmit` | xatosiz |
+| Lint | `npx eslint .` | xatosiz (2 ta ogohlantirish: eski kodda ishlatilmagan o'zgaruvchilar, bu bosqichga aloqasi yo'q) |
+| Build | `DATABASE_URL=<izolyatsiyalangan> npx next build`, sxema `prisma db push` (`--accept-data-loss`siz) | muvaffaqiyatli |
+| HTTP integratsiya (Phase 6) | `scripts/integration/phase6-debtors.mjs` | **97 / 97** o'tdi |
+| HTTP integratsiya (regressiya) | `phase5-billing.mjs`, `phase4-groups.mjs`, `phase3-students.mjs`, `phase2-payments.mjs`, `phase1-pricing-report.mjs` | **81 / 81**, **126 / 126**, **408 / 408**, **156 / 156**, **91 / 91** o'tdi |
+| Brauzer tekshiruvi (Chromium, vaqtinchalik skript, repoga kirmaydi) | qarzdorlar sahifasi, kartochka, eslatma, o'qituvchi, mobil (390px) | **25 / 25** o'tdi, brauzer xatolari yo'q |
+
+**HTTP integratsiya qamrovi:** huquqlar (kirmagan 401, o'qituvchi 403 — hamma endpoint); ro'yxat (eski maydonlar saqlangan, qarzsiz o'quvchi kirmaydi, tartib eng eski qarz birinchi); qarz yoshi (8–15, eng eski hisob yopilgan holda 1–7, eski qarz 31–60, 60+, kelajak davr "muddati kelmagan"), hisobot oraliqlari yig'indisi jami qarzga teng; filtrlar (oraliq, holat, mas'ul/mas'ulsiz, buzilgan va'da, bog'lanish vaqti, qidiruv) va noto'g'ri qiymatlarga 400; eski `PATCH` (holat+izoh, eski "Rad etdi" holati) ishlaydi va tarixga yozadi; bog'lanishni yozish tekshiruvlari (va'da sanasiz, o'tmishdagi keyingi sana, noto'g'ri kanal/summa, qo'lda "eslatma" kanali, begona/noto'g'ri mas'ul, begona o'quvchi) rad etilganda tarixga yozilmaydi; tarix faqat qo'shiladi (eski qator o'zgarmaydi, qarz miqdori saqlanadi); sana yuborilmasa avvalgisi saqlanadi, "Hal qilindi" tozalaydi, mas'ulni olib tashlash; buzilgan va'da va bog'lanish vaqti; kartochka (eski qarz tafsiloti: 500 000 / to'langan 150 000 / qoldiq 350 000, qisman to'lov tarixi, to'lanmagan hisoblar, tarix, 404 begona markaz); bog'lanishdan keyingi to'lov "qisman to'langan" belgisi, holat avtomatik o'zgarmaydi; imtiyozli kunlar qarz yoshiga ta'siri; ommaviy eslatma (validatsiya, hisob-kitob hech narsa yozmaydi, tasdiqsiz 400, son o'zgarsa 409, 3 ta xabar, `MessageLog` yozuvlari, tarixga "eslatma" yozuvi, holat o'zgarmaydi), takror himoyasi (cooldown, cooldown 0 da kunlik kalit, dublikat yo'q), maxsus matn o'zgaruvchilari, begona markaz o'quvchisiga yuborilmaydi, B markaz ro'yxati izolyatsiyasi; CRM amallari hisob va to'lovlar sonini o'zgartirmadi; jurnal yozuvlari.
+
+**Brauzer ssenariylari:** ro'yxat (3 qarzdor, 6 qarz yoshi kartochkasi, summalar, ustunlar, eski qarz izohi); oraliq kartochkasi bosilsa filtr (aria-pressed) va qayta bosilsa tozalanadi; kartochka (qarz va yosh); bog'lanishni saqlash (holat, va'da, keyingi sana, mas'ul, izoh bazada); tarix; qarz tafsiloti; eski qarz tafsiloti; hammasini tanlash, eslatma hisob-kitobi (hech narsa yuborilmaydi), yuborish (3 ta xabar), qayta urinishda "yaqinda eslatma olgan" va yuborish tugmasi yo'q; o'qituvchi sahifaga kira olmaydi; mobil kenglik.
+
+**Topilgan va tuzatilgan (tekshiruv jarayonida):** (1) mobil (390px) da sahifa kengligi oshib ketardi: jadvaldagi yashirin ("sr-only") sarlavha ustuni aylantirish konteyneridan chiqib ketgan edi (eski kodda ham mavjud, faqat huquqli rolda ko'rinardi) — konteynerga `relative` qo'shildi; (2) skript va interfeys turlari qarz yoshi oralig'ini obyekt deb kutgan, server esa kalit qaytaradi — skript va turlar moslandi (mahsulot xatosi emas).
+
+**Cheklovlar (halol holat):** qarz yoshi bo'yicha alohida hisobot sahifasi/Excel yo'q (hisobot qarzdorlar sahifasida kartochkalar sifatida); takror kaliti kunlik bo'lgani uchun muvaffaqiyatsiz xabar shu kuni qayta yuborilmaydi; eslatma yuborish real SMS/Telegram provayderi bilan sinalmagan (sinov rejimi); ota-ona eslatmasi `toParents` bilan mavjud ota-ona yozuvlariga tayanadi (alohida sinalmagan); avtomatik holat o'zgarishi (masalan to'lov kelganda "qisman to'langan") ataylab qilinmagan; ko'p qurilma/real foydalanuvchi sinovi o'tkazilmagan.

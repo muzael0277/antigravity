@@ -605,7 +605,8 @@ Bosqichlar holati (har bosqich tugagach yangilanadi):
 - Phase 3 (o'quvchilar bo'limi): bajarildi. 433 birlik testi, 408 + 156 + 91 HTTP tekshiruv, brauzer tekshiruvi.
 - Phase 4 (guruhlar va aqlli jadval): bajarildi. 459 birlik testi, tsc, eslint, build, 126 + 408 + 156 + 91 HTTP tekshiruv, 26 brauzer tekshiruvi (izolyatsiyalangan bazada).
 - Phase 5 (kengaytirilgan hisoblash): bajarildi. 481 birlik testi, tsc, eslint, build, 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi (izolyatsiyalangan bazada).
-- Phase 6…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 6 (qarzdorlar CRM).
+- Phase 6 (qarzdorlar CRM): bajarildi. 497 birlik testi, tsc, eslint, build, 97 + 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi (izolyatsiyalangan bazada).
+- Phase 7…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 7 (savdo CRM / lidlar).
 
 ### Phase 1 — keyingi agent uchun eslatmalar
 
@@ -721,6 +722,22 @@ Saqlanishi shart bo'lgan qoidalar:
 Tekshiruv: `npm test` (481), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase5-billing.mjs` (81), `phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91). Brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
 
 Qoldirilgan (Phase 5): imtiyozli kunni qarzdorlik tasnifiga ulash (Phase 6 — `dueDate(periodStart, graceDays)` tayyor), `job_runs` saqlash muddati/tozalash, post joylash ishini qayta urinish, avtomatik hisoblashni (`BILLING_AUTO_CHARGE`) production'da yoqish qarori (foydalanuvchida), davr turini almashtirganda chegaradagi hisoblanmagan oraliqni ko'rsatuvchi ogohlantirish.
+
+### Phase 6 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **Qarz yoshi** sof `debt-aging.ts` da (`allocateDebt` FIFO, `debtAge`, `chargeDue`, `summarizeAging`); DB bilan ishlash `debt-collection-service.ts` da. Qarz miqdori manbai o'zgarmagan: `getBalances` (−balans). Qoldiq eng eski hisobdan yopiladi; hisob muddati = `periodStart` + `Center.billingPolicy.graceDays` (`readPolicy`). Balans formulasini CRM'ga ko'chirmang.
+- **CRM moliyaviy yozuvlarni o'zgartirmaydi:** faqat `debtor_notes` (joriy holat, har o'quvchiga bitta), `debtor_contacts` (tarix, faqat qo'shiladi: tahrirlamang/o'chirmang) va `message_logs`. Yangi yo'l ham shunday bo'lsin.
+- **Bog'lanishni yozish** faqat `logContact` orqali (tranzaksiya: tarix qatori + joriy holat). `PATCH /api/finance/debtors` (eski mijoz) ham shu yo'ldan o'tadi. `parseContactInput` (sof) tekshiradi; qo'lda "REMINDER" kanalini yozib bo'lmaydi.
+- **Eslatma:** `queueDebtReminders` (`messages.ts`) navbatga qo'yadi, yetkazishni route `after(() => deliverLogs(...))` bilan bajaradi; keyin `recordReminderContacts`. Takror himoyasi ikki qatlam: cooldown (`MessageLog` event `DEBT`) va `dedupeKey` (`reminderRef(ymd, studentId)`). Avtomatik `DEBT` qoidasi bilan cooldown umumiy. Boshqa kanal/auditoriya qo'shsangiz shu ikki himoyani saqlang.
+- **Holat avtomatik o'zgarmaydi:** to'lov kelganda faqat "qisman to'langan" belgisi hisoblanadi (`paidSinceContact`). Avtomatik o'tkazish qo'shilsa, tarixga yozing.
+- **`agingBucket`** javobda oraliq KALITI (`D1_7` …), obyekt emas; `AGING_BUCKETS` dan yorliq oling.
+- **Mobil jadval:** `sr-only` ustun sarlavhasi aylantirish konteyneri ichida bo'lishi uchun konteynerga `relative` kerak.
+- **`prisma db push` cheklovi** (avvalgidek): mavjud jadvalga unique qo'shmang; `debtor_contacts` yangi jadval. Rollback: Vercel'ning oldingi deploy'iga qayting.
+
+Tekshiruv: `npm test` (497), `npx tsc --noEmit`, `npx eslint .`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase6-debtors.mjs` (97), `phase5-billing.mjs` (81), `phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91). Brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
+
+Qoldirilgan (Phase 6): qarz yoshi bo'yicha alohida hisobot sahifasi/Excel (Phase 10 hisobotlar markazi bilan birga), muvaffaqiyatsiz eslatmani shu kuni qayta yuborish, qarzdor topshiriqlari (Phase 12), real SMS/Telegram provayderi bilan sinov (foydalanuvchi muhitida).
 
 ### Vercel Preview build yiqilishi (2026-12-19)
 
