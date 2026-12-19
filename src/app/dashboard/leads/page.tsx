@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
-import { can, getAccess } from '@/lib/permissions';
-import { canWriteAny } from '@/lib/access-core';
+import { can } from '@/lib/permissions';
 import LeadsManager from '@/components/LeadsManager';
 
 export default async function LeadsPage() {
@@ -9,5 +8,5 @@ export default async function LeadsPage() {
   if (!user || !user.centerId) redirect('/login');
   if (!(await can(user, 'leads', 'view'))) redirect('/dashboard');
 
-  return <LeadsManager canManage={canWriteAny((await getAccess(user)).matrix, 'leads')} />;
+  return <LeadsManager />;
 }

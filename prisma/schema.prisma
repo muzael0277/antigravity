@@ -178,6 +178,12 @@ model Center {
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
   debtorContacts        DebtorContact[]
+  leadStages            LeadStage[]
+  leadSources           LeadSourceDef[]
+  leadLostReasons       LeadLostReason[]
+  leadActivities        LeadActivity[]
+  leadApiKeys           LeadApiKey[]
+  leadForms             LeadForm[]
   salaryRates           SalaryRate[]
   messageSettings       MessageSettings?
   messageTemplates      MessageTemplate[]
@@ -514,12 +520,157 @@ model Lead {
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
-  center Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  // Phase 7 — kengaytirilgan lid CRM (barchasi ixtiyoriy / default bilan)
+  stageId           String?   @map("stage_id")
+  sourceId          String?   @map("source_id")
+  responsibleId     String?   @map("responsible_id")
+  tags              String[]  @default([])
+  followUpAt        DateTime? @map("follow_up_at")
+  followUpNote      String?   @map("follow_up_note")
+  lastContactAt     DateTime? @map("last_contact_at")
+  lostReasonId      String?   @map("lost_reason_id")
+  lostNote          String?   @map("lost_note")
+  archivedAt        DateTime? @map("archived_at")
+  archivedById      String?   @map("archived_by_id")
+  preferredTime     String?   @map("preferred_time")
+  customFields      Json?     @map("custom_fields")
+  utmSource         String?   @map("utm_source")
+  utmMedium         String?   @map("utm_medium")
+  utmCampaign       String?   @map("utm_campaign")
+  utmContent        String?   @map("utm_content")
+  utmTerm           String?   @map("utm_term")
+  referrer          String?
+  formId            String?   @map("form_id")
+  trialAt           DateTime? @map("trial_at")
+  trialGroupId      String?   @map("trial_group_id")
+  convertedStudentId String?  @map("converted_student_id")
+  convertedAt       DateTime? @map("converted_at")
+
+  center     Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch     Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  stage      LeadStage?     @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  activities LeadActivity[]
 
   @@index([centerId])
   @@index([status])
+  @@index([centerId, stageId])
+  @@index([centerId, archivedAt])
+  @@index([centerId, followUpAt])
   @@map("leads")
+}
+
+// Lid bosqichlari (kanban ustunlari) — markaz sozlaydi; baseStatus = eski LeadStatus bilan moslik
+model LeadStage {
+  id         String     @id @default(cuid())
+  centerId   String     @map("center_id")
+  name       String
+  color      String     @default("slate")
+  position   Int        @default(0)
+  baseStatus LeadStatus @default(CONTACTED) @map("base_status")
+  isActive   Boolean    @default(true) @map("is_active")
+  createdAt  DateTime   @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  leads  Lead[]
+
+  @@unique([centerId, name])
+  @@index([centerId, position])
+  @@map("lead_stages")
+}
+
+// Lid manbalari (markaz sozlaydi)
+model LeadSourceDef {
+  id        String      @id @default(cuid())
+  centerId  String      @map("center_id")
+  name      String
+  legacy    LeadSource?
+  position  Int         @default(0)
+  isActive  Boolean     @default(true) @map("is_active")
+  createdAt DateTime    @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, name])
+  @@map("lead_sources")
+}
+
+// Rad etish sabablari
+model LeadLostReason {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  name      String
+  position  Int      @default(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, name])
+  @@map("lead_lost_reasons")
+}
+
+// Lid tarixi (faqat qo'shiladi — o'chirilmaydi)
+model LeadActivity {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  leadId    String   @map("lead_id")
+  type      String
+  text      String?
+  data      Json?
+  actorId   String?  @map("actor_id")
+  createdAt DateTime @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@index([centerId, createdAt])
+  @@map("lead_activities")
+}
+
+// Lid qabul qilish API kalitlari (faqat hash saqlanadi)
+model LeadApiKey {
+  id              String    @id @default(cuid())
+  centerId        String    @map("center_id")
+  name            String
+  keyPrefix       String    @map("key_prefix")
+  keyHash         String    @unique @map("key_hash")
+  scopes          String[]  @default([])
+  branchId        String?   @map("branch_id")
+  sourceId        String?   @map("source_id")
+  rateLimitPerMin Int       @default(60) @map("rate_limit_per_min")
+  lastUsedAt      DateTime? @map("last_used_at")
+  revokedAt       DateTime? @map("revoked_at")
+  createdById     String?   @map("created_by_id")
+  createdAt       DateTime  @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId])
+  @@map("lead_api_keys")
+}
+
+// Ommaviy lid formalari (/f/[slug])
+model LeadForm {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  name        String
+  slug        String   @unique
+  title       String?
+  description String?
+  config      Json?
+  branchId    String?  @map("branch_id")
+  sourceId    String?  @map("source_id")
+  thanksText  String?  @map("thanks_text")
+  isActive    Boolean  @default(true) @map("is_active")
+  submissions Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId])
+  @@map("lead_forms")
 }
 
 // O'quvchi to'lovlari (Kirim — center_id majburiy)
