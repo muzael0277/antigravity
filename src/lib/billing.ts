@@ -21,6 +21,7 @@ export const PRICING_LABELS: Record<PricingType, string> = {
 
 export const CHARGE_KIND_LABELS: Record<string, string> = {
   MONTHLY: 'Oylik',
+  PERIOD: 'Davr (bir necha oy / kun)',
   LESSON: 'Dars',
   PACKAGE: 'Paket',
   MANUAL: "Qo'lda yechilgan",
@@ -144,6 +145,11 @@ export function monthLessonDays(month: string, weekdays: Iterable<number>): stri
   return lessonDaysBetween(monthStart(month), monthEnd(month), weekdays);
 }
 
+/** Bayram kunlarini (qoida SKIP bo'lganda) dars kunlari ro'yxatidan chiqarib tashlaydi */
+function withoutHolidays(days: string[], holidays?: ReadonlySet<string> | null): string[] {
+  return holidays && holidays.size > 0 ? days.filter((d) => !holidays.has(d)) : days;
+}
+
 // ---------------------------------------------------------------------------
 // Pul
 // ---------------------------------------------------------------------------
@@ -162,11 +168,12 @@ export function proratedMonthly(
   price: number,
   month: string,
   startDate: string,
-  weekdays: Iterable<number>
+  weekdays: Iterable<number>,
+  holidays?: ReadonlySet<string> | null
 ): { amount: number; monthDays: number; coveredDays: number; periodStart: string; full: boolean } {
   const first = monthStart(month);
   const last = monthEnd(month);
-  const days = monthLessonDays(month, weekdays);
+  const days = withoutHolidays(monthLessonDays(month, weekdays), holidays);
   const monthDays = days.length;
   if (startDate <= first) {
     return { amount: price, monthDays, coveredDays: monthDays, periodStart: first, full: true };
@@ -294,6 +301,8 @@ export const chargeKeys = {
   lesson: (studentId: string, groupId: string, date: string) => `L:${studentId}:${groupId}:${date}`,
   /** Paket hisobi: a'zolik va paket tartib raqami */
   package: (enrollmentId: string, n: number) => `P:${enrollmentId}:${n}`,
+  /** Davr hisobi (bir necha oy, chorak, yil, har N kun): a'zolik va davr boshi sanasi */
+  cycle: (enrollmentId: string, startYmd: string) => `C:${enrollmentId}:${startYmd}`,
 };
 
 export const packagePeriod = (n: number) => `PKG-${n}`;
@@ -342,7 +351,8 @@ const ZERO_TARGET = (): RefundTarget => ({
 export function refundTarget(
   charge: RefundableCharge,
   weekdays: Iterable<number>,
-  freezes: DateRange[]
+  freezes: DateRange[],
+  holidays?: ReadonlySet<string> | null
 ): RefundTarget {
   const target = ZERO_TARGET();
   const end = charge.endDate;
@@ -358,9 +368,10 @@ export function refundTarget(
     return target;
   }
 
-  if (charge.kind !== 'MONTHLY' || !charge.periodStart || !charge.periodEnd) return target;
+  // Oylik va davr (PERIOD) hisoblari bir xil: davr oralig'idagi dars kunlariga mutanosib
+  if ((charge.kind !== 'MONTHLY' && charge.kind !== 'PERIOD') || !charge.periodStart || !charge.periodEnd) return target;
 
-  const covered = lessonDaysBetween(charge.periodStart, charge.periodEnd, weekdays);
+  const covered = withoutHolidays(lessonDaysBetween(charge.periodStart, charge.periodEnd, weekdays), holidays);
   if (covered.length === 0) return target;
   const leaveDays = end ? covered.filter((d) => d > end) : [];
   const frozenDays = covered.filter((d) => !(end && d > end) && isFrozen(d, freezes));

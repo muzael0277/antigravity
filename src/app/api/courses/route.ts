@@ -1,4 +1,5 @@
 import { parseCoursePricing } from '@/lib/billing';
+import { parseCycleInput } from '@/lib/billing-cycles';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -65,6 +66,10 @@ export async function POST(req: NextRequest) {
     if (!pricing.ok) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
+    const cycle = parseCycleInput(body);
+    if (!cycle.ok) {
+      return NextResponse.json({ error: cycle.error }, { status: 400 });
+    }
 
     if (branchId && !(await branchInCenter(branchId, user.centerId))) {
       return NextResponse.json({ error: 'Tanlangan filial topilmadi' }, { status: 400 });
@@ -94,6 +99,7 @@ export async function POST(req: NextRequest) {
           monthlyFee,
           durationMonths: durationMonths > 0 ? durationMonths : 3,
           ...pricing.data,
+          ...cycle.data,
         },
         include: {
           branch: { select: { id: true, name: true } },
@@ -159,6 +165,11 @@ export async function PATCH(req: NextRequest) {
     if (!pricing.ok) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
+    // Davr faqat yuborilganda o'zgaradi (eski mijozlar yubormasa, sozlama saqlanib qoladi)
+    const cycle = body.billingCycle !== undefined ? parseCycleInput(body) : null;
+    if (cycle && !cycle.ok) {
+      return NextResponse.json({ error: cycle.error }, { status: 400 });
+    }
 
     const sameCourse = await prisma.course.findFirst({
       where: {
@@ -192,6 +203,7 @@ export async function PATCH(req: NextRequest) {
           monthlyFee,
           durationMonths: durationMonths > 0 ? durationMonths : 3,
           ...pricing.data,
+          ...(cycle?.ok ? cycle.data : {}),
         },
       });
       if (updatedCount > 0) {

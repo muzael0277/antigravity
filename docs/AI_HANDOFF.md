@@ -604,7 +604,8 @@ Bosqichlar holati (har bosqich tugagach yangilanadi):
   `main`ga birlashtirilmagan.
 - Phase 3 (o'quvchilar bo'limi): bajarildi. 433 birlik testi, 408 + 156 + 91 HTTP tekshiruv, brauzer tekshiruvi.
 - Phase 4 (guruhlar va aqlli jadval): bajarildi. 459 birlik testi, tsc, eslint, build, 126 + 408 + 156 + 91 HTTP tekshiruv, 26 brauzer tekshiruvi (izolyatsiyalangan bazada).
-- Phase 5…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 5 (kengaytirilgan hisoblash).
+- Phase 5 (kengaytirilgan hisoblash): bajarildi. 481 birlik testi, tsc, eslint, build, 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi (izolyatsiyalangan bazada).
+- Phase 6…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 6 (qarzdorlar CRM).
 
 ### Phase 1 — keyingi agent uchun eslatmalar
 
@@ -704,3 +705,19 @@ Saqlanishi shart bo'lgan qoidalar:
 Tekshiruv: `npm test` (459), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91); brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
 
 Qoldirilgan (Phase 4): istisnolarni Telegram bot/portal jadvali va davomat (`LessonSession`) bilan bog'lash, kalendarda sudrab ko'chirish, guruh profilidan to'g'ridan-to'g'ri tahrirlash tugmalari («Guruhlar» sahifasida), jadvalni Excel/PDF chop etish (Phase 10/16).
+
+### Phase 5 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **Davr hisoblari `PERIOD`** (`ensureCycles` in `billing-service.ts`): `period` = oyna boshi, `uniqueKey = C:<enrollmentId>:<boshlanish>`. Davr faqat `pricingType = MONTHLY` guruhlarda; `MONTH` (yoki bo'sh) bo'lsa eski `ensureMonthly` yo'li. Davr mantig'i sof `billing-cycles.ts` da (`windowAt`, `dueWindows`, `cycleAmount`, `resolveCycle`); DB bilan ishlash `billing-service.ts` da.
+- **Ikki marta hisoblamaslik:** `ensureMonthly` va `ensureCycles` mavjud FAOL `MONTHLY`/`PERIOD` hisob bilan kesishgan oyna/oyni yozmaydi (`overlappingCharges`). Yangi hisob turini qo'shsangiz shu tekshiruvni unutmang. `reconcileCharge`, `reconcileStudentGroup`, `leaveGroup` `PERIOD` ni `MONTHLY` kabi qaytaradi (`refundTarget`).
+- **Oldindan ko'rish va ishga tushirish — bitta kod yo'li:** `loadCtx(..., { dryRun: true })` hech narsa yozmaydi (`createAutoCharge` rejalashtirilgan hisobni `ctx.planned` ga qo'shadi). `runDueCharges`/`previewDueCharges` ni alohida nusxalamang.
+- **Tranzaksiya:** hisob + boshlang'ich muzlatish qaytarishi `reconcileInTx` bilan bitta `$transaction`. Pul yozadigan yangi yo'l ham shunday bo'lsin.
+- **Siyosat** `Center.billingPolicy` (JSON): `readPolicy` (lenient, buzuq qiymat = standart) va `parsePolicyInput` (qat'iy, API uchun). Siyosat o'zgarishi yozilgan hisoblarni qayta hisoblamaydi.
+- **Fon ishlari:** yangi cron/qo'lda ish qo'shsangiz `runJob({ name, centerId, trigger, ... }, body)` bilan o'rang (`job-runs.ts`), `JOB_LABELS` ga nom qo'shing; qayta urinish kerak bo'lsa `RETRYABLE_JOBS` ga qo'shing va `POST /api/jobs/[id]/retry` da huquq/ishga tushirish tarmog'ini yozing. Ish idempotent bo'lishi shart. `job_runs` yozuvlari tahrirlanmaydi (faqat yakunlanganda holat belgilanadi).
+- **Uzrli kelmaslik:** `Attendance.excused`; qaror `shouldBillAttendanceWithRules` da (siyosat + markazning `billAbsentLessons`). Davomat yozadigan boshqa yo'l (bot, portal) qo'shilsa `excused` ni uzating.
+- **`prisma db push` cheklovi** (avvalgidek): mavjud jadvalga unique qo'shmang; `job_runs` yangi jadval. Rollback: davrli guruhlarni avval "Kalendar oy"ga qaytaring; eski commit'ni qayta build qilmang, Vercel'ning oldingi deploy'iga qayting.
+
+Tekshiruv: `npm test` (481), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase5-billing.mjs` (81), `phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91). Brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
+
+Qoldirilgan (Phase 5): imtiyozli kunni qarzdorlik tasnifiga ulash (Phase 6 — `dueDate(periodStart, graceDays)` tayyor), `job_runs` saqlash muddati/tozalash, post joylash ishini qayta urinish, avtomatik hisoblashni (`BILLING_AUTO_CHARGE`) production'da yoqish qarori (foydalanuvchida), davr turini almashtirganda chegaradagi hisoblanmagan oraliqni ko'rsatuvchi ogohlantirish.

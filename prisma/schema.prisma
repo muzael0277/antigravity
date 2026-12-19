@@ -120,6 +120,8 @@ model Center {
   // Hisob-kitob (balans) sozlamalari
   billAbsentLessons Boolean   @default(true) @map("bill_absent_lessons") // darsbay/paket: kelmagan darslar ham hisoblanadi
   billingStartedAt  DateTime? @map("billing_started_at") // avtomatik hisoblash birinchi marta ishlagan vaqt
+  // Phase 5: hisoblash siyosati { firstPeriod, holidayRule, excusedBilled, graceDays } (bo'sh = standart qiymatlar)
+  billingPolicy     Json?     @map("billing_policy")
 
   // O'quvchi ID prefiksi (markaz nomining bosh harflari, birinchi ID berilganda saqlanadi)
   studentCodePrefix String? @map("student_code_prefix")
@@ -147,6 +149,7 @@ model Center {
   groupWaitlist         GroupWaitlist[]
   holidays              Holiday[]
   lessonExceptions      LessonException[]
+  jobRuns               JobRun[]
   lessonSessions        LessonSession[]
   attendances           Attendance[]
   leads                 Lead[]
@@ -344,6 +347,10 @@ model Course {
   lessonPrice    Int?        @map("lesson_price") // PER_LESSON: bitta dars narxi
   packagePrice   Int?        @map("package_price") // PACKAGE: paket narxi
   packageLessons Int?        @map("package_lessons") // PACKAGE: paketdagi darslar soni
+  // Phase 5: hisoblash davri (MONTHLY turi uchun; bo'sh = kalendar oy). Narx — bitta davr uchun.
+  billingCycle   String?     @map("billing_cycle") // MONTH | MULTI_MONTH | QUARTER | YEAR | DAYS_30 | CUSTOM_DAYS
+  cycleLength    Int?        @map("cycle_length") // MULTI_MONTH: oylar, CUSTOM_DAYS: kunlar
+  billingDay     Int?        @map("billing_day") // oylik davrlar uchun: oyning 1..28-kuni
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -391,6 +398,10 @@ model Group {
   pricingType    PricingType? @map("pricing_type")
   price          Int?         @map("price") // narx turiga qarab: oy / dars / paket narxi
   packageLessons Int?         @map("package_lessons")
+  // Phase 5: guruhda davrni qayta belgilash (bo'sh = kurs sozlamasi)
+  billingCycle   String?      @map("billing_cycle")
+  cycleLength    Int?         @map("cycle_length")
+  billingDay     Int?         @map("billing_day")
   // Phase 4: har bir hafta kuni uchun alohida vaqt: { "1": {start,end}, ..., "7": {...} }.
   // daysOfWeek/startTime/endTime ustunlari shundan olingan xulosa sifatida saqlanadi (billing, bot, AI uchun).
   scheduleJson        Json?                @map("schedule_json")
@@ -473,6 +484,7 @@ model Attendance {
   status        AttendanceStatus @default(PRESENT)
   score         Int? // 1 dan 10 ballgacha
   homeworkGrade HomeworkGrade?   @map("homework_grade") // EXCELLENT (A'lo), GOOD (Yaxshi), UNSATISFACTORY (Qoniqarsiz)
+  excused       Boolean          @default(false) // Phase 5: uzrli sabab bilan kelmagan (faqat ABSENT uchun ma'noli)
   comment       String?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
@@ -1614,4 +1626,28 @@ model LessonException {
   @@index([centerId, date])
   @@index([groupId, date])
   @@map("lesson_exceptions")
+}
+
+/// Fon ishlari monitoringi (Phase 5): har bir ishga tushirish bitta yozuv. `retryOfId` — qayta urinish bog'lanishi.
+model JobRun {
+  id           String    @id @default(cuid())
+  centerId     String?   @map("center_id")
+  name         String // billing.charges | messages.auto | content.publish
+  trigger      String // CRON | MANUAL | RETRY
+  status       String    @default("RUNNING") // RUNNING | SUCCESS | PARTIAL | FAILED
+  startedAt    DateTime  @default(now()) @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+  durationMs   Int?      @map("duration_ms")
+  processed    Int       @default(0)
+  failed       Int       @default(0)
+  detail       Json? // masalan: { created: 12 }
+  errorDetails Json?     @map("error_details") // [{ ref, message }], eng ko'pi bilan 20 ta
+  retryOfId    String?   @map("retry_of_id")
+  actorId      String?   @map("actor_id")
+
+  center Center? @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, startedAt])
+  @@index([name, startedAt])
+  @@map("job_runs")
 }

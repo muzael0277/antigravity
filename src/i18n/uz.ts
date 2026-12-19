@@ -63,6 +63,7 @@ export const uz = {
     leads: 'Lidlar (Voronka)',
     groups: 'Guruhlar va Jadval',
     schedule: 'Dars jadvali',
+    jobs: 'Fon ishlari',
     attendance: 'Davomat va Baholar',
     finance: 'Moliya va Kassa',
     kpi: 'KPI va Xodimlar',

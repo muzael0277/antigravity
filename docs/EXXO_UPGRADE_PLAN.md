@@ -26,7 +26,7 @@ Ustuvorlik: avval pul to'g'riligi (xatolar F-01…F-07), keyin kassada kundalik 
 | 2 | To'lov oynasi, usullar/maqsadlar, bo'lib to'lash, qaytarish tarixi va cheki, void (o'chirish o'rniga) | bajarildi (qoldirilgan: `paidAt` ni qo'lda tanlash, o'quvchi rasmi, chek oldindan ko'rish, to'lovni boshqa o'quvchiga ko'chirish) |
 | 3 | O'quvchilar bo'limi: ro'yxat, 15 bo'limli profil, ota-onalar, izoh, hujjat/shartnoma, kirish kartasi, holat, a'zolikni davom ettirish | bajarildi (qoldirilgan: shablon sozlamalari Phase 16, arxiv markazi Phase 17, ommaviy amallar) |
 | 4 | Guruhlar va aqlli jadval: kun bo'yicha vaqt, yakshanba, sig'im, kutish ro'yxati, yordamchi o'qituvchi, nusxalash, bitirish, to'qnashuvlar, istisnolar, bayramlar, kalendar, guruh profili | bajarildi (qoldirilgan: istisnolarni davomat/bot/portal bilan bog'lash, sudrab ko'chirish) |
-| 5 | Kengaytirilgan hisoblash | rejalashtirilgan |
+| 5 | Kengaytirilgan hisoblash: davrlar (30 kun / necha oy / chorak / yil / maxsus), birinchi davr, bayram va uzrli qoidalari, oldindan ko'rish, fon ishlari monitoringi | bajarildi (qoldirilgan: imtiyozli kunni qarzdorlikka ulash — Phase 6, avtomatik hisoblash hali `BILLING_AUTO_CHARGE=1` ortida) |
 | 6 | Qarzdorlar CRM | rejalashtirilgan |
 | 7–8 | Savdo CRM, sinov darslari | rejalashtirilgan |
 | 9–10 | Tahlil dashboardi, hisobotlar markazi | rejalashtirilgan |
@@ -78,6 +78,16 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), natijalar: [`EXXO_TEST_RES
 - **Sxema (faqat qo'shimcha):** enum `GroupAcademicStatus`; `groups` ga 7 ta ustun; jadvallar `group_waitlist`, `holidays`, `lesson_exceptions`.
 - **Tekshiruv:** `scripts/integration/phase4-groups.mjs` (126), Phase 1–3 regressiyasi (91 + 156 + 408), 459 birlik testi, brauzer tekshiruvi.
 
+## Bosqich 5 — bajarilgan ishlar
+
+Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_RULES.md`](./EXXO_FINANCE_RULES.md) §5d, natijalar: [`EXXO_TEST_RESULTS.md`](./EXXO_TEST_RESULTS.md).
+
+- **Sof modul:** `billing-cycles.ts` (davr oynalari, summa, siyosat, uzrli/bayram qoidalari) + 22 test; `billing.ts` bayram va `PERIOD` turini qo'llaydi.
+- **Server:** `billing-service.ts` (`ensureCycles`, `previewDueCharges`, tranzaksiyali hisob yaratish, xatolarni sanash), `job-runs.ts` (`runJob`); `GET /api/finance/charges/preview`, `GET /api/jobs`, `POST /api/jobs/[id]/retry`; `/api/settings/billing` siyosat bilan kengaytirildi; kurs/guruh/davomat API'lari yangi maydonlarni qabul qiladi.
+- **Interfeys:** kurs/guruh formalarida davr maydonlari, Sozlamalarda "Hisoblash qoidalari", `RunChargesButton` oldindan ko'rish dialogi, davomatda "Uzrli sabab bilan", `/dashboard/jobs` ("Fon ishlari") sahifasi va menyu bandi.
+- **Sxema (faqat qo'shimcha):** `courses`/`groups` ga `billing_cycle`, `cycle_length`, `billing_day`; `centers.billing_policy`; `attendances.excused`; jadval `job_runs`.
+- **Tekshiruv:** `scripts/integration/phase5-billing.mjs` (81), Phase 1–4 regressiyasi (91 + 156 + 408 + 126), 481 birlik testi, 25 brauzer tekshiruvi.
+
 ## Qaytarish (rollback)
 
 - Kod: shox commit'larini `git revert` (har bosqich alohida commit bo'lgani uchun alohida qaytariladi).
@@ -86,3 +96,4 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), natijalar: [`EXXO_TEST_RES
 - **Phase 3:** sxema faqat qo'shimcha (yangi enum, ustun va jadvallar), eski kod ularga e'tibor bermaydi. Eski commit'ni qayta build qilish `prisma db push` orqali ularni tashlashga urinadi va ma'lumot bo'lsa rad etadi: tez qaytarish uchun Vercel'ning oldingi deploy'iga qaytish ishlatiladi. Qiymatli ma'lumot (ota-ona kontaktlari, izohlar, hujjatlar, shartnomalar) yangi jadvallarda qoladi.
 - Production'ga chiqarish alohida qaror: avval Preview + izolyatsiyalangan baza, so'ng foydalanuvchi tasdig'i.
 - **Phase 4:** sxema faqat qo'shimcha (yangi enum, 7 ustun, 3 jadval). Eski commit'ni qayta build qilmang (`db push` ularni tashlashga urinadi): tez qaytarish uchun Vercel'ning oldingi deploy'iga qayting. Kutish ro'yxati, bayramlar va dars istisnolari yangi jadvallarda saqlanib qoladi.
+- **Phase 5:** sxema faqat qo'shimcha (6 ustun, 1 jadval). **Muhim:** eski kod `PERIOD` hisoblarini va davr sozlamasini bilmaydi: agar kodni qaytarsangiz, avval davrli (chorak/yil/…) kurs va guruhlarni "Kalendar oy"ga qaytaring, aks holda eski kod ularning davr narxini har oy yozadi. Tez qaytarish uchun Vercel'ning oldingi deploy'iga qayting; eski commit'ni qayta build qilmang (`db push` yangi ustun/jadvalni tashlashga urinadi). Yozilgan `PERIOD` hisoblar va `job_runs` tarixi saqlanib qoladi.

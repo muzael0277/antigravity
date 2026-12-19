@@ -16,6 +16,7 @@ import {
 } from '@/lib/group-schedule';
 import type { Prisma } from '@prisma/client';
 import { parseGroupPricing } from '@/lib/billing';
+import { parseCycleInput } from '@/lib/billing-cycles';
 import { limitBlock } from '@/lib/plan-service';
 import { groupPriceWarnings } from '@/lib/pricing-rules';
 import { priceConfirmResponse } from '@/lib/price-guard';
@@ -67,6 +68,9 @@ export async function GET() {
             lessonPrice: true,
             packagePrice: true,
             packageLessons: true,
+            billingCycle: true,
+            cycleLength: true,
+            billingDay: true,
           },
         },
         teacher: { select: { id: true, fullName: true } },
@@ -180,6 +184,10 @@ export async function POST(req: NextRequest) {
     if (!pricing.ok) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
+    const cycle = parseCycleInput(body);
+    if (!cycle.ok) {
+      return NextResponse.json({ error: cycle.error }, { status: 400 });
+    }
 
     const ruleError = await checkGroupScheduleRules({
       centerId: user.centerId,
@@ -228,6 +236,7 @@ export async function POST(req: NextRequest) {
           assistantTeacherId,
           academicStatus,
           ...pricing.data,
+          ...cycle.data,
         },
         include: {
           course: {
@@ -239,6 +248,9 @@ export async function POST(req: NextRequest) {
               lessonPrice: true,
               packagePrice: true,
               packageLessons: true,
+              billingCycle: true,
+              cycleLength: true,
+              billingDay: true,
             },
           },
           teacher: { select: { id: true, fullName: true } },

@@ -2,6 +2,28 @@
 
 Yangi yozuvlar tepaga qo'shiladi. Har bosqich alohida commit.
 
+## Phase 5 — Kengaytirilgan hisoblash (2026-12-19)
+
+**Muammo.** Hisoblash faqat kalendar oy, darsbay va paket bo'yicha edi: har 30 kun, chorak, yil, necha oy, maxsus oraliq va hisoblash kuni yo'q; birinchi davr, bayram va uzrli kelmaslik qoidalari sozlanmasdi; hisoblash darhol yozilardi (oldindan ko'rish yo'q); cron natijasi JSON'da qolib ketardi (monitoring va qayta urinish yo'q); hisob va uning muzlatish qaytarishi alohida yozilardi.
+
+**Yangi:**
+- **Davrlar:** kurs yoki guruhda "Hisoblash davri": Har 30 kun, Bir necha oy, Chorak, Yillik, Maxsus oraliq (kun), ixtiyoriy hisoblash kuni (1–28). Guruh kursni bosadi; bo'sh = kalendar oy (eski xatti-harakat). Narx bitta davr uchun. Yangi hisob turi `PERIOD`.
+- **Markaz siyosati** (Sozlamalar → Hisob-kitob → "Hisoblash qoidalari"): birinchi davr (mutanosib / to'liq / tekin), bayram kunlari (hisoblansin / chiqarilsin), uzrli kelmagan darslar hisoblansinmi, imtiyozli kunlar.
+- **Uzrli kelmaslik:** davomatda "Kelmadi" uchun "Uzrli sabab bilan" belgisi.
+- **Oldindan ko'rish:** "Muddati kelganlarni hisoblash" avval nima yozilishini ko'rsatadi (o'quvchi, guruh, davr, summa, to'lov muddati, tur bo'yicha jami); tasdiqlansa aynan shu yoziladi.
+- **Fon ishlari** (`/dashboard/jobs`): har ishga tushirish uchun nom, boshlanish, tugash, davomiylik, holat, qayta ishlangan/xato soni, xato tafsiloti va "Qayta urinish" (hisoblash va avtomatik xabarlar). Kunlik cron va qo'lda ishga tushirish yoziladi.
+- Davr hisobi o'quvchi profilida davr oralig'i bilan ko'rinadi.
+
+**O'zgargan (orqaga moslik):** davr berilmagan kurs/guruhlar uchun hisoblash o'zgarmagan (`MONTH`). `POST /api/finance/charges` javobiga `failed`, `jobId`, `status` qo'shildi (eski maydonlar saqlangan). `runDueCharges` a'zolik bo'yicha xatolarni yutmasdan sanaydi. Hisob yaratish va boshlang'ich muzlatish qaytarishi bitta tranzaksiyada. `POST /api/attendance` ixtiyoriy `excused` qabul qiladi. `GET/PATCH /api/settings/billing` `policy` bilan kengaytirildi (`billAbsentLessons` avvalgidek).
+
+**Sxema (faqat qo'shimcha):** `courses` va `groups` ga `billing_cycle`, `cycle_length`, `billing_day`; `centers.billing_policy` (JSON); `attendances.excused` (standart false); jadval `job_runs`. `db push` `--accept-data-loss`siz.
+
+**Tekshiruv:** 481 birlik testi, 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi. Tafsilot: `EXXO_TEST_RESULTS.md`.
+
+**Qoldirilgan:** imtiyozli kun qarzdorlik tasnifiga ulanmagan (Phase 6); avtomatik hisoblash avvalgidek `BILLING_AUTO_CHARGE=1` ortida; davr turini almashtirganda chegarada kichik hisoblanmagan oraliq qolishi mumkin (ikki marta hisoblash esa yo'q); `job_runs` tozalash muddati yo'q; post joylash ishi faqat ko'rinadi (qayta urinish yo'q).
+
+**Qaytarish:** commit'ni `git revert` qiling, lekin avval davrli kurs/guruhlarni "Kalendar oy"ga qaytaring (eski kod ularning davr narxini har oy yozadi). Eski commit'ni qayta build qilmang (`db push` yangi ustun/jadvalni tashlashga urinadi): Vercel'ning oldingi deploy'iga qayting.
+
 ## Phase 4 — Guruhlar va aqlli jadval (2026-12-19)
 
 **Muammo.** Dars kunlari faqat 3 tayyor naqshdan tanlanardi (yakshanba yo'q), hamma kun uchun bitta vaqt, guruhning sanalari, sig'imi, kutish ro'yxati, yordamchi o'qituvchisi yo'q edi. Dars bekor qilish/ko'chirish/o'rinbosar, bayramlar, kalendar va o'quvchi to'qnashuvi tekshiruvi yo'q, guruh profili va bitiruv ham yo'q edi (F-12).

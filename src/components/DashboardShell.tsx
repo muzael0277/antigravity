@@ -34,6 +34,7 @@ import {
   LifeBuoy,
   UserRound,
   CalendarDays,
+  Activity,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -162,6 +163,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: 'Qarzdorlar',
       icon: AlertCircle,
       show: can('debtors', 'view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/jobs',
+      label: uz.nav.jobs,
+      icon: Activity,
+      show: can('finance', 'view'),
       soon: false,
     },
     {

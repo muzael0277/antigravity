@@ -238,6 +238,18 @@ Phase 3 da qoldirilganlar: shartnoma shablonini sozlamalarda tahrirlash va boshq
 | Tranzaksiyali | PARTIALLY (qaytarish `FOR UPDATE` tranzaksiyada; hisob yaratish alohida) |
 | Fon ishlari monitoringi va qayta urinish | MISSING (cron JSON qaytaradi, jadval yo'q) |
 
+#### Phase 5 dan keyin (2026-12-19)
+| Imkoniyat | Belgi |
+| --- | --- |
+| Har 30 kun, bir necha oy (1–24), chorak, yillik, maxsus oraliq (1–366 kun), hisoblash kuni (1–28) | IMPLEMENTED (kurs va guruh darajasida; guruh kursni bosadi; faqat oylik narxli kurslar uchun) |
+| Birinchi (to'liq bo'lmagan) davr, oy o'rtasida qo'shilish | IMPLEMENTED (markaz siyosati: mutanosib / to'liq / tekin) |
+| Bayram qoidasi, uzrli kelmaslik qoidasi, imtiyozli kunlar | IMPLEMENTED (imtiyozli kun hozircha faqat to'lov muddati sifatida ko'rsatiladi; qarzdor deb belgilashga Phase 6 da ulanadi) |
+| Hisoblash oldindan ko'rish | IMPLEMENTED (`previewDueCharges`: haqiqiy ishga tushirish bilan bir xil kod yo'li, hech narsa yozmaydi) |
+| Tranzaksiyali | IMPLEMENTED (hisob + boshlang'ich muzlatish qaytarishi bitta tranzaksiyada) |
+| Fon ishlari monitoringi va qayta urinish | IMPLEMENTED (`job_runs`, `/dashboard/jobs`; hisoblash va avtomatik xabarlar qayta uriniladi, post joylash faqat ko'rinadi) |
+| Paketni avtomatik yangilash, muzlatish davrlari | Paket yangilash va muzlatish avvaldan bor (Phase 1–2 holatida) |
+| Chegirmalarning amal qilish sanasi | O'zgarmagan (shaxsiy narx `effectiveFrom` bilan avvaldan bor) |
+
 ### Phase 6 — Qarzdorlar CRM
 | Imkoniyat | Belgi |
 | --- | --- |

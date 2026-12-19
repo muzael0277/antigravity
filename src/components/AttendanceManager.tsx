@@ -36,6 +36,8 @@ interface StudentRecord {
   score: number | null;
   homeworkGrade: HomeworkGrade | null;
   comment: string;
+  /** Uzrli sabab bilan kelmagan (faqat "Kelmadi" holatida; markaz sozlamasiga ko'ra hisob-kitobga ta'sir qiladi) */
+  excused?: boolean;
 }
 
 const HOMEWORK_LABELS: Record<HomeworkGrade, { label: string; color: string }> = {
@@ -85,6 +87,7 @@ export default function AttendanceManager() {
         score: found?.score ?? null,
         homeworkGrade: found?.homeworkGrade ?? null,
         comment: found?.comment || '',
+        excused: found?.status === 'ABSENT' && found?.excused === true,
       };
     }
     setRecords(existingMap);
@@ -356,7 +359,7 @@ export default function AttendanceManager() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => updateRecord(s.id, { status: 'PRESENT' })}
+                      onClick={() => updateRecord(s.id, { status: 'PRESENT', excused: false })}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                         rec.status === 'PRESENT'
                           ? 'bg-success text-white border-success shadow-xs'
@@ -367,7 +370,7 @@ export default function AttendanceManager() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => updateRecord(s.id, { status: 'LATE' })}
+                      onClick={() => updateRecord(s.id, { status: 'LATE', excused: false })}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                         rec.status === 'LATE'
                           ? 'bg-warning text-white border-warning shadow-xs'
@@ -387,6 +390,17 @@ export default function AttendanceManager() {
                     >
                       Kelmadi
                     </button>
+                    {rec.status === 'ABSENT' && (
+                      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={rec.excused === true}
+                          onChange={(e) => updateRecord(s.id, { excused: e.target.checked })}
+                          className="w-4 h-4 accent-primary"
+                        />
+                        Uzrli sabab bilan
+                      </label>
+                    )}
                   </div>
                 </div>
 

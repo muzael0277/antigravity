@@ -148,3 +148,25 @@ Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanil
 **Topilgan va tuzatilgan:** (1) o'qituvchi rolida kalendar to'qnashuvlari boshqa o'qituvchi guruhi nomini sizdirishi mumkin edi: endi ikkala dars ham ko'rinadigan bo'lsa ko'rsatiladi; (2) arxivlangan eski nomli guruhni tahrirlash/arxivlash takror nom qoidasiga to'qnashmasligi uchun qoida faqat faol guruh yoki nom o'zgarganda ishlaydi; (3) yakunlangan guruhni qayta faollashtirishda bitiruv sanasi tozalanadi.
 
 **Cheklovlar (halol holat):** Telegram bot va portallar jadvali eski xulosa ustunlaridan o'qiydi (istisnolarni hisobga olmaydi); `LessonSession` (davomat) istisnolar bilan bog'lanmagan; real foydalanuvchilar bilan ko'p qurilmali sinov o'tkazilmagan.
+
+### Phase 5 — kengaytirilgan hisoblash
+
+Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanilmagan.
+
+| Tekshiruv | Buyruq | Natija |
+| --- | --- | --- |
+| Birlik testlari | `npm test` | **481 / 481** o'tdi (Phase 4: 459 + 22 yangi: `billing-cycles`) |
+| Tur tekshiruvi | `npx tsc --noEmit` | xatosiz |
+| Lint | `npx eslint src` | xatosiz |
+| Build | `DATABASE_URL=<izolyatsiyalangan> npx next build`, sxema `prisma db push` (`--accept-data-loss`siz) | muvaffaqiyatli |
+| HTTP integratsiya (Phase 5) | `scripts/integration/phase5-billing.mjs` | **81 / 81** o'tdi |
+| HTTP integratsiya (regressiya) | `phase4-groups.mjs`, `phase3-students.mjs`, `phase2-payments.mjs`, `phase1-pricing-report.mjs` | **126 / 126**, **408 / 408**, **156 / 156**, **91 / 91** o'tdi |
+| Brauzer tekshiruvi (Chromium, vaqtinchalik skript, repoga kirmaydi) | kurs/guruh formalari, sozlamalar, oldindan ko'rish, o'quvchi profili, fon ishlari, davomat | **25 / 25** o'tdi, brauzer xatolari yo'q |
+
+**HTTP integratsiya qamrovi:** davr maydonlari tekshiruvi (noma'lum tur, necha oy majburiy, kunlik davrda hisoblash kuni, 366 chegarasi; eski formatdagi tahrir sozlamani o'chirmaydi; bo'sh = meros); siyosat API (standart, chegaralar, huquq 403, jurnal, `billAbsentLessons` bilan aralashmaydi); oldindan ko'rish hech narsa yozmaydi va haqiqiy ishga tushirish bilan bir xil son beradi; chorak (1 davr), har 30 kun (uzluksiz 2 davr), maxsus 14 kun (guruh kursni bosadi), `uniqueKey` shakli; qayta va parallel (3 ta) ishga tushirish takroriy hisob yaratmaydi; balans; hisoblash kuni va birinchi davr qoidalari (mustaqil JS hisobi bilan solishtirilgan PRORATE, FULL, FREE) va kalendar oyga ham qo'llanishi; kalendar oy ↔ chorak almashtirishda ikki marta hisoblanmaslik (ikkala yo'nalish); guruhdan chiqish va muzlatishda davr hisobidan qaytarish; uzrli/uzrsiz kelmaslik va `excusedBilled`; bayram qoidasi SKIP; fon ishlari (ro'yxat, maydonlar, qayta urinish: 409/400/404/403/401, markazlararo izolyatsiya, asl yozuv o'zgarmaydi); cron `CRON_SECRET`siz 401.
+
+**Brauzer ssenariylari:** kurs kartochkasida davr; yangi kurs formasida davr maydonlari (necha oy tanlansa uzunlik maydoni chiqadi); kurs tahriri saqlanadi; guruh kartochkasida meros davr; Sozlamalarda siyosat (birinchi davr, imtiyozli kunlar) bazaga saqlanadi; "Muddati kelganlarni hisoblash" → oldindan ko'rish (summa, muddat, hech narsa yozilmagan) → tasdiqlash → hisob yozildi → qayta ko'rish bo'sh; o'quvchi profilida davr oralig'i; Fon ishlari sahifasi (ustunlar, xato tafsiloti, qayta urinish, menyu bandi); davomatda "Uzrli sabab bilan" saqlanadi; o'qituvchi Fon ishlari sahifasiga kira olmaydi.
+
+**Topilgan va tuzatilgan (tekshiruv jarayonida):** skriptdagi xatolar (kursni tahrirlash `PATCH`, muzlatish 201, qayta urinish kutilgan soni) — mahsulot xatosi topilmadi; interfeys: oldindan ko'rish jadvali ustuni sarlavhasi kesilib qolgani uchun "Muddati" deb qisqartirildi.
+
+**Cheklovlar (halol holat):** imtiyozli kun qarzdorlik tasnifiga ulanmagan (Phase 6); avtomatik hisoblash production'da `BILLING_AUTO_CHARGE` ga bog'liq (tekshirilmagan: real cron muhiti); `job_runs` tozalanmaydi (saqlash muddati yo'q); real foydalanuvchilar bilan ko'p qurilmali sinov o'tkazilmagan.

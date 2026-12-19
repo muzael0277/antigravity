@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
       ).map((a) => [a.studentId, a.status])
     );
     const toNotify: { studentId: string; status: AttendanceStatus }[] = [];
-    const saved: { studentId: string; status: AttendanceStatus }[] = [];
+    const saved: { studentId: string; status: AttendanceStatus; excused: boolean }[] = [];
 
     const savedLesson = await prisma.$transaction(async (tx) => {
       const lesson = await tx.lessonSession.upsert({
@@ -176,7 +176,9 @@ export async function POST(req: NextRequest) {
           ? rec.homeworkGrade
           : null;
 
-        saved.push({ studentId, status });
+        const excused = status === 'ABSENT' && rec.excused === true;
+
+        saved.push({ studentId, status, excused });
         if (status !== 'PRESENT' && previous.get(studentId) !== status) {
           toNotify.push({ studentId, status });
         }
@@ -187,6 +189,7 @@ export async function POST(req: NextRequest) {
           },
           update: {
             status,
+            excused,
             score,
             homeworkGrade,
             comment: rec.comment ? String(rec.comment).trim() : null,
@@ -196,6 +199,7 @@ export async function POST(req: NextRequest) {
             lessonId: lesson.id,
             studentId,
             status,
+            excused,
             score,
             homeworkGrade,
             comment: rec.comment ? String(rec.comment).trim() : null,

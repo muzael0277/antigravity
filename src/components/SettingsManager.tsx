@@ -28,6 +28,15 @@ import CenterInfoCard from '@/components/CenterInfoCard';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SmsSettingsSection from '@/components/SmsSettingsSection';
 import { PageTitle } from '@/components/ui/PageHeader';
+import {
+  FIRST_PERIOD_LABELS,
+  FIRST_PERIOD_RULES,
+  HOLIDAY_RULE_LABELS,
+  HOLIDAY_RULES,
+  MAX_GRACE_DAYS,
+  DEFAULT_POLICY,
+  type BillingPolicy,
+} from '@/lib/billing-cycles';
 
 interface SettingsUser {
   fullName: string;
@@ -963,18 +972,24 @@ function PasswordSection() {
 function BillingSettingsSection() {
   const [billAbsent, setBillAbsent] = useState<boolean | null>(null);
   const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<BillingPolicy>(DEFAULT_POLICY);
+  const [graceText, setGraceText] = useState('0');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<Msg>(null);
 
   useEffect(() => {
     let ignore = false;
-    fetchJson<{ billAbsentLessons: boolean; billingStartedAt: string | null }>('/api/settings/billing').then(
-      ({ ok, data }) => {
-        if (ignore || !ok) return;
-        setBillAbsent(data.billAbsentLessons);
-        setStartedAt(data.billingStartedAt);
+    fetchJson<{ billAbsentLessons: boolean; billingStartedAt: string | null; policy?: BillingPolicy }>(
+      '/api/settings/billing'
+    ).then(({ ok, data }) => {
+      if (ignore || !ok) return;
+      setBillAbsent(data.billAbsentLessons);
+      setStartedAt(data.billingStartedAt);
+      if (data.policy) {
+        setPolicy(data.policy);
+        setGraceText(String(data.policy.graceDays));
       }
-    );
+    });
     return () => {
       ignore = true;
     };
@@ -991,6 +1006,22 @@ function BillingSettingsSection() {
     }
     setBillAbsent(value);
     setMsg({ kind: 'ok', text: 'Saqlandi. Keyingi davomatlardan boshlab amal qiladi.' });
+  }
+
+  async function savePolicy(patch: Partial<BillingPolicy>) {
+    setSaving(true);
+    setMsg(null);
+    const { ok, data, error } = await sendJson<{ policy?: BillingPolicy }>('/api/settings/billing', 'PATCH', patch);
+    setSaving(false);
+    if (!ok) {
+      setMsg({ kind: 'error', text: error });
+      return;
+    }
+    if (data.policy) {
+      setPolicy(data.policy);
+      setGraceText(String(data.policy.graceDays));
+    }
+    setMsg({ kind: 'ok', text: 'Saqlandi. Faqat yangi hisoblanadigan davrlarga amal qiladi: yozilgan hisoblar o\'zgarmaydi.' });
   }
 
   return (
@@ -1018,6 +1049,79 @@ function BillingSettingsSection() {
             </span>
           </span>
         </label>
+      )}
+      {billAbsent !== null && (
+        <div className="border-t border-border-subtle pt-4 space-y-3">
+          <p className="text-sm font-semibold text-fg">Hisoblash qoidalari</p>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <label className="block text-sm text-fg-2">
+              Birinchi (to&apos;liq bo&apos;lmagan) davr
+              <select
+                value={policy.firstPeriod}
+                disabled={saving}
+                onChange={(e) => savePolicy({ firstPeriod: e.target.value as BillingPolicy['firstPeriod'] })}
+                className={`${inputCls} mt-1`}
+              >
+                {FIRST_PERIOD_RULES.map((r) => (
+                  <option key={r} value={r}>
+                    {FIRST_PERIOD_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm text-fg-2">
+              Bayram kunlari
+              <select
+                value={policy.holidayRule}
+                disabled={saving}
+                onChange={(e) => savePolicy({ holidayRule: e.target.value as BillingPolicy['holidayRule'] })}
+                className={`${inputCls} mt-1`}
+              >
+                {HOLIDAY_RULES.map((r) => (
+                  <option key={r} value={r}>
+                    {HOLIDAY_RULE_LABELS[r]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm text-fg-2">
+              Imtiyozli kunlar (to&apos;lov muddatiga qo&apos;shiladi)
+              <div className="flex gap-2 mt-1">
+                <input
+                  type="number"
+                  min={0}
+                  max={MAX_GRACE_DAYS}
+                  value={graceText}
+                  onChange={(e) => setGraceText(e.target.value)}
+                  className={inputCls}
+                />
+                <button
+                  type="button"
+                  disabled={saving || graceText === String(policy.graceDays)}
+                  onClick={() => savePolicy({ graceDays: Number(graceText) })}
+                  className="px-4 rounded-xl border border-border hover:bg-surface-2 disabled:opacity-50 text-sm font-semibold text-fg-2 cursor-pointer"
+                >
+                  Saqlash
+                </button>
+              </div>
+            </label>
+            <label className="flex items-start gap-3 cursor-pointer sm:pt-6">
+              <input
+                type="checkbox"
+                checked={policy.excusedBilled}
+                disabled={saving}
+                onChange={(e) => savePolicy({ excusedBilled: e.target.checked })}
+                className="mt-0.5 w-4 h-4 accent-primary"
+              />
+              <span className="text-sm text-fg-2">
+                Uzrli kelmagan darslar ham hisoblansin
+                <span className="block text-xs text-muted mt-0.5">
+                  O&apos;chirilsa, davomatda &quot;Uzrli&quot; belgilangan dars pulga kirmaydi.
+                </span>
+              </span>
+            </label>
+          </div>
+        </div>
       )}
       {startedAt && (
         <p className="text-xs text-muted">

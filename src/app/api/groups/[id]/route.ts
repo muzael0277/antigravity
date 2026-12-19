@@ -16,6 +16,7 @@ import {
 } from '@/lib/group-schedule';
 import type { Prisma } from '@prisma/client';
 import { parseGroupPricing } from '@/lib/billing';
+import { parseCycleInput } from '@/lib/billing-cycles';
 import { groupPriceWarnings, type PricingSnapshot } from '@/lib/pricing-rules';
 import { priceConfirmResponse } from '@/lib/price-guard';
 import { priceChangeReason, recordPriceChanges } from '@/lib/price-history';
@@ -30,6 +31,9 @@ const groupInclude = {
             lessonPrice: true,
             packagePrice: true,
             packageLessons: true,
+            billingCycle: true,
+            cycleLength: true,
+            billingDay: true,
           },
         },
   teacher: { select: { id: true, fullName: true } },
@@ -99,6 +103,9 @@ export async function PATCH(
       pricingType?: 'MONTHLY' | 'PER_LESSON' | 'PACKAGE' | null;
       price?: number | null;
       packageLessons?: number | null;
+      billingCycle?: string | null;
+      cycleLength?: number | null;
+      billingDay?: number | null;
       scheduleJson?: Prisma.InputJsonValue;
       startDate?: string | null;
       endDate?: string | null;
@@ -216,6 +223,15 @@ export async function PATCH(
       if (body.pricingType !== undefined) data.pricingType = pricing.data.pricingType;
       if (body.price !== undefined) data.price = pricing.data.price;
       if (body.packageLessons !== undefined) data.packageLessons = pricing.data.packageLessons;
+    }
+
+    // Hisoblash davri (faqat keyingi hisoblarga ta'sir qiladi; avval hisoblangan davrlar takrorlanmaydi)
+    if (body.billingCycle !== undefined || body.cycleLength !== undefined || body.billingDay !== undefined) {
+      const cycle = parseCycleInput(body);
+      if (!cycle.ok) return NextResponse.json({ error: cycle.error }, { status: 400 });
+      data.billingCycle = cycle.data.billingCycle;
+      data.cycleLength = cycle.data.cycleLength;
+      data.billingDay = cycle.data.billingDay;
     }
 
     // Faol guruh uchun nom takrorlanishi va jadval to'qnashuvini tekshirish
