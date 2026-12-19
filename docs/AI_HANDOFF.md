@@ -721,3 +721,8 @@ Saqlanishi shart bo'lgan qoidalar:
 Tekshiruv: `npm test` (481), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase5-billing.mjs` (81), `phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91). Brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
 
 Qoldirilgan (Phase 5): imtiyozli kunni qarzdorlik tasnifiga ulash (Phase 6 — `dueDate(periodStart, graceDays)` tayyor), `job_runs` saqlash muddati/tozalash, post joylash ishini qayta urinish, avtomatik hisoblashni (`BILLING_AUTO_CHARGE`) production'da yoqish qarori (foydalanuvchida), davr turini almashtirganda chegaradagi hisoblanmagan oraliqni ko'rsatuvchi ogohlantirish.
+
+### Vercel Preview build yiqilishi (2026-12-19)
+
+Shox `claude/confident-wozniak-0zb2pb` dagi barcha commit'larning Vercel Preview build'i yiqilgan (kodni o'zgartirmagan Phase 0 hujjat commit'i `5eab290` ham), `main` (`1828eff`) esa o'tgan: demak sabab kodda emas, Preview muhitida. Vercel loglariga kirib bo'lmadi, shuning uchun sabab TAXMIN: Preview muhitida `DATABASE_URL` yo'q, `prisma db push` esa "Environment variable not found: DATABASE_URL" bilan to'xtaydi (`.env`siz mahalliy takrorlandi). Tuzatish: `build` endi `scripts/vercel-build.mjs` (production/mahalliy xatti-harakat o'zgarmagan; faqat `VERCEL_ENV=preview` va `DATABASE_URL` yo'q bo'lsa `db push` o'tkazib yuboriladi). Agar Preview baribir yiqilsa, Vercel'dagi build logini ko'ring. Preview to'liq ishlashi uchun Vercel → Environment Variables da Preview uchun alohida DATABASE_URL va JWT_SECRET kiriting (production bazasini Preview'ga bermang: har Preview build `db push` qiladi).
+
