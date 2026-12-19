@@ -22,6 +22,14 @@ import {
 } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
+import {
+  CycleInputs,
+  EMPTY_CYCLE,
+  cycleFormFields,
+  cycleSummary,
+  cycleValuesOf,
+  type CycleValues,
+} from '@/components/BillingCycleFields';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import MoneyInput from '@/components/ui/MoneyInput';
 import PriceConfirmDialog, { type PriceConfirm } from '@/components/PriceConfirmDialog';
@@ -86,6 +94,9 @@ interface GroupRow {
   pricingType: PricingType | null;
   price: number | null;
   packageLessons: number | null;
+  billingCycle: string | null;
+  cycleLength: number | null;
+  billingDay: number | null;
   course: {
     id: string;
     name: string;
@@ -94,6 +105,9 @@ interface GroupRow {
     lessonPrice: number | null;
     packagePrice: number | null;
     packageLessons: number | null;
+    billingCycle: string | null;
+    cycleLength: number | null;
+    billingDay: number | null;
   };
   teacher: { id: string; fullName: string };
   room: { id: string; name: string } | null;
@@ -206,6 +220,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [pricingType, setPricingType] = useState('');
   const [price, setPrice] = useState('');
   const [packageLessons, setPackageLessons] = useState('');
+  const [cycle, setCycle] = useState<CycleValues>(EMPTY_CYCLE);
 
   const [startDateByGroup, setStartDateByGroup] = useState<Record<string, string>>({});
 
@@ -264,6 +279,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
         pricingType: pricingType || null,
         price: price || null,
         packageLessons: pricingType === 'PACKAGE' ? packageLessons || null : null,
+        ...cycle,
         confirmPriceWarning: confirmed || undefined,
       }
     );
@@ -279,6 +295,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     setName('');
     setPrice('');
     setPackageLessons('');
+    setCycle(EMPTY_CYCLE);
     setShowForm(false);
   }
 
@@ -614,6 +631,8 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
               )}
             </div>
 
+            <CycleInputs value={cycle} onChange={setCycle} inheritLabel="Kursdagidek" idPrefix="new-group-cycle" />
+
             {pricingType === 'PACKAGE' && (
               <div>
                 <label className="block text-xs font-medium text-fg-2 mb-1">
@@ -728,6 +747,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                         <p className="text-muted mt-0.5">
                           {PRICING_LABELS[p.type]}: {formatMoney(p.price)} so&apos;m
                           {p.lessons ? ` / ${p.lessons} dars` : ''}
+                          {cycleSummary(g.course, g) ? ` • ${cycleSummary(g.course, g)}` : ''}
                         </p>
                         <p className="mt-0.5">
                           <span
@@ -982,6 +1002,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           price: editInitialPrice,
           priceChangeReason: '',
           packageLessons: editing?.packageLessons != null ? String(editing.packageLessons) : '',
+          ...cycleValuesOf(editing),
         }}
         fields={[
           { name: 'name', label: 'Guruh nomi', required: true, full: true },
@@ -1036,6 +1057,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             placeholder: "Bo'sh — kursdagidek",
             showIf: (v) => v.pricingType === 'PACKAGE',
           },
+          ...cycleFormFields('Kursdagidek'),
         ]}
       />
       <FormModal

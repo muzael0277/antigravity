@@ -13,6 +13,14 @@ import { PRICING_LABELS, type CoursePricing, type PricingType } from '@/lib/bill
 import { formatMoney } from '@/lib/money-input';
 import { coursePriceWarnings, coursePricingSnapshot, diffPricing, type PriceField } from '@/lib/pricing-rules';
 import { PageTitle } from '@/components/ui/PageHeader';
+import {
+  CycleInputs,
+  EMPTY_CYCLE,
+  cycleFormFields,
+  cycleSummary,
+  cycleValuesOf,
+  type CycleValues,
+} from '@/components/BillingCycleFields';
 
 const PRICING_OPTIONS = (['MONTHLY', 'PER_LESSON', 'PACKAGE'] as const).map((v) => ({
   value: v,
@@ -55,6 +63,9 @@ interface CourseRow {
   lessonPrice: number | null;
   packagePrice: number | null;
   packageLessons: number | null;
+  billingCycle: string | null;
+  cycleLength: number | null;
+  billingDay: number | null;
   _count: { groups: number };
 }
 
@@ -137,6 +148,7 @@ export default function CoursesRoomsManager() {
   const [lessonPrice, setLessonPrice] = useState('');
   const [packagePrice, setPackagePrice] = useState('');
   const [packageLessons, setPackageLessons] = useState('');
+  const [cycle, setCycle] = useState<CycleValues>(EMPTY_CYCLE);
   const [courseError, setCourseError] = useState('');
   const [savingCourse, setSavingCourse] = useState(false);
 
@@ -186,6 +198,7 @@ export default function CoursesRoomsManager() {
         lessonPrice: lessonPrice || null,
         packagePrice: packagePrice || null,
         packageLessons: packageLessons || null,
+        ...cycle,
         confirmPriceWarning: confirmed || undefined,
       }
     );
@@ -199,6 +212,7 @@ export default function CoursesRoomsManager() {
     }
     setCourses((prev) => [data.course, ...prev]);
     setCourseName('');
+    setCycle(EMPTY_CYCLE);
   }
 
   async function handleCreateCourse(e: React.FormEvent) {
@@ -276,6 +290,9 @@ export default function CoursesRoomsManager() {
                 </option>
               ))}
             </select>
+            <div className="sm:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <CycleInputs value={cycle} onChange={setCycle} inheritLabel="Kalendar oy (har oy)" idPrefix="new-course" />
+            </div>
             {pricingType === 'PER_LESSON' && (
               <MoneyInput
                 aria-label="Bitta dars narxi (so'm)"
@@ -360,6 +377,7 @@ export default function CoursesRoomsManager() {
                     <p className="font-semibold text-fg text-sm truncate">{c.name}</p>
                     <p className="text-xs text-muted">
                       {c.durationMonths} oy &bull; {c._count.groups} ta guruh
+                      {cycleSummary(c, null) ? ` • ${cycleSummary(c, null)}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -471,6 +489,7 @@ export default function CoursesRoomsManager() {
           packagePrice: editCourse?.packagePrice != null ? String(editCourse.packagePrice) : '',
           packageLessons: editCourse?.packageLessons != null ? String(editCourse.packageLessons) : '',
           priceChangeReason: '',
+          ...cycleValuesOf(editCourse),
         }}
         fields={[
           { name: 'name', label: 'Kurs nomi', required: true, full: true },
@@ -512,6 +531,7 @@ export default function CoursesRoomsManager() {
             showIf: (v) =>
               !!editCourse && diffPricing(editCourse, coursePricingSnapshot(courseFromValues(v))).length > 0,
           },
+          ...cycleFormFields('Kalendar oy (har oy)'),
           { name: 'durationMonths', label: 'Davomiyligi (oy)', type: 'number', required: true, min: 1 },
           { name: 'description', label: 'Tavsif', type: 'textarea' },
         ]}

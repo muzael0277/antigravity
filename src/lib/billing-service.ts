@@ -16,8 +16,10 @@ import { prisma } from '@/lib/prisma';
 import { parseDays } from '@/lib/schedule';
 import { localDateString, tashkentNow } from '@/lib/dates';
 import * as B from '@/lib/billing';
+import * as C from '@/lib/billing-cycles';
 import { OPENING_DEFAULT_COMMENT, OPENING_KIND } from '@/lib/opening-debt';
 import { affectsTuitionBalance } from '@/lib/payment-rules';
+import { JOB_BILLING, runJob, type JobOutcome } from '@/lib/job-runs';
 
 export type ChargeSource = 'ENROLL' | 'CRON' | 'BUTTON' | 'ATTENDANCE' | 'MANUAL' | 'IMPORT';
 
@@ -40,9 +42,13 @@ const groupBillingSelect = {
   name: true,
   daysOfWeek: true,
   isActive: true,
+  branchId: true,
   pricingType: true,
   price: true,
   packageLessons: true,
+  billingCycle: true,
+  cycleLength: true,
+  billingDay: true,
   course: {
     select: {
       pricingType: true,
@@ -50,6 +56,9 @@ const groupBillingSelect = {
       lessonPrice: true,
       packagePrice: true,
       packageLessons: true,
+      billingCycle: true,
+      cycleLength: true,
+      billingDay: true,
     },
   },
 } satisfies Prisma.GroupSelect;
@@ -77,11 +86,30 @@ interface Ctx {
   freezes: Map<string, B.DateRange[]>;
   existingKeys: Set<string>;
   created: number;
+  /** Phase 5: markaz siyosati va bayram kunlari (faqat qoida SKIP bo'lganda yuklanadi) */
+  policy: C.BillingPolicy;
+  holidayRows: { branchId: string | null; date: string }[];
+  /** Oldindan ko'rish: hech narsa yozilmaydi, rejalashtirilgan hisoblar `planned` ga tushadi */
+  dryRun: boolean;
+  planned: PlannedCharge[];
+}
+
+export interface PlannedCharge {
+  studentId: string;
+  groupId: string;
+  kind: string;
+  period: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  amount: number;
+  comment: string | null;
+  priceSource: string | null;
 }
 
 const pairKey = (studentId: string, groupId: string) => `${studentId}:${groupId}`;
 const LESSON_BACKFILL_DAYS = 62;
 const MAX_MONTHS_BACK = 2;
+const CYCLE_KEY_LOOKBACK_DAYS = 400;
 
 function isUniqueViolation(e: unknown) {
   return e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
@@ -118,13 +146,16 @@ async function loadCtx(
     studentIds?: string[];
     groupIds?: string[];
     enrollmentIds?: string[];
+    dryRun?: boolean;
   }
 ): Promise<Ctx> {
-  const start = (await billingStart(centerId, true))!;
+  // Oldindan ko'rishda hisoblash boshlanishi belgilanmaydi (hech narsa yozilmaydi)
+  const start = opts.dryRun ? ((await billingStart(centerId, false)) ?? new Date()) : (await billingStart(centerId, true))!;
   const center = await prisma.center.findUnique({
     where: { id: centerId },
-    select: { billAbsentLessons: true },
+    select: { billAbsentLessons: true, billingPolicy: true },
   });
+  const policy = C.readPolicy(center?.billingPolicy);
   const today = todayYmd();
   const startYmd = B.tashkentYmd(start);
   const pairFilter = {
@@ -136,7 +167,7 @@ async function loadCtx(
   const firstMonth = B.addMonths(currentMonth, -MAX_MONTHS_BACK);
   const lessonFrom = B.addDays(today, -LESSON_BACKFILL_DAYS);
 
-  const [prices, freezes, keys] = await Promise.all([
+  const [prices, freezes, keys, holidayRows] = await Promise.all([
     prisma.studentPrice.findMany({ where: pairFilter }),
     prisma.groupFreeze.findMany({ where: { ...pairFilter, cancelledAt: null } }),
     prisma.charge.findMany({
@@ -146,11 +177,21 @@ async function loadCtx(
         OR: [
           { kind: 'MONTHLY', period: { gte: firstMonth } },
           { kind: 'LESSON', period: { gte: lessonFrom } },
+          { kind: 'PERIOD', periodStart: { gte: B.addDays(today, -CYCLE_KEY_LOOKBACK_DAYS) } },
           ...(opts.enrollmentIds ? [{ kind: 'PACKAGE', enrollmentId: { in: opts.enrollmentIds } }] : [{ kind: 'PACKAGE' }]),
         ],
       },
       select: { uniqueKey: true },
     }),
+    policy.holidayRule === 'SKIP'
+      ? prisma.holiday.findMany({
+          where: {
+            centerId,
+            date: { gte: B.addDays(today, -CYCLE_KEY_LOOKBACK_DAYS), lte: B.addDays(today, 400) },
+          },
+          select: { branchId: true, date: true },
+        })
+      : Promise.resolve([] as { branchId: string | null; date: string }[]),
   ]);
 
   const priceMap = new Map<string, PriceRow[]>();
@@ -176,7 +217,17 @@ async function loadCtx(
     freezes: freezeMap,
     existingKeys: new Set(keys.map((k) => k.uniqueKey!)),
     created: 0,
+    policy,
+    holidayRows,
+    dryRun: opts.dryRun ?? false,
+    planned: [],
   };
+}
+
+/** Guruh filiali uchun bayram kunlari (qoida SKIP bo'lmasa null: hech narsa chiqarilmaydi) */
+function holidaysFor(ctx: Ctx, group: { branchId: string }): Set<string> | null {
+  if (ctx.policy.holidayRule !== 'SKIP' || ctx.holidayRows.length === 0) return null;
+  return new Set(ctx.holidayRows.filter((h) => h.branchId === null || h.branchId === group.branchId).map((h) => h.date));
 }
 
 function pricingFor(ctx: Ctx, group: BillingGroup, studentId: string, date: string) {
@@ -191,16 +242,36 @@ async function createAutoCharge(
   }
 ) {
   if (ctx.existingKeys.has(data.uniqueKey)) return null;
+  if (ctx.dryRun) {
+    ctx.existingKeys.add(data.uniqueKey);
+    ctx.created++;
+    ctx.planned.push({
+      studentId: data.studentId,
+      groupId: data.groupId ?? '',
+      kind: data.kind,
+      period: data.period ?? null,
+      periodStart: data.periodStart ?? null,
+      periodEnd: data.periodEnd ?? null,
+      amount: data.amount,
+      comment: data.comment ?? null,
+      priceSource: data.priceSource ?? null,
+    });
+    return null;
+  }
   try {
-    const charge = await prisma.charge.create({
-      data: { ...data, centerId: ctx.centerId, source: ctx.source, createdById: ctx.actorId },
+    // Hisob va (oldindan belgilangan muzlatish bo'lsa) uning qaytarishi bitta tranzaksiyada:
+    // yarim yozilgan holat qolmaydi, xato bo'lsa hammasi bekor bo'ladi va keyingi urinishda qayta yoziladi.
+    const hasFreeze =
+      !!data.groupId && (ctx.freezes.get(pairKey(data.studentId, data.groupId))?.length ?? 0) > 0;
+    const charge = await prisma.$transaction(async (tx) => {
+      const created = await tx.charge.create({
+        data: { ...data, centerId: ctx.centerId, source: ctx.source, createdById: ctx.actorId },
+      });
+      if (hasFreeze) await reconcileInTx(tx, created.id, ctx.actorId);
+      return created;
     });
     ctx.existingKeys.add(data.uniqueKey);
     ctx.created++;
-    // Oldindan belgilangan muzlatish bo'lsa, darhol qaytarish yoziladi
-    if (charge.groupId && (ctx.freezes.get(pairKey(charge.studentId, charge.groupId))?.length ?? 0) > 0) {
-      await reconcileCharge(charge.id, ctx.actorId);
-    }
     return charge;
   } catch (e) {
     if (isUniqueViolation(e)) {
@@ -226,8 +297,11 @@ async function ensureMonthly(ctx: Ctx, enr: BillingEnrollment, group: BillingGro
 
   const pricing = pricingFor(ctx, group, enr.studentId, joinYmd > first ? joinYmd : first);
   if (pricing.pricingType !== 'MONTHLY') return;
-  const r = B.proratedMonthly(pricing.unitPrice, month, joinYmd, parseDays(group.daysOfWeek));
-  if (r.amount <= 0) return;
+  const r = B.proratedMonthly(pricing.unitPrice, month, joinYmd, parseDays(group.daysOfWeek), holidaysFor(ctx, group));
+  const firstRule = C.applyFirstPeriodToMonth(r, pricing.unitPrice, ctx.policy.firstPeriod);
+  if (firstRule.amount <= 0) return;
+  // Avval davr (PERIOD) hisobi bilan qoplangan oy qayta hisoblanmaydi
+  if ((await overlappingCharges(enr.id, ['PERIOD'], r.periodStart, last)) > 0) return;
 
   await createAutoCharge(ctx, {
     studentId: enr.studentId,
@@ -241,10 +315,75 @@ async function ensureMonthly(ctx: Ctx, enr: BillingEnrollment, group: BillingGro
     unitCount: r.monthDays,
     lessonsCount: r.coveredDays,
     priceSource: pricing.source,
-    amount: r.amount,
-    comment: r.full ? null : `${r.coveredDays}/${r.monthDays} dars (oy o'rtasidan)`,
+    amount: firstRule.amount,
+    comment: r.full
+      ? null
+      : ctx.policy.firstPeriod === 'FULL'
+        ? "To'liq narx (oy o'rtasidan qo'shilgan)"
+        : `${r.coveredDays}/${r.monthDays} dars (oy o'rtasidan)`,
     uniqueKey: key,
   });
+}
+
+/**
+ * Davr turi almashtirilganda (kalendar oy <-> davr) bir kun ikki marta hisoblanmasligi uchun:
+ * berilgan oraliq bilan kesishadigan faol oylik/davr hisoblari. Bor bo'lsa, yangi hisob yozilmaydi.
+ */
+async function overlappingCharges(
+  enrollmentId: string,
+  kinds: ('MONTHLY' | 'PERIOD')[],
+  start: string,
+  end: string
+): Promise<number> {
+  return prisma.charge.count({
+    where: {
+      enrollmentId,
+      kind: { in: kinds },
+      status: 'ACTIVE',
+      periodStart: { lte: end },
+      periodEnd: { gte: start },
+    },
+  });
+}
+
+/** Davr hisoblari: bir necha oy, chorak, yil, har N kun (kalendar oydan tashqari) */
+async function ensureCycles(ctx: Ctx, enr: BillingEnrollment, group: BillingGroup, config: C.CycleConfig) {
+  const joinYmd = B.tashkentYmd(enr.joinedAt);
+  const notBefore = ctx.startYmd > B.addDays(ctx.today, -62) ? ctx.startYmd : B.addDays(ctx.today, -62);
+  const windows = C.dueWindows(joinYmd, config, ctx.today, notBefore);
+  if (windows.length === 0) return;
+  const weekdays = parseDays(group.daysOfWeek);
+  const holidays = holidaysFor(ctx, group);
+  for (const w of windows) {
+    const key = B.chargeKeys.cycle(enr.id, w.start);
+    if (ctx.existingKeys.has(key)) continue;
+    const pricing = pricingFor(ctx, group, enr.studentId, w.start);
+    if (pricing.pricingType !== 'MONTHLY') return;
+    const r = C.cycleAmount(pricing.unitPrice, joinYmd, config, w, weekdays, {
+      firstPeriod: ctx.policy.firstPeriod,
+      holidays,
+    });
+    if (r.amount <= 0) continue;
+    if ((await overlappingCharges(enr.id, ['MONTHLY', 'PERIOD'], w.start, w.end)) > 0) continue;
+    await createAutoCharge(ctx, {
+      studentId: enr.studentId,
+      groupId: group.id,
+      enrollmentId: enr.id,
+      kind: 'PERIOD',
+      period: w.start,
+      periodStart: w.start,
+      periodEnd: w.end,
+      unitPrice: pricing.unitPrice,
+      unitCount: r.unitCount,
+      lessonsCount: r.lessons,
+      priceSource: pricing.source,
+      amount: r.amount,
+      comment: r.full
+        ? `${C.describeCycle(config)}: ${w.start} — ${w.end}`
+        : `Qisqa muddat ${w.start} — ${w.end}: ${r.lessons}/${r.unitCount} dars`,
+      uniqueKey: key,
+    });
+  }
 }
 
 /** Paket uchun ishlatilgan (o'tilgan) darslar soni */
@@ -255,6 +394,7 @@ async function consumedLessons(params: {
   to?: string | null;
   freezes: B.DateRange[];
   billAbsent: boolean;
+  excusedBilled?: boolean;
   db?: Prisma.TransactionClient;
 }): Promise<number> {
   const db = params.db ?? prisma;
@@ -265,14 +405,17 @@ async function consumedLessons(params: {
     },
     select: {
       lessonDate: true,
-      attendances: { where: { studentId: params.studentId }, select: { status: true } },
+      attendances: { where: { studentId: params.studentId }, select: { status: true, excused: true } },
     },
   });
+  const excusedBilled = params.excusedBilled ?? false;
   return lessons.filter((l) => {
     if (B.isFrozen(l.lessonDate, params.freezes)) return false;
+    const att = l.attendances[0];
+    // Uzrli sabab bilan kelmagan dars (standart) ishlatilgan dars hisoblanmaydi
+    if (att?.status === 'ABSENT' && att.excused && !excusedBilled) return false;
     if (params.billAbsent) return true;
-    const status = l.attendances[0]?.status;
-    return !!status && B.shouldBillAttendance(status, false);
+    return !!att && C.shouldBillAttendanceWithRules(att.status, { billAbsent: false, excused: att.excused, excusedBilled });
   }).length;
 }
 
@@ -289,6 +432,7 @@ async function ensurePackages(ctx: Ctx, enr: BillingEnrollment, group: BillingGr
     from: joinYmd,
     freezes: ctx.freezes.get(pairKey(enr.studentId, group.id)) ?? [],
     billAbsent: ctx.billAbsent,
+    excusedBilled: ctx.policy.excusedBilled,
   });
   const needed = B.packagesNeeded(consumed, perPackage);
   for (let n = 1; n <= needed; n++) {
@@ -316,7 +460,8 @@ async function syncLesson(
   enr: BillingEnrollment,
   group: BillingGroup,
   lessonDate: string,
-  status: string | null
+  status: string | null,
+  excused = false
 ) {
   const joinYmd = B.tashkentYmd(enr.joinedAt);
   if (lessonDate < joinYmd || lessonDate < ctx.startYmd) return;
@@ -325,7 +470,14 @@ async function syncLesson(
 
   const key = B.chargeKeys.lesson(enr.studentId, group.id, lessonDate);
   const frozen = B.isFrozen(lessonDate, ctx.freezes.get(pairKey(enr.studentId, group.id)) ?? []);
-  const bill = !!status && !frozen && B.shouldBillAttendance(status, ctx.billAbsent);
+  const bill =
+    !!status &&
+    !frozen &&
+    C.shouldBillAttendanceWithRules(status, {
+      billAbsent: ctx.billAbsent,
+      excused,
+      excusedBilled: ctx.policy.excusedBilled,
+    });
 
   if (bill && ctx.existingKeys.has(key) && ctx.source !== 'ATTENDANCE') return; // tezkor yo'l (cron)
   const existing = ctx.existingKeys.has(key)
@@ -350,6 +502,8 @@ async function syncLesson(
         amount: pricing.unitPrice,
         uniqueKey: key,
       });
+    } else if (ctx.dryRun) {
+      return;
     } else if (existing.status === 'CANCELLED' && !existing.cancelledById) {
       // Davomat o'zgarishi sababli avtomatik bekor qilingan hisob qayta tiklanadi
       await prisma.charge.update({
@@ -357,7 +511,7 @@ async function syncLesson(
         data: { status: 'ACTIVE', cancelledAt: null, comment: null },
       });
     }
-  } else if (!frozen && existing && existing.status === 'ACTIVE' && existing.source === 'ATTENDANCE') {
+  } else if (!ctx.dryRun && !frozen && existing && existing.status === 'ACTIVE' && existing.source === 'ATTENDANCE') {
     // Kelmadi va markaz kelmagan darsni hisoblamaydi: avtomatik bekor qilinadi (tarix saqlanadi)
     await prisma.charge.update({
       where: { id: existing.id },
@@ -369,6 +523,11 @@ async function syncLesson(
 async function syncEnrollment(ctx: Ctx, enr: BillingEnrollment, group: BillingGroup) {
   const type = group.pricingType ?? group.course.pricingType;
   if (type === 'MONTHLY') {
+    const cycle = C.resolveCycle(group.course, group);
+    if (C.cycleSpec(cycle)) {
+      await ensureCycles(ctx, enr, group, cycle);
+      return;
+    }
     const joinMonth = B.monthOf(B.tashkentYmd(enr.joinedAt));
     const current = B.monthOf(ctx.today);
     const bound = B.addMonths(current, -MAX_MONTHS_BACK);
@@ -390,10 +549,10 @@ async function syncEnrollment(ctx: Ctx, enr: BillingEnrollment, group: BillingGr
         studentId: enr.studentId,
         lesson: { groupId: group.id, lessonDate: { gte: from, lte: ctx.today } },
       },
-      select: { status: true, lesson: { select: { lessonDate: true } } },
+      select: { status: true, excused: true, lesson: { select: { lessonDate: true } } },
     });
     for (const r of records) {
-      await syncLesson(ctx, enr, group, r.lesson.lessonDate, r.status);
+      await syncLesson(ctx, enr, group, r.lesson.lessonDate, r.status, r.excused);
     }
   }
 }
@@ -402,55 +561,155 @@ async function syncEnrollment(ctx: Ctx, enr: BillingEnrollment, group: BillingGr
 // Ochiq funksiyalar: hisoblash
 // ---------------------------------------------------------------------------
 
-/**
- * Markaz uchun muddati kelgan barcha hisoblarni yozadi (cron va "Muddati kelganlarni hisoblash").
- * Idempotent: qayta ishga tushirilsa, yangi hisob yaratmaydi.
- */
-export async function runDueCharges(
-  centerId: string,
-  source: 'CRON' | 'BUTTON',
-  actorId: string | null = null
-): Promise<{ created: number; enrollments: number }> {
+export interface DueChargesResult {
+  created: number;
+  enrollments: number;
+  failed: number;
+  /** Birinchi xatolar (ko'pi bilan 20 ta): a'zolik identifikatori va xabar */
+  errors: { ref: string; message: string }[];
+}
+
+const MAX_ERRORS = 20;
+
+async function loadDueEnrollments(centerId: string) {
   const enrollments = await prisma.groupStudent.findMany({
     where: { centerId, group: { isActive: true }, student: { isActive: true } },
     select: { id: true, studentId: true, groupId: true, joinedAt: true },
   });
-  if (enrollments.length === 0) return { created: 0, enrollments: 0 };
+  if (enrollments.length === 0) return { enrollments, byId: new Map<string, BillingGroup>() };
   const groups = await prisma.group.findMany({
     where: { centerId, id: { in: [...new Set(enrollments.map((e) => e.groupId))] } },
     select: groupBillingSelect,
   });
-  const byId = new Map(groups.map((g) => [g.id, g]));
-  const ctx = await loadCtx(centerId, { source, actorId });
+  return { enrollments, byId: new Map(groups.map((g) => [g.id, g])) };
+}
+
+async function syncAll(ctx: Ctx, enrollments: BillingEnrollment[], byId: Map<string, BillingGroup>) {
+  const errors: { ref: string; message: string }[] = [];
+  let failed = 0;
   for (const enr of enrollments) {
     const group = byId.get(enr.groupId);
     if (!group) continue;
     try {
       await syncEnrollment(ctx, enr, group);
     } catch (e) {
+      failed++;
       console.error('Billing sync error:', enr.id, e);
+      if (errors.length < MAX_ERRORS) {
+        errors.push({ ref: enr.id, message: e instanceof Error ? e.message.slice(0, 300) : 'Noma\'lum xato' });
+      }
     }
   }
-  return { created: ctx.created, enrollments: enrollments.length };
+  return { failed, errors };
 }
 
-/** Barcha markazlar uchun (cron) */
+/**
+ * Markaz uchun muddati kelgan barcha hisoblarni yozadi (cron va "Muddati kelganlarni hisoblash").
+ * Idempotent: qayta ishga tushirilsa, yangi hisob yaratmaydi. Bitta a'zolikdagi xato boshqalarni to'xtatmaydi:
+ * u `failed` va `errors` da qaytariladi (fon ishlari monitoringida ko'rinadi, qayta urinish xavfsiz).
+ */
+export async function runDueCharges(
+  centerId: string,
+  source: 'CRON' | 'BUTTON',
+  actorId: string | null = null
+): Promise<DueChargesResult> {
+  const { enrollments, byId } = await loadDueEnrollments(centerId);
+  if (enrollments.length === 0) return { created: 0, enrollments: 0, failed: 0, errors: [] };
+  const ctx = await loadCtx(centerId, { source, actorId });
+  const { failed, errors } = await syncAll(ctx, enrollments, byId);
+  return { created: ctx.created, enrollments: enrollments.length, failed, errors };
+}
+
+export interface ChargePreviewRow extends PlannedCharge {
+  studentName: string;
+  studentCode: string | null;
+  groupName: string;
+  dueDate: string | null;
+}
+
+export interface ChargePreview {
+  count: number;
+  total: number;
+  enrollments: number;
+  failed: number;
+  graceDays: number;
+  byKind: { kind: string; count: number; total: number }[];
+  rows: ChargePreviewRow[];
+  truncated: boolean;
+}
+
+const PREVIEW_ROWS = 500;
+
+/**
+ * Oldindan ko'rish: `runDueCharges` bilan AYNAN bir xil mantiq (bitta kod yo'li), lekin hech narsa yozilmaydi.
+ * Shu sababli ko'rsatilgan ro'yxat keyin "hisoblash" bosilganda yoziladigan hisoblar bilan bir xil.
+ */
+export async function previewDueCharges(centerId: string): Promise<ChargePreview> {
+  const { enrollments, byId } = await loadDueEnrollments(centerId);
+  const empty: ChargePreview = {
+    count: 0, total: 0, enrollments: 0, failed: 0, graceDays: 0, byKind: [], rows: [], truncated: false,
+  };
+  if (enrollments.length === 0) return empty;
+  const ctx = await loadCtx(centerId, { source: 'BUTTON', dryRun: true });
+  const { failed } = await syncAll(ctx, enrollments, byId);
+
+  const students = await prisma.user.findMany({
+    where: { centerId, id: { in: [...new Set(ctx.planned.map((p) => p.studentId))] } },
+    select: { id: true, fullName: true, studentCode: true },
+  });
+  const sMap = new Map(students.map((u) => [u.id, u]));
+  const gMap = new Map([...byId.values()].map((g) => [g.id, g.name]));
+  const rows: ChargePreviewRow[] = ctx.planned
+    .map((p) => ({
+      ...p,
+      studentName: sMap.get(p.studentId)?.fullName ?? '—',
+      studentCode: sMap.get(p.studentId)?.studentCode ?? null,
+      groupName: gMap.get(p.groupId) ?? '—',
+      dueDate: p.periodStart ? C.dueDate(p.periodStart, ctx.policy.graceDays) : null,
+    }))
+    .sort((a, b) => a.studentName.localeCompare(b.studentName, 'uz') || a.groupName.localeCompare(b.groupName, 'uz'));
+  const kinds = new Map<string, { count: number; total: number }>();
+  for (const r of rows) {
+    const k = kinds.get(r.kind) ?? { count: 0, total: 0 };
+    k.count++;
+    k.total += r.amount;
+    kinds.set(r.kind, k);
+  }
+  return {
+    count: rows.length,
+    total: rows.reduce((n, r) => n + r.amount, 0),
+    enrollments: enrollments.length,
+    failed,
+    graceDays: ctx.policy.graceDays,
+    byKind: [...kinds.entries()].map(([kind, v]) => ({ kind, ...v })),
+    rows: rows.slice(0, PREVIEW_ROWS),
+    truncated: rows.length > PREVIEW_ROWS,
+  };
+}
+
+/** Barcha markazlar uchun (cron): har bir markaz alohida fon ishi sifatida qayd etiladi */
 export async function runDueChargesAllCenters() {
   const centers = await prisma.center.findMany({
     where: { groupStudents: { some: {} } },
     select: { id: true },
   });
-  const results: { centerId: string; created: number; error?: string }[] = [];
+  const results: { centerId: string; created: number; failed: number; error?: string }[] = [];
   for (const c of centers) {
     try {
-      const r = await runDueCharges(c.id, 'CRON');
-      results.push({ centerId: c.id, created: r.created });
+      const r = await runJob({ name: JOB_BILLING, centerId: c.id, trigger: 'CRON' }, () => chargesJobBody(c.id, 'CRON', null));
+      results.push({ centerId: c.id, created: Number(r.detail?.created ?? 0), failed: r.failed });
     } catch (e) {
       console.error('Cron charges error:', c.id, e);
-      results.push({ centerId: c.id, created: 0, error: 'xato' });
+      results.push({ centerId: c.id, created: 0, failed: 0, error: 'xato' });
     }
   }
   return results;
+}
+
+/** Hisoblash ishi tanasi: `runJob` ga beriladi (cron, tugma va qayta urinish bir xil) */
+export async function chargesJobBody(centerId: string, source: 'CRON' | 'BUTTON', actorId: string | null): Promise<JobOutcome> {
+  const r = await runDueCharges(centerId, source, actorId);
+  return { processed: r.enrollments, failed: r.failed, errors: r.errors, detail: { created: r.created } };
 }
 
 /** Bitta a'zolik uchun hisoblar (guruhga qo'shilganda) */
@@ -481,7 +740,7 @@ export async function onAttendanceSaved(
   centerId: string,
   groupId: string,
   lessonDate: string,
-  records: { studentId: string; status: string }[]
+  records: { studentId: string; status: string; excused?: boolean }[]
 ) {
   if (!autoChargingEnabled()) return;
   const group = await prisma.group.findFirst({
@@ -507,7 +766,7 @@ export async function onAttendanceSaved(
   for (const r of records) {
     const enr = byStudent.get(r.studentId);
     if (!enr) continue;
-    if (type === 'PER_LESSON') await syncLesson(ctx, enr, group, lessonDate, r.status);
+    if (type === 'PER_LESSON') await syncLesson(ctx, enr, group, lessonDate, r.status, r.excused ?? false);
     else await ensurePackages(ctx, enr, group);
   }
 }
@@ -521,17 +780,22 @@ export async function onAttendanceSaved(
  * shuning uchun bir vaqtda ikki marta chaqirilsa ham ikki marta qaytarilmaydi.
  */
 export async function reconcileCharge(chargeId: string, actorId: string | null = null) {
-  await prisma.$transaction(async (tx) => {
+  await prisma.$transaction((tx) => reconcileInTx(tx, chargeId, actorId));
+}
+
+/** `reconcileCharge` ning asosi: tashqi tranzaksiya ichida chaqiriladi (hisob yaratish bilan birga atomik) */
+async function reconcileInTx(tx: Prisma.TransactionClient, chargeId: string, actorId: string | null) {
+  {
     await tx.$queryRaw`SELECT id FROM charges WHERE id = ${chargeId} FOR UPDATE`;
     const charge = await tx.charge.findUnique({
       where: { id: chargeId },
       include: { refunds: { select: { amount: true, reason: true } } },
     });
     if (!charge || charge.status !== 'ACTIVE' || !charge.groupId) return;
-    if (!['MONTHLY', 'LESSON', 'PACKAGE'].includes(charge.kind)) return;
+    if (!['MONTHLY', 'PERIOD', 'LESSON', 'PACKAGE'].includes(charge.kind)) return;
 
     const [group, freezeRows, center] = await Promise.all([
-      tx.group.findUnique({ where: { id: charge.groupId }, select: { daysOfWeek: true } }),
+      tx.group.findUnique({ where: { id: charge.groupId }, select: { daysOfWeek: true, branchId: true } }),
       tx.groupFreeze.findMany({
         where: {
           centerId: charge.centerId,
@@ -541,9 +805,10 @@ export async function reconcileCharge(chargeId: string, actorId: string | null =
         },
         select: { fromDate: true, toDate: true },
       }),
-      tx.center.findUnique({ where: { id: charge.centerId }, select: { billAbsentLessons: true } }),
+      tx.center.findUnique({ where: { id: charge.centerId }, select: { billAbsentLessons: true, billingPolicy: true } }),
     ]);
     if (!group) return;
+    const policy = C.readPolicy(center?.billingPolicy);
 
     let target: B.RefundTarget = { FREEZE: { amount: 0, lessons: 0 }, LEAVE: { amount: 0, lessons: 0 } };
     if (charge.kind === 'PACKAGE') {
@@ -562,6 +827,7 @@ export async function reconcileCharge(chargeId: string, actorId: string | null =
             to: charge.endDate,
             freezes: freezeRows,
             billAbsent: center?.billAbsentLessons ?? true,
+            excusedBilled: policy.excusedBilled,
             db: tx,
           });
           target.LEAVE = B.packageLeaveRefund(
@@ -574,7 +840,19 @@ export async function reconcileCharge(chargeId: string, actorId: string | null =
         }
       }
     } else {
-      target = B.refundTarget(charge, parseDays(group.daysOfWeek), freezeRows);
+      let holidays: Set<string> | null = null;
+      if (policy.holidayRule === 'SKIP' && charge.periodStart && charge.periodEnd) {
+        const rows = await tx.holiday.findMany({
+          where: {
+            centerId: charge.centerId,
+            date: { gte: charge.periodStart, lte: charge.periodEnd },
+            OR: [{ branchId: null }, { branchId: group.branchId }],
+          },
+          select: { date: true },
+        });
+        holidays = new Set(rows.map((h) => h.date));
+      }
+      target = B.refundTarget(charge, parseDays(group.daysOfWeek), freezeRows, holidays);
     }
 
     for (const reason of ['FREEZE', 'LEAVE'] as const) {
@@ -601,7 +879,7 @@ export async function reconcileCharge(chargeId: string, actorId: string | null =
         },
       });
     }
-  });
+  }
 }
 
 async function reconcileStudentGroup(
@@ -617,7 +895,7 @@ async function reconcileStudentGroup(
       studentId,
       groupId,
       status: 'ACTIVE',
-      kind: { in: ['MONTHLY', 'LESSON', 'PACKAGE'] },
+      kind: { in: ['MONTHLY', 'PERIOD', 'LESSON', 'PACKAGE'] },
     },
     select: { id: true, kind: true, periodStart: true, periodEnd: true },
   });
@@ -696,14 +974,14 @@ export async function leaveGroup(params: {
       groupId,
       status: 'ACTIVE',
       OR: [
-        { enrollmentId: enrollment.id, kind: { in: ['MONTHLY', 'PACKAGE'] } },
+        { enrollmentId: enrollment.id, kind: { in: ['MONTHLY', 'PERIOD', 'PACKAGE'] } },
         { kind: 'LESSON', period: { gt: lastDay } },
       ],
     },
     select: { id: true, kind: true, periodEnd: true, endDate: true },
   });
   for (const c of charges) {
-    if (c.kind === 'MONTHLY' && c.periodEnd && c.periodEnd <= lastDay) continue;
+    if ((c.kind === 'MONTHLY' || c.kind === 'PERIOD') && c.periodEnd && c.periodEnd <= lastDay) continue;
     if (c.endDate && c.endDate <= lastDay) continue;
     await prisma.charge.update({ where: { id: c.id }, data: { endDate: lastDay } });
     await reconcileCharge(c.id, actorId);

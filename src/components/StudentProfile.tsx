@@ -110,6 +110,7 @@ function periodLabel(c: Ledger['charges'][number]) {
   if (c.kind === 'MONTHLY' && c.periodStart && c.periodEnd) {
     return c.periodStart.endsWith('-01') ? c.period : `${c.periodStart} — ${c.periodEnd}`;
   }
+  if (c.kind === 'PERIOD' && c.periodStart && c.periodEnd) return `${c.periodStart} — ${c.periodEnd}`;
   if (c.kind === 'PACKAGE') return c.period?.replace('PKG-', '') + '-paket';
   if (c.kind === 'OPENING') return c.period ? `${c.period.split('-').reverse().join('.')} gacha` : 'Eski qarz';
   return c.period || '—';

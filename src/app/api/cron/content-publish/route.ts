@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { publishPost } from '@/lib/content-publish';
+import { JOB_CONTENT, runJob } from '@/lib/job-runs';
 
 /**
  * Rejalashtirilgan postlarni vaqti kelganda joylaydi.
@@ -19,9 +20,23 @@ async function run(req: NextRequest) {
     select: { id: true, centerId: true },
   });
   const results: { id: string; ok: boolean; error?: string }[] = [];
-  for (const post of due) {
-    const r = await publishPost(post.centerId, post.id, origin);
-    results.push({ id: post.id, ok: r.ok, error: r.ok ? undefined : r.error });
+  // Har bir markaz uchun alohida fon ishi sifatida qayd etiladi (monitoringda ko'rinadi)
+  const byCenter = new Map<string, string[]>();
+  for (const post of due) byCenter.set(post.centerId, [...(byCenter.get(post.centerId) ?? []), post.id]);
+  for (const [centerId, ids] of byCenter) {
+    try {
+      await runJob({ name: JOB_CONTENT, centerId, trigger: 'CRON' }, async () => {
+        const errors: { ref: string; message: string }[] = [];
+        for (const id of ids) {
+          const r = await publishPost(centerId, id, origin);
+          results.push({ id, ok: r.ok, error: r.ok ? undefined : r.error });
+          if (!r.ok) errors.push({ ref: id, message: String(r.error).slice(0, 300) });
+        }
+        return { processed: ids.length, failed: errors.length, errors };
+      });
+    } catch (e) {
+      console.error('Content publish job error:', centerId, e);
+    }
   }
   return NextResponse.json({ processed: results.length, results });
 }

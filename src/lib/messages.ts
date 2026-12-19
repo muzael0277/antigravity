@@ -6,6 +6,7 @@ import { sendSms } from '@/lib/sms';
 import { notifyAbsences, notifyPayment } from '@/lib/notify';
 import { getBalances, todayYmd } from '@/lib/billing-service';
 import * as S from '@/lib/sms-core';
+import { JOB_MESSAGES, runJob, type JobOutcome } from '@/lib/job-runs';
 
 /**
  * SMS va Telegram xabarlari: qabul qiluvchilarni yig'ish, tarixga (MessageLog) yozish va yuborish.
@@ -425,6 +426,12 @@ export async function runDailyMessages(centerId: string, ymd: string = todayYmd(
   return result;
 }
 
+/** Fon ishi tanasi (cron va qayta urinish): idempotent, chunki xabarlar `dedupeKey` bilan takrorlanmaydi */
+export async function messagesJobBody(centerId: string, ymd: string = todayYmd()): Promise<JobOutcome> {
+  const r = await runDailyMessages(centerId, ymd);
+  return { processed: r.debt + r.birthday, failed: 0, detail: { debt: r.debt, birthday: r.birthday } };
+}
+
 export async function runDailyMessagesAllCenters(ymd: string = todayYmd()) {
   const centers = await prisma.messageRule.findMany({
     where: { enabled: true, event: { in: ['DEBT', 'BIRTHDAY'] } },
@@ -434,7 +441,14 @@ export async function runDailyMessagesAllCenters(ymd: string = todayYmd()) {
   const results = [];
   for (const c of centers) {
     try {
-      results.push(await runDailyMessages(c.centerId, ymd));
+      const run = await runJob({ name: JOB_MESSAGES, centerId: c.centerId, trigger: 'CRON' }, () =>
+        messagesJobBody(c.centerId, ymd)
+      );
+      results.push({
+        centerId: c.centerId,
+        debt: Number(run.detail?.debt ?? 0),
+        birthday: Number(run.detail?.birthday ?? 0),
+      });
     } catch (error) {
       console.error('Daily messages error:', c.centerId, error);
       results.push({ centerId: c.centerId, debt: 0, birthday: 0, error: true });
