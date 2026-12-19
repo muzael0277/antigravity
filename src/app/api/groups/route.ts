@@ -4,7 +4,17 @@ import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
 import { branchInCenter, courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
-import { checkGroupRules } from '@/lib/group-rules';
+import { checkGroupScheduleRules } from '@/lib/group-schedule-service';
+import {
+  parseCapacity,
+  parseGroupDates,
+  parseWeeklySchedule,
+  scheduleFromLegacy,
+  summarizeSchedule,
+  type Parsed,
+  type WeeklySchedule,
+} from '@/lib/group-schedule';
+import type { Prisma } from '@prisma/client';
 import { parseGroupPricing } from '@/lib/billing';
 import { limitBlock } from '@/lib/plan-service';
 import { groupPriceWarnings } from '@/lib/pricing-rules';
@@ -19,6 +29,15 @@ const COURSE_PRICING_SELECT = {
   packageLessons: true,
 } as const;
 
+/** Yangi format (`schedule`) yoki eski format (`daysOfWeek` + `startTime` + `endTime`) */
+function readSchedule(body: Record<string, unknown>): Parsed<WeeklySchedule> {
+  if (body.schedule !== undefined && body.schedule !== null) return parseWeeklySchedule(body.schedule);
+  const daysOfWeek = String(body.daysOfWeek || 'Du-Chor-Ju');
+  const startTime = String(body.startTime || '14:00');
+  const endTime = String(body.endTime || '16:00');
+  return parseWeeklySchedule(scheduleFromLegacy(daysOfWeek, startTime, endTime));
+}
+
 export async function GET() {
   const user = await getCurrentUser();
   if (!user || !user.centerId) {
@@ -31,7 +50,7 @@ export async function GET() {
 
   const whereClause =
     user.role === 'TEACHER'
-      ? { centerId: user.centerId, teacherId: user.id }
+      ? { centerId: user.centerId, OR: [{ teacherId: user.id }, { assistantTeacherId: user.id }] }
       : { centerId: user.centerId };
 
   const [groups, courses, teachers, rooms, branches, students] = await Promise.all([
@@ -51,6 +70,7 @@ export async function GET() {
           },
         },
         teacher: { select: { id: true, fullName: true } },
+        assistantTeacher: { select: { id: true, fullName: true } },
         room: { select: { id: true, name: true } },
         branch: { select: { id: true, name: true } },
         students: {
@@ -58,6 +78,7 @@ export async function GET() {
             student: { select: { id: true, fullName: true, phone: true } },
           },
         },
+        _count: { select: { waitlist: true } },
       },
     }),
     prisma.course.findMany({
@@ -113,9 +134,7 @@ export async function POST(req: NextRequest) {
     const teacherId = String(body.teacherId || '');
     const branchId = body.branchId ? String(body.branchId) : user.branchId;
     const roomId = body.roomId ? String(body.roomId) : null;
-    const daysOfWeek = String(body.daysOfWeek || 'Du-Chor-Ju');
-    const startTime = String(body.startTime || '14:00');
-    const endTime = String(body.endTime || '16:00');
+    const assistantTeacherId = body.assistantTeacherId ? String(body.assistantTeacherId) : null;
 
     if (!name || !courseId || !teacherId || !branchId) {
       return NextResponse.json(
@@ -124,12 +143,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const timeRe = /^([01]\d|2[0-3]):[0-5]\d$/;
-    if (!timeRe.test(startTime) || !timeRe.test(endTime) || startTime >= endTime) {
-      return NextResponse.json(
-        { error: "Dars vaqtini to'g'ri kiriting (boshlanish < tugash)" },
-        { status: 400 }
-      );
+    // Jadval: har bir hafta kuni uchun alohida vaqt (`schedule`) yoki eski format (kunlar + bitta vaqt)
+    const sched = readSchedule(body);
+    if (!sched.ok) return NextResponse.json({ error: sched.error }, { status: 400 });
+    const schedule = sched.data;
+    const { daysOfWeek, startTime, endTime } = summarizeSchedule(schedule);
+    const dates = parseGroupDates(body.startDate, body.endDate);
+    if (!dates.ok) return NextResponse.json({ error: dates.error }, { status: 400 });
+    const cap = parseCapacity(body.capacity);
+    if (!cap.ok) return NextResponse.json({ error: cap.error }, { status: 400 });
+    const academicStatus = body.academicStatus === 'PLANNED' ? 'PLANNED' : 'ACTIVE';
+    if (assistantTeacherId && assistantTeacherId === teacherId) {
+      return NextResponse.json({ error: "Yordamchi o'qituvchi asosiy o'qituvchidan boshqa bo'lsin" }, { status: 400 });
     }
 
     const [okBranch, okCourse, okTeacher, okRoom] = await Promise.all([
@@ -138,7 +163,10 @@ export async function POST(req: NextRequest) {
       userInCenter(teacherId, user.centerId, 'TEACHER'),
       roomId ? roomInCenter(roomId, user.centerId) : Promise.resolve(true),
     ]);
-    if (!okBranch || !okCourse || !okTeacher || !okRoom) {
+    const okAssistant = assistantTeacherId
+      ? await userInCenter(assistantTeacherId, user.centerId, 'TEACHER')
+      : true;
+    if (!okBranch || !okCourse || !okTeacher || !okRoom || !okAssistant) {
       return NextResponse.json(
         { error: "Tanlangan kurs, o'qituvchi, xona yoki filial topilmadi" },
         { status: 400 }
@@ -153,14 +181,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
 
-    const ruleError = await checkGroupRules({
+    const ruleError = await checkGroupScheduleRules({
       centerId: user.centerId,
       name,
       teacherId,
       roomId,
-      daysOfWeek,
-      startTime,
-      endTime,
+      schedule,
+      startDate: dates.data.startDate,
+      endDate: dates.data.endDate,
+      checkSchedule: true,
     });
     if (ruleError) {
       return NextResponse.json({ error: ruleError }, { status: 409 });
@@ -192,6 +221,12 @@ export async function POST(req: NextRequest) {
           daysOfWeek,
           startTime,
           endTime,
+          scheduleJson: schedule as unknown as Prisma.InputJsonValue,
+          startDate: dates.data.startDate,
+          endDate: dates.data.endDate,
+          capacity: cap.data,
+          assistantTeacherId,
+          academicStatus,
           ...pricing.data,
         },
         include: {
@@ -207,6 +242,7 @@ export async function POST(req: NextRequest) {
             },
           },
           teacher: { select: { id: true, fullName: true } },
+          assistantTeacher: { select: { id: true, fullName: true } },
           room: { select: { id: true, name: true } },
           branch: { select: { id: true, name: true } },
           students: {
@@ -214,6 +250,7 @@ export async function POST(req: NextRequest) {
               student: { select: { id: true, fullName: true, phone: true } },
             },
           },
+          _count: { select: { waitlist: true } },
         },
       });
       await recordPriceChanges(tx, {
@@ -235,7 +272,22 @@ export async function POST(req: NextRequest) {
       entityType: 'Group',
       entityId: group.id,
       summary: `Guruh yaratildi: ${group.name}`,
-      after: { name, courseId, teacherId, roomId: roomId || null, branchId, daysOfWeek, startTime, endTime, ...pricing.data },
+      after: {
+        name,
+        courseId,
+        teacherId,
+        assistantTeacherId,
+        roomId: roomId || null,
+        branchId,
+        schedule,
+        daysOfWeek,
+        startTime,
+        endTime,
+        ...dates.data,
+        capacity: cap.data,
+        academicStatus,
+        ...pricing.data,
+      },
     });
     return NextResponse.json({ group }, { status: 201 });
   } catch (error) {

@@ -127,6 +127,13 @@ UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_l
 
 **Qidiruv.** `searchPaymentStudents`: telefon bo'yicha qidiruv faqat so'rovda kamida 3 ta raqam bo'lsa yoki so'rov butunlay raqamdan iborat bo'lsa ishlaydi (ismdagi bitta raqam telefon raqamlariga tasodifan mos kelmasin).
 
+### 5c. Guruh jadvali, bitirish va hisoblash (Phase 4)
+
+- Hisoblash dars kunlarini `Group.daysOfWeek` (hosila xulosa) dan oladi; yangi `scheduleJson` o'zgarganda xulosa avtomatik yangilanadi, shuning uchun hisoblash mantig'i o'zgarmagan.
+- **Bitirilgan guruh** (`academicStatus = GRADUATED`) `isActive = false` bo'ladi: yangi hisob-kitob yozilmaydi. Mavjud hisoblar, to'lovlar va balans o'zgarmaydi; o'quvchilar guruhda qoladi (tarix saqlanadi). Qayta faollashtirish hisoblashni yana yoqadi.
+- Dars istisnolari (bekor, ko'chirish, bayram) hisoblashga ta'sir qilmaydi: hisob-kitob kalendar oy/dars soni qoidalari bilan, istisnolar faqat jadval va to'qnashuvlar uchun.
+- Guruhga qo'shish va ko'chirishdagi yangi tekshiruvlar (sig'im, yakunlangan guruh, o'quvchi to'qnashuvi) hisob-kitobdan oldin ishlaydi va rad etilsa hech qanday moliyaviy yozuv yaratilmaydi.
+
 ## 6. Hisobotlar: kassa va hisoblangan foyda (Phase 1)
 
 Ikkalasi alohida ko'rsatiladi va hech qachon aralashtirilmaydi.

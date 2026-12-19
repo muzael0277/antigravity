@@ -80,6 +80,13 @@ enum PricingType {
 
 // O'quvchining akademik holati (O'quvchilar bo'limi). Hisob faolligidan (users.is_active) MUSTAQIL:
 // arxivlash yoki bitirish tizimga kirish huquqiga ta'sir qilmaydi, kirishni faqat is_active boshqaradi.
+// Guruhning o'quv holati (isActive — faol/arxiv bayrog'idan alohida)
+enum GroupAcademicStatus {
+  PLANNED
+  ACTIVE
+  GRADUATED
+}
+
 enum StudentStatus {
   ACTIVE // O'qiydi (guruhli yoki guruhsiz)
   TRIAL // Sinov davrida
@@ -137,6 +144,9 @@ model Center {
   rooms                 Room[]
   groups                Group[]
   groupStudents         GroupStudent[]
+  groupWaitlist         GroupWaitlist[]
+  holidays              Holiday[]
+  lessonExceptions      LessonException[]
   lessonSessions        LessonSession[]
   attendances           Attendance[]
   leads                 Lead[]
@@ -235,6 +245,8 @@ model User {
   parentLinks           ParentStudent[]        @relation("ParentRelation")
   studentLinks          ParentStudent[]        @relation("StudentRelation")
   teachingGroups        Group[]                @relation("TeacherGroups")
+  assistantGroups       Group[]                @relation("AssistantGroups")
+  waitlistEntries       GroupWaitlist[]        @relation("WaitlistStudent")
   enrollments           GroupStudent[]
   attendances           Attendance[]
   studentPayments       Payment[]              @relation("StudentPayments")
@@ -379,6 +391,15 @@ model Group {
   pricingType    PricingType? @map("pricing_type")
   price          Int?         @map("price") // narx turiga qarab: oy / dars / paket narxi
   packageLessons Int?         @map("package_lessons")
+  // Phase 4: har bir hafta kuni uchun alohida vaqt: { "1": {start,end}, ..., "7": {...} }.
+  // daysOfWeek/startTime/endTime ustunlari shundan olingan xulosa sifatida saqlanadi (billing, bot, AI uchun).
+  scheduleJson        Json?                @map("schedule_json")
+  startDate           String?              @map("start_date") // YYYY-MM-DD
+  endDate             String?              @map("end_date") // YYYY-MM-DD
+  capacity            Int?
+  assistantTeacherId  String?              @map("assistant_teacher_id")
+  academicStatus      GroupAcademicStatus  @default(ACTIVE) @map("academic_status")
+  graduatedOn         String?              @map("graduated_on") // YYYY-MM-DD
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
@@ -386,6 +407,7 @@ model Group {
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
   course         Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
   teacher        User            @relation("TeacherGroups", fields: [teacherId], references: [id], onDelete: Restrict)
+  assistantTeacher User?         @relation("AssistantGroups", fields: [assistantTeacherId], references: [id], onDelete: SetNull)
   room           Room?           @relation(fields: [roomId], references: [id], onDelete: SetNull)
   students       GroupStudent[]
   lessonSessions LessonSession[]
@@ -395,10 +417,13 @@ model Group {
   studentPrices  StudentPrice[]
   freezes        GroupFreeze[]
   salaryRates    SalaryRate[]
+  waitlist       GroupWaitlist[]
+  exceptions     LessonException[]
 
   @@index([centerId])
   @@index([branchId])
   @@index([teacherId])
+  @@index([assistantTeacherId])
   @@map("groups")
 }
 
@@ -1528,4 +1553,65 @@ model PlatformLog {
   @@index([createdAt])
   @@index([centerId])
   @@map("platform_logs")
+}
+
+
+// ===== Phase 4: guruh jadvali =====
+
+// Guruh to'lgan bo'lsa — kutish ro'yxati (o'quvchi bir guruhda faqat bir marta)
+model GroupWaitlist {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  groupId   String   @map("group_id")
+  studentId String   @map("student_id")
+  note      String?
+  createdAt DateTime @default(now())
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  student User   @relation("WaitlistStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, studentId])
+  @@index([centerId])
+  @@map("group_waitlist")
+}
+
+// Bayram / dam olish kuni: branchId null = butun markaz
+model Holiday {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  branchId  String?  @map("branch_id")
+  date      String // YYYY-MM-DD
+  name      String
+  createdAt DateTime @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, branchId, date])
+  @@index([centerId, date])
+  @@map("holidays")
+}
+
+// Jadvaldan istisno: CANCELLED | RESCHEDULED | EXTRA | MAKEUP | REPLACEMENT
+model LessonException {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  groupId     String   @map("group_id")
+  date        String // YYYY-MM-DD (asl dars sanasi yoki qo'shimcha dars sanasi)
+  type        String
+  newDate     String?  @map("new_date")
+  startTime   String?  @map("start_time")
+  endTime     String?  @map("end_time")
+  roomId      String?  @map("room_id")
+  teacherId   String?  @map("teacher_id")
+  reason      String?
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now())
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, date])
+  @@index([groupId, date])
+  @@map("lesson_exceptions")
 }
