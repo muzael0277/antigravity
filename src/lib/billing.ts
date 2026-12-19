@@ -42,13 +42,29 @@ export const REFUND_REASON_LABELS: Record<string, string> = {
   LEAVE: 'Guruhdan chiqish',
 };
 
-export const CONTACT_STATUSES = ['NONE', 'CALLED', 'PROMISED', 'NO_ANSWER', 'REFUSED'] as const;
+/**
+ * Qarzdor bilan bog'lanish holatlari (Phase 6 kengaytirdi). Bazada oddiy matn: eski qiymatlar (NONE, CALLED, PROMISED,
+ * NO_ANSWER, REFUSED) o'zgarmaydi. CALLED endi "Bog'lanildi" (qo'ng'iroq, SMS yoki uchrashuv), REFUSED eski yozuvlar uchun saqlangan.
+ */
+export const CONTACT_STATUSES = [
+  'NONE',
+  'NO_ANSWER',
+  'CALLED',
+  'PROMISED',
+  'PARTIAL',
+  'POSTPONED',
+  'RESOLVED',
+  'REFUSED',
+] as const;
 export type ContactStatus = (typeof CONTACT_STATUSES)[number];
 export const CONTACT_STATUS_LABELS: Record<ContactStatus, string> = {
   NONE: "Bog'lanilmagan",
-  CALLED: "Qo'ng'iroq qilindi",
-  PROMISED: "To'lashga va'da berdi",
   NO_ANSWER: 'Javob bermadi',
+  CALLED: "Bog'lanildi",
+  PROMISED: "To'lashga va'da berdi",
+  PARTIAL: "Qisman to'langan",
+  POSTPONED: "To'lov kechiktirildi",
+  RESOLVED: 'Hal qilindi',
   REFUSED: 'Rad etdi',
 };
 

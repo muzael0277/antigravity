@@ -7,6 +7,7 @@ import { notifyAbsences, notifyPayment } from '@/lib/notify';
 import { getBalances, todayYmd } from '@/lib/billing-service';
 import * as S from '@/lib/sms-core';
 import { JOB_MESSAGES, runJob, type JobOutcome } from '@/lib/job-runs';
+import { cooldownSince, reminderRef } from '@/lib/debt-aging';
 
 /**
  * SMS va Telegram xabarlari: qabul qiluvchilarni yig'ish, tarixga (MessageLog) yozish va yuborish.
@@ -605,4 +606,169 @@ export async function deliverBatch(centerId: string, batchId: string) {
   } catch (error) {
     console.error('Bulk deliver error:', error);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Qarz eslatmalari (Qarzdorlar CRM, Phase 6)
+// ---------------------------------------------------------------------------
+
+export interface DebtReminderResult {
+  /** Tanlangan o'quvchilardan haqiqatan qarzdorlari */
+  debtors: number;
+  /** Yaqinda (kutish muddatida) eslatma olgani uchun o'tkazib yuborilganlar */
+  skippedCooldown: string[];
+  /** Faol emas yoki aloqa ma'lumoti yo'q (tanlangan kanal/qabul qiluvchi bo'yicha) */
+  skippedNoContact: string[];
+  /** Qarzi yo'q (tanlash eskirgan) */
+  skippedNoDebt: string[];
+  /** Bugun shu qabul qiluvchi/kanalga allaqachon yozilgan (takror) xabarlar soni */
+  duplicates: number;
+  messages: number;
+  sms: number;
+  telegram: number;
+  /** Eslatma yozilgan o'quvchilar va kanallari */
+  reminded: { studentId: string; channels: S.MessageChannel[]; debt: number }[];
+  logIds: string[];
+  batchId: string | null;
+}
+
+/**
+ * Tanlangan qarzdorlarga qarz eslatmasi. Takrorlanishdan himoya (ikki qatlam):
+ *  1) kutish muddati: oxirgi `cooldownDays` kunda shu o'quvchi uchun DEBT eslatmasi (avtomatik yoki qo'lda) yaratilgan bo'lsa, o'tkazib yuboriladi;
+ *  2) kun + o'quvchi + qabul qiluvchi + kanal bo'yicha takrorlanmas kalit (`dedupeKey`): qayta bosilsa ham ikkinchi marta yozilmaydi.
+ * `dryRun` — hech narsa yozilmaydi, faqat hisob-kitob. Mavjud SMS/Telegram infratuzilmasi (`deliverLogs`) ishlatiladi.
+ */
+export async function queueDebtReminders(p: {
+  centerId: string;
+  actorId: string;
+  studentIds: string[];
+  channels: { sms: boolean; telegram: boolean };
+  toStudents: boolean;
+  toParents: boolean;
+  text: string | null;
+  cooldownDays: number;
+  dryRun: boolean;
+  ymd?: string;
+}): Promise<DebtReminderResult> {
+  const ymd = p.ymd ?? todayYmd();
+  const ids = [...new Set(p.studentIds)];
+  const result: DebtReminderResult = {
+    debtors: 0,
+    skippedCooldown: [],
+    skippedNoContact: [],
+    skippedNoDebt: [],
+    duplicates: 0,
+    messages: 0,
+    sms: 0,
+    telegram: 0,
+    reminded: [],
+    logIds: [],
+    batchId: null,
+  };
+  if (ids.length === 0) return result;
+
+  const balances = await getBalances(p.centerId, ids);
+  const debtorIds = ids.filter((id) => (balances.get(id)?.balance ?? 0) < 0);
+  result.skippedNoDebt = ids.filter((id) => !debtorIds.includes(id));
+  result.debtors = debtorIds.length;
+  if (debtorIds.length === 0) return result;
+
+  let remaining = debtorIds;
+  if (p.cooldownDays > 0) {
+    const recent = await prisma.messageLog.findMany({
+      where: {
+        centerId: p.centerId,
+        event: 'DEBT',
+        studentId: { in: debtorIds },
+        status: { in: ['PENDING', 'SENDING', 'SENT', 'DRY_RUN'] },
+        createdAt: { gte: cooldownSince(new Date(), p.cooldownDays) },
+      },
+      select: { studentId: true },
+      distinct: ['studentId'],
+    });
+    const recentSet = new Set(recent.map((r) => r.studentId));
+    result.skippedCooldown = debtorIds.filter((id) => recentSet.has(id));
+    remaining = debtorIds.filter((id) => !recentSet.has(id));
+  }
+  if (remaining.length === 0) return result;
+
+  const [infos, school] = await Promise.all([studentInfos(p.centerId, remaining), centerName(p.centerId)]);
+  const channels: S.MessageChannel[] = [
+    ...(p.channels.sms ? (['SMS'] as const) : []),
+    ...(p.channels.telegram ? (['TELEGRAM'] as const) : []),
+  ];
+  const texts = {
+    STUDENT: p.text?.trim() || S.DEFAULT_TEXTS.DEBT.student,
+    PARENT: p.text?.trim() || S.DEFAULT_TEXTS.DEBT.parent,
+  };
+  const batchId = `b_${randomBytes(10).toString('hex')}`;
+  const today = todayYmd();
+
+  for (const studentId of remaining) {
+    const info = infos.get(studentId);
+    if (!info || !info.isActive) {
+      result.skippedNoContact.push(studentId);
+      continue;
+    }
+    const balance = balances.get(studentId)?.balance ?? 0;
+    const vars: S.TemplateVars = {
+      student: info.fullName,
+      group: info.groups.join(', '),
+      date: displayDate(today),
+      balance,
+      debt: Math.max(0, -balance),
+      school,
+    };
+    const used = new Set<S.MessageChannel>();
+    for (const r of recipientsFor(info, vars, { toStudent: p.toStudents, toParent: p.toParents })) {
+      for (const channel of channels) {
+        const contact = contactFor(r, channel);
+        if (!contact) continue;
+        const text = finalText(texts[r.recipientType as 'STUDENT' | 'PARENT'], r.vars, channel);
+        if (!text) continue;
+        const key = S.dedupeKey({
+          centerId: p.centerId,
+          event: 'DEBT',
+          ref: reminderRef(ymd, studentId),
+          recipient: r.userId || contact,
+          channel,
+        });
+        if (p.dryRun) {
+          const exists = await prisma.messageLog.findUnique({ where: { dedupeKey: key }, select: { id: true } });
+          if (exists) {
+            result.duplicates++;
+            continue;
+          }
+        } else {
+          try {
+            const row = await prisma.messageLog.create({
+              data: logRow(p.centerId, r, channel, text, {
+                kind: 'BULK',
+                event: 'DEBT',
+                batchId,
+                dedupeKey: key,
+                sentById: p.actorId,
+              }),
+              select: { id: true },
+            });
+            result.logIds.push(row.id);
+          } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+              result.duplicates++;
+              continue;
+            }
+            throw error;
+          }
+        }
+        result.messages++;
+        if (channel === 'SMS') result.sms++;
+        else result.telegram++;
+        used.add(channel);
+      }
+    }
+    if (used.size === 0) result.skippedNoContact.push(studentId);
+    else result.reminded.push({ studentId, channels: [...used], debt: Math.max(0, -balance) });
+  }
+  result.batchId = result.logIds.length > 0 ? batchId : null;
+  return result;
 }

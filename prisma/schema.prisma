@@ -177,6 +177,7 @@ model Center {
   studentPrices         StudentPrice[]
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
+  debtorContacts        DebtorContact[]
   salaryRates           SalaryRate[]
   messageSettings       MessageSettings?
   messageTemplates      MessageTemplate[]
@@ -270,6 +271,7 @@ model User {
   studentPrices         StudentPrice[]
   groupFreezes          GroupFreeze[]
   debtorNotes           DebtorNote[]
+  debtorContacts        DebtorContact[]
   salaryRates           SalaryRate[]           @relation("StaffSalaryRates")
   birthDate             String?                @map("birth_date") // YYYY-MM-DD (tug'ilgan kun tabrigi uchun)
   quizAttempts          QuizAttempt[]          @relation("StudentQuizAttempts")
@@ -1112,22 +1114,49 @@ model GroupFreeze {
   @@map("group_freezes")
 }
 
-/// Qarzdor bilan bog'lanish holati va izoh (Qarzdorlar sahifasi)
+/// Qarzdor bilan bog'lanish holati va izoh (Qarzdorlar sahifasi). Joriy holat; to'liq tarix `DebtorContact` da.
 model DebtorNote {
-  id            String   @id @default(cuid())
-  centerId      String   @map("center_id")
-  studentId     String   @map("student_id")
-  contactStatus String   @default("NONE") @map("contact_status") // NONE | CALLED | PROMISED | NO_ANSWER | REFUSED
+  id            String    @id @default(cuid())
+  centerId      String    @map("center_id")
+  studentId     String    @map("student_id")
+  contactStatus String    @default("NONE") @map("contact_status") // NONE | NO_ANSWER | CALLED | PROMISED | PARTIAL | POSTPONED | RESOLVED | REFUSED(eski)
   note          String?
-  updatedById   String?  @map("updated_by_id")
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  updatedById   String?   @map("updated_by_id")
+  responsibleId String?   @map("responsible_id") // mas'ul menejer (FK emas: tarix saqlanadi)
+  lastContactAt DateTime? @map("last_contact_at")
+  nextContactAt String?   @map("next_contact_at") // YYYY-MM-DD
+  promisedDate  String?   @map("promised_date") // YYYY-MM-DD
+  promisedAmount Int?     @map("promised_amount")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
   student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([centerId, studentId])
   @@map("debtor_notes")
+}
+
+/// Qarzdor bilan bog'lanish tarixi: faqat qo'shiladi (tahrirlanmaydi va o'chirilmaydi).
+model DebtorContact {
+  id             String   @id @default(cuid())
+  centerId       String   @map("center_id")
+  studentId      String   @map("student_id")
+  channel        String // CALL | SMS | TELEGRAM | VISIT | OTHER | REMINDER (avtomatik eslatma)
+  status         String? // shu paytdagi bog'lanish holati
+  note           String?
+  promisedDate   String?  @map("promised_date")
+  promisedAmount Int?     @map("promised_amount")
+  nextContactAt  String?  @map("next_contact_at")
+  debtAtTime     Int      @default(0) @map("debt_at_time") // shu paytdagi qarz (so'm)
+  actorId        String?  @map("actor_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId, createdAt])
+  @@map("debtor_contacts")
 }
 
 /// O'qituvchi / xodim ish haqi stavkasi. Hech qachon o'chirilmaydi: arxivlanadi (archivedAt + validTo).

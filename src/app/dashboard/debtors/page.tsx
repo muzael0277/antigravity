@@ -15,6 +15,7 @@ export default async function DebtorsPage() {
     <DebtorsManager
       canManage={await can(user, 'debtors', 'edit')}
       canImport={await canEnterOpeningDebts(user)}
+      canRemind={(await can(user, 'debtors', 'edit')) && (await can(user, 'messages', 'create'))}
     />
   );
 }
