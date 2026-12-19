@@ -209,6 +209,20 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     link: { href: '/dashboard/leads', label: 'Lidlar' },
   },
+  {
+    id: 'trials',
+    category: 'people',
+    title: "Sinov darslari va o'quvchiga aylantirish",
+    summary: "Sinov darsiga yozilgan lidlar, davomat natijasi va dublikatsiz o'quvchiga aylantirish.",
+    roles: ['ADMIN', ...STAFF_ROLES],
+    needs: [['leads', 'view']],
+    steps: [
+      "Sinov darslari sahifasida «Sinov darsiga yozish» ni bosing yoki Lidlar sahifasidagi lid kartasidan vaqt va guruhni belgilang.",
+      "Dars o'tgach «Natija» tugmasi orqali Qatnashdi yoki Kelmadi deb belgilang va izoh hamda keyingi bog'lanish vaqtini kiriting.",
+      "Mijoz o'qishga rozi bo'lsa «Aylantirish» ni bosing: tizim dublikat hisob yaratmasdan o'quvchi kodini va bir martalik parolni beradi.",
+    ],
+    link: { href: '/dashboard/trials', label: 'Sinov darslari' },
+  },
 
   // ── O'quv jarayoni ──
   {

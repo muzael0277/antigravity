@@ -1,12 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, GraduationCap, MessageSquarePlus, PhoneCall, Save } from 'lucide-react';
+import Link from 'next/link';
+import { Archive, ArchiveRestore, Ban, Check, Edit3, GraduationCap, MessageSquarePlus, PhoneCall, Plus, Save, UserCheck } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
 import { Field, inputClass } from '@/components/ui/Field';
-import { Badge } from '@/components/ui/Badge';
+import { Badge, type Tone } from '@/components/ui/Badge';
+import { TRIAL_STATUS_LABELS, type TrialStatus } from '@/lib/trial-core';
+import { TrialCancelModal, TrialFormModal, TrialResultModal } from '@/components/trials/TrialModals';
+import { fmtTashkentDateTime, type TrialGroupOption, type TrialItem, type TrialPersonOption } from '@/components/trials/types';
 import { fmtDateTime, toLocalInput, type Activity, type LeadRow, type Meta, type Perms } from './types';
 
 const TYPE_LABEL: Record<string, string> = {
@@ -20,14 +24,25 @@ const TYPE_LABEL: Record<string, string> = {
   ARCHIVE: 'Arxiv',
   RESTORE: 'Tiklandi',
   TRIAL: 'Sinov darsi',
+  TRIAL_RESULT: 'Sinov natijasi',
   CONVERT: "O'quvchi",
   DUPLICATE: 'Takroriy so\'rov',
   EDIT: "O'zgartirildi",
 };
 
+const TRIAL_TONE: Record<string, Tone> = {
+  SCHEDULED: 'info',
+  ATTENDED: 'success',
+  ABSENT: 'danger',
+  CANCELLED: 'neutral',
+};
+
 interface Detail {
   lead: LeadRow;
   lostReason: string | null;
+  trials?: TrialItem[];
+  groups?: TrialGroupOption[];
+  teachers?: TrialPersonOption[];
   activities: Activity[];
 }
 
@@ -53,6 +68,10 @@ export default function LeadDialog({
   const [noteText, setNoteText] = useState('');
   const [noteType, setNoteType] = useState<'NOTE' | 'CALL'>('NOTE');
   const [creds, setCreds] = useState<{ studentCode: string | null; password: string } | null>(null);
+  const [showAddTrial, setShowAddTrial] = useState(false);
+  const [editTrial, setEditTrial] = useState<TrialItem | null>(null);
+  const [resultTrial, setResultTrial] = useState<TrialItem | null>(null);
+  const [cancelTrialItem, setCancelTrialItem] = useState<TrialItem | null>(null);
 
   function applyDetail(d: Detail) {
     setDetail(d);
@@ -274,6 +293,56 @@ export default function LeadDialog({
             )}
           </div>
 
+          <section aria-label="Sinov darslari" className="rounded-xl border border-border bg-surface-2 p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-primary-ink" aria-hidden />
+                <h3 className="text-sm font-bold text-fg">Sinov darslari</h3>
+                <Link href="/dashboard/trials" onClick={onClose} className="text-xs text-primary-ink hover:underline">
+                  Barchasi →
+                </Link>
+              </div>
+              {perms.edit && !lead.archivedAt && !lead.convertedStudentId && (
+                <Button size="sm" variant="secondary" icon={<Plus className="w-3.5 h-3.5" />} onClick={() => setShowAddTrial(true)}>
+                  Sinov darsiga yozish
+                </Button>
+              )}
+            </div>
+
+            {!detail?.trials || detail.trials.length === 0 ? (
+              <p className="text-xs text-muted">Hozircha sinov darsiga yozilmagan.</p>
+            ) : (
+              <ul className="space-y-2">
+                {detail.trials.map((t) => (
+                  <li key={t.id} className="rounded-lg bg-surface border border-border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-fg">{fmtTashkentDateTime(t.scheduledAt)}</span>
+                        <Badge tone={TRIAL_TONE[t.status] ?? 'neutral'}>
+                          {TRIAL_STATUS_LABELS[t.status as TrialStatus] ?? t.status}
+                        </Badge>
+                        {t.group && <span className="text-fg-2">• {t.group.name}</span>}
+                        {t.teacher && <span className="text-muted">({t.teacher.fullName})</span>}
+                      </div>
+                      {t.resultNote && <p className="text-fg-2 break-words">{t.resultNote}</p>}
+                    </div>
+                    {perms.edit && !lead.archivedAt && t.status !== 'CANCELLED' && (
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" variant="secondary" icon={<Check className="w-3 h-3" />} onClick={() => setResultTrial(t)}>
+                          Natija
+                        </Button>
+                        <Button size="sm" variant="ghost" aria-label="Sinovni tahrirlash" icon={<Edit3 className="w-3.5 h-3.5" />} onClick={() => setEditTrial(t)} />
+                        {t.status === 'SCHEDULED' && !lead.convertedStudentId && (
+                          <Button size="sm" variant="ghost" aria-label="Sinovni bekor qilish" icon={<Ban className="w-3.5 h-3.5 text-muted" />} onClick={() => setCancelTrialItem(t)} />
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           <section aria-label="Tarix" className="space-y-3">
             <h3 className="text-sm font-bold text-fg">Tarix</h3>
             {perms.edit && !lead.archivedAt && (
@@ -301,6 +370,60 @@ export default function LeadDialog({
               ))}
             </ol>
           </section>
+          {showAddTrial && (
+            <TrialFormModal
+              mode="create"
+              fixedLead={{ id: lead.id, fullName: lead.fullName, phone: lead.phone, courseName: lead.courseName, responsibleId: lead.responsibleId }}
+              groups={detail?.groups ?? []}
+              teachers={detail?.teachers ?? []}
+              managers={meta.managers}
+              isAdmin={perms.settings}
+              onClose={() => setShowAddTrial(false)}
+              onSaved={() => {
+                setShowAddTrial(false);
+                void reload();
+                onChanged();
+              }}
+            />
+          )}
+          {editTrial && (
+            <TrialFormModal
+              mode="edit"
+              trial={editTrial}
+              groups={detail?.groups ?? []}
+              teachers={detail?.teachers ?? []}
+              managers={meta.managers}
+              isAdmin={perms.settings}
+              onClose={() => setEditTrial(null)}
+              onSaved={() => {
+                setEditTrial(null);
+                void reload();
+                onChanged();
+              }}
+            />
+          )}
+          {resultTrial && (
+            <TrialResultModal
+              trial={resultTrial}
+              onClose={() => setResultTrial(null)}
+              onSaved={() => {
+                setResultTrial(null);
+                void reload();
+                onChanged();
+              }}
+            />
+          )}
+          {cancelTrialItem && (
+            <TrialCancelModal
+              trial={cancelTrialItem}
+              onClose={() => setCancelTrialItem(null)}
+              onSaved={() => {
+                setCancelTrialItem(null);
+                void reload();
+                onChanged();
+              }}
+            />
+          )}
         </div>
       )}
     </Modal>

@@ -184,6 +184,7 @@ model Center {
   leadActivities        LeadActivity[]
   leadApiKeys           LeadApiKey[]
   leadForms             LeadForm[]
+  trialLessons          TrialLesson[]
   salaryRates           SalaryRate[]
   messageSettings       MessageSettings?
   messageTemplates      MessageTemplate[]
@@ -223,6 +224,7 @@ model Branch {
   rooms    Room[]
   groups   Group[]
   leads    Lead[]
+  trialLessons TrialLesson[]
   payments Payment[]
   expenses Expense[]
 
@@ -304,6 +306,9 @@ model User {
   guardians StudentGuardian[]
   notes     StudentNote[]
   documents StudentDocument[]
+  trialTeaching    TrialLesson[] @relation("TrialTeacher")
+  trialResponsible TrialLesson[] @relation("TrialResponsible")
+  trialStudents    TrialLesson[] @relation("TrialStudent")
 
   @@index([centerId])
   @@index([branchId])
@@ -438,6 +443,7 @@ model Group {
   salaryRates    SalaryRate[]
   waitlist       GroupWaitlist[]
   exceptions     LessonException[]
+  trialLessons   TrialLesson[]
 
   @@index([centerId])
   @@index([branchId])
@@ -474,9 +480,10 @@ model LessonSession {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  center      Center       @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  group       Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  center      Center        @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group       Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
   attendances Attendance[]
+  trialLessons TrialLesson[]
 
   @@unique([groupId, lessonDate])
   @@index([centerId])
@@ -550,6 +557,7 @@ model Lead {
   branch     Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
   stage      LeadStage?     @relation(fields: [stageId], references: [id], onDelete: SetNull)
   activities LeadActivity[]
+  trialLessons TrialLesson[]
 
   @@index([centerId])
   @@index([status])
@@ -1830,4 +1838,46 @@ model JobRun {
   @@index([centerId, startedAt])
   @@index([name, startedAt])
   @@map("job_runs")
+}
+
+// ===== Phase 8: sinov darslari =====
+
+/// Sinov darslari: bitta lidga bir nechta sinov yozilishi mumkin (tarix saqlanadi).
+/// `Lead.trialAt` va `Lead.trialGroupId` eski kod va mijozlar uchun shu jadvaldagi asosiy sinov bilan sinxron yuritiladi.
+model TrialLesson {
+  id              String    @id @default(cuid())
+  centerId        String    @map("center_id")
+  branchId        String?   @map("branch_id")
+  leadId          String    @map("lead_id")
+  groupId         String?   @map("group_id")
+  teacherId       String?   @map("teacher_id")
+  courseName      String?   @map("course_name")
+  scheduledAt     DateTime  @map("scheduled_at")
+  status          String    @default("SCHEDULED") // SCHEDULED | ATTENDED | ABSENT | CANCELLED
+  resultNote      String?   @map("result_note")
+  lessonSessionId String?   @map("lesson_session_id")
+  responsibleId   String?   @map("responsible_id")
+  followUpAt      DateTime? @map("follow_up_at")
+  followUpNote    String?   @map("follow_up_note")
+  studentId       String?   @map("student_id")
+  convertedAt     DateTime? @map("converted_at")
+  createdById     String?   @map("created_by_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  center        Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  lead          Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  group         Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  teacher       User?          @relation("TrialTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+  responsible   User?          @relation("TrialResponsible", fields: [responsibleId], references: [id], onDelete: SetNull)
+  student       User?          @relation("TrialStudent", fields: [studentId], references: [id], onDelete: SetNull)
+  lessonSession LessonSession? @relation(fields: [lessonSessionId], references: [id], onDelete: SetNull)
+
+  @@index([centerId, scheduledAt])
+  @@index([centerId, status])
+  @@index([leadId])
+  @@index([centerId, teacherId])
+  @@index([centerId, groupId])
+  @@map("trial_lessons")
 }

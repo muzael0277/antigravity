@@ -33,6 +33,7 @@ import {
   Building,
   LifeBuoy,
   UserRound,
+  UserCheck,
   CalendarDays,
   Activity,
 } from 'lucide-react';
@@ -141,6 +142,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       href: '/dashboard/leads',
       label: uz.nav.leads,
       icon: Megaphone,
+      show: can('leads', 'view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/trials',
+      label: uz.nav.trials,
+      icon: UserCheck,
       show: can('leads', 'view'),
       soon: false,
     },

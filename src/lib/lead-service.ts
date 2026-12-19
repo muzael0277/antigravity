@@ -225,8 +225,9 @@ export async function convertToStudent(centerId: string, leadId: string, actorId
   const stage = await stageForStatus(centerId, 'ENROLLED');
   try {
     const student = await prisma.$transaction(async (tx) => {
+      const now = new Date();
       // Parallel ikki bosish: lid satri bo'yicha shartli yangilash faqat birinchisiga o'tadi
-      const claim = await tx.lead.updateMany({ where: { id: lead.id, centerId, convertedStudentId: null }, data: { convertedAt: new Date() } });
+      const claim = await tx.lead.updateMany({ where: { id: lead.id, centerId, convertedStudentId: null }, data: { convertedAt: now } });
       if (claim.count === 0) throw new Error('ALREADY');
       const u = await tx.user.create({
         data: { centerId, branchId: lead.branchId, fullName: lead.fullName, phone: lead.phone, passwordHash, role: 'STUDENT' },
@@ -235,6 +236,10 @@ export async function convertToStudent(centerId: string, leadId: string, actorId
       await tx.lead.update({
         where: { id: lead.id },
         data: { convertedStudentId: u.id, status: 'ENROLLED', stageId: stage?.id ?? lead.stageId, lostReasonId: null, lostNote: null },
+      });
+      await tx.trialLesson.updateMany({
+        where: { leadId: lead.id, centerId, status: { not: 'CANCELLED' }, studentId: null },
+        data: { studentId: u.id, convertedAt: now },
       });
       await logActivity(centerId, lead.id, 'CONVERT', "O'quvchiga aylantirildi", actorId, { studentId: u.id }, tx);
       return u;

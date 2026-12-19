@@ -61,6 +61,7 @@ export const uz = {
     branches: 'Filiallar',
     courses: 'Kurslar va Xonalar',
     leads: 'Lidlar (Voronka)',
+    trials: 'Sinov darslari',
     groups: 'Guruhlar va Jadval',
     schedule: 'Dars jadvali',
     jobs: 'Fon ishlari',

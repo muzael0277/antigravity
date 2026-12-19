@@ -8,6 +8,7 @@ import { normalizeUzPhone } from '@/lib/phone';
 import { branchInCenter } from '@/lib/tenant';
 import { LEGACY_SOURCES, LEGACY_STATUSES, STATUS_LABELS, normalizeTags, parseFollowUp, parseUtm, phoneTail, samePhone, type LegacySource } from '@/lib/lead-core';
 import { LEAD_INCLUDE, createLeadCore, ensureLeadConfig, leadMeta, logActivity, moveStage, stageForStatus } from '@/lib/lead-service';
+import { ensureLegacyTrials, syncTrialsFromLegacyLeadPatch } from '@/lib/trial-service';
 
 const clean = (v: unknown, max: number): string | null => {
   const s = typeof v === 'string' ? v.trim() : '';
@@ -235,6 +236,7 @@ export async function PATCH(req: NextRequest) {
     }
     if (fu.data.followUpNote !== undefined) data.followUpNote = fu.data.followUpNote;
     if (body.trialAt !== undefined) {
+      await ensureLegacyTrials(centerId);
       if (body.trialAt === null || body.trialAt === '') {
         data.trialAt = null;
         data.trialGroupId = null;
@@ -242,14 +244,23 @@ export async function PATCH(req: NextRequest) {
       } else {
         const d = new Date(String(body.trialAt));
         if (Number.isNaN(d.getTime())) return NextResponse.json({ error: "Sinov darsi vaqti noto'g'ri" }, { status: 400 });
-        if (body.trialGroupId) {
-          const g = await prisma.group.findFirst({ where: { id: String(body.trialGroupId), centerId }, select: { id: true, name: true } });
-          if (!g) return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 400 });
-          data.trialGroupId = g.id;
-        } else data.trialGroupId = null;
+        if (body.trialGroupId !== undefined) {
+          if (body.trialGroupId) {
+            const g = await prisma.group.findFirst({ where: { id: String(body.trialGroupId), centerId }, select: { id: true, name: true } });
+            if (!g) return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 400 });
+            data.trialGroupId = g.id;
+          } else data.trialGroupId = null;
+        }
         data.trialAt = d;
         changes.push(`TRIAL:Sinov darsi: ${d.toISOString().slice(0, 16).replace('T', ' ')}`);
       }
+    } else if (body.trialGroupId !== undefined && old.trialAt) {
+      await ensureLegacyTrials(centerId);
+      if (body.trialGroupId) {
+        const g = await prisma.group.findFirst({ where: { id: String(body.trialGroupId), centerId }, select: { id: true } });
+        if (!g) return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 400 });
+        data.trialGroupId = g.id;
+      } else data.trialGroupId = null;
     }
 
     // Bosqich: yangi usul (stageId) yoki eski usul (status)
@@ -275,6 +286,27 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (Object.keys(data).length > 0) await prisma.lead.update({ where: { id }, data });
+    if (body.trialAt !== undefined || (body.trialGroupId !== undefined && old.trialAt)) {
+      const nextAt = data.trialAt !== undefined ? (data.trialAt as Date | null) : old.trialAt;
+      const nextGrp = data.trialGroupId !== undefined ? (data.trialGroupId as string | null) : old.trialGroupId;
+      await syncTrialsFromLegacyLeadPatch({
+        centerId,
+        leadId: id,
+        trialAt: nextAt,
+        trialGroupId: nextGrp,
+        actorId: user.id,
+      });
+    }
+    if (data.responsibleId !== undefined || data.followUpAt !== undefined || data.followUpNote !== undefined) {
+      await prisma.trialLesson.updateMany({
+        where: { centerId, leadId: id, status: 'SCHEDULED' },
+        data: {
+          ...(data.responsibleId !== undefined ? { responsibleId: data.responsibleId as string | null } : {}),
+          ...(data.followUpAt !== undefined ? { followUpAt: data.followUpAt as Date | null } : {}),
+          ...(data.followUpNote !== undefined ? { followUpNote: data.followUpNote as string | null } : {}),
+        },
+      });
+    }
     for (const c of changes) {
       const i = c.indexOf(':');
       await logActivity(centerId, id, c.slice(0, i), c.slice(i + 1), user.id);
