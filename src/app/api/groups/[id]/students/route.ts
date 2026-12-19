@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
 import { addDays, isYmd } from '@/lib/billing';
+import { enrollGuard } from '@/lib/group-schedule-service';
 import {
   BillingError,
   enrollStudent,
@@ -76,6 +77,8 @@ export async function POST(
       const date = checkDate(body.date, today);
       if (!toGroupId) return NextResponse.json({ error: 'Yangi guruhni tanlang' }, { status: 400 });
       if (!date) return NextResponse.json({ error: DATE_ERROR }, { status: 400 });
+      const guard = await enrollGuard(user.centerId, toGroupId, studentId, groupId);
+      if (!guard.ok) return NextResponse.json({ error: guard.error, full: guard.full }, { status: 409 });
       const { enrollment, charged } = await transferStudent({
         centerId: user.centerId,
         fromGroupId: groupId,
@@ -130,6 +133,9 @@ export async function POST(
       return NextResponse.json({ error: "Bu o'quvchi allaqachon shu guruhda" }, { status: 409 });
     }
 
+    const guard = await enrollGuard(user.centerId, groupId, studentId);
+    if (!guard.ok) return NextResponse.json({ error: guard.error, full: guard.full }, { status: 409 });
+
     const { enrollment, charged } = await enrollStudent({
       centerId: user.centerId,
       groupId,
@@ -137,6 +143,8 @@ export async function POST(
       startDate,
       actorId: user.id,
     });
+    // Kutish ro'yxatida bo'lsa — endi guruhda, ro'yxatdan chiqariladi
+    await prisma.groupWaitlist.deleteMany({ where: { groupId, studentId } });
 
     // Avtomatik SMS/Telegram ("Guruhga qo'shildi" qoidasi yoqilgan bo'lsa), javobni kechiktirmaydi
     const centerId = user.centerId;

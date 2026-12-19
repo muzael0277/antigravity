@@ -6,9 +6,13 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRightLeft,
+  CalendarDays,
+  CircleCheck,
   Clock,
+  Copy,
   GraduationCap,
   History,
+  Hourglass,
   Loader2,
   Plus,
   Trash2,
@@ -23,7 +27,16 @@ import MoneyInput from '@/components/ui/MoneyInput';
 import PriceConfirmDialog, { type PriceConfirm } from '@/components/PriceConfirmDialog';
 import PriceHistoryModal from '@/components/PriceHistoryModal';
 import RowActions, { IconButton } from '@/components/ui/RowActions';
-import { DAY_OPTIONS } from '@/lib/schedule';
+import {
+  GROUP_STATUS_LABELS,
+  effectiveSchedule,
+  formatSchedule,
+  occupancy,
+  type WeeklySchedule,
+} from '@/lib/group-schedule';
+import ScheduleEditor from '@/components/groups/ScheduleEditor';
+import GroupScheduleDialog, { type ScheduleDialogGroup } from '@/components/groups/GroupScheduleDialog';
+import WaitlistDialog, { type WaitlistGroup } from '@/components/groups/WaitlistDialog';
 import { PRICING_LABELS, type PricingType } from '@/lib/billing';
 import { localDateString } from '@/lib/dates';
 import { formatMoney } from '@/lib/money-input';
@@ -61,6 +74,14 @@ interface GroupRow {
   daysOfWeek: string;
   startTime: string;
   endTime: string;
+  scheduleJson: unknown;
+  startDate: string | null;
+  endDate: string | null;
+  capacity: number | null;
+  assistantTeacherId: string | null;
+  academicStatus: 'PLANNED' | 'ACTIVE' | 'GRADUATED';
+  assistantTeacher?: { id: string; fullName: string } | null;
+  _count?: { waitlist: number };
   isActive: boolean;
   pricingType: PricingType | null;
   price: number | null;
@@ -107,6 +128,12 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   );
   const [priceConfirm, setPriceConfirm] = useState<PriceConfirm | null>(null);
   const [historyFor, setHistoryFor] = useState<GroupRow | null>(null);
+  const [scheduleFor, setScheduleFor] = useState<GroupRow | null>(null);
+  const [waitlistFor, setWaitlistFor] = useState<GroupRow | null>(null);
+  const [duplicating, setDuplicating] = useState<GroupRow | null>(null);
+  const [graduating, setGraduating] = useState<GroupRow | null>(null);
+  // Guruh to'lgan bo'lsa: kutish ro'yxatiga qo'shishni taklif qilish
+  const [fullPrompt, setFullPrompt] = useState<{ groupId: string; studentId: string; message: string } | null>(null);
 
   function replaceGroup(updated: GroupRow) {
     setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
@@ -166,9 +193,16 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
   const [teacherId, setTeacherId] = useState('');
   const [branchId, setBranchId] = useState('');
   const [roomId, setRoomId] = useState('');
-  const [daysOfWeek, setDaysOfWeek] = useState('Du-Chor-Ju');
-  const [startTime, setStartTime] = useState('14:00');
-  const [endTime, setEndTime] = useState('16:00');
+  const [schedule, setSchedule] = useState<WeeklySchedule>({
+    1: { start: '14:00', end: '16:00' },
+    3: { start: '14:00', end: '16:00' },
+    5: { start: '14:00', end: '16:00' },
+  });
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [capacity, setCapacity] = useState('');
+  const [assistantTeacherId, setAssistantTeacherId] = useState('');
+  const [newStatus, setNewStatus] = useState<'PLANNED' | 'ACTIVE'>('ACTIVE');
   const [pricingType, setPricingType] = useState('');
   const [price, setPrice] = useState('');
   const [packageLessons, setPackageLessons] = useState('');
@@ -221,9 +255,12 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
         teacherId,
         branchId,
         roomId: roomId || null,
-        daysOfWeek,
-        startTime,
-        endTime,
+        schedule,
+        startDate: startDate || null,
+        endDate: endDate || null,
+        capacity: capacity || null,
+        assistantTeacherId: assistantTeacherId || null,
+        academicStatus: newStatus,
         pricingType: pricingType || null,
         price: price || null,
         packageLessons: pricingType === 'PACKAGE' ? packageLessons || null : null,
@@ -258,16 +295,50 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     if (!studentId) return;
 
     setActionError('');
-    const { ok, error: err } = await sendJson(`/api/groups/${groupId}/students`, 'POST', {
+    setFullPrompt(null);
+    const { ok, data, error: err } = await sendJson<{ full?: boolean }>(`/api/groups/${groupId}/students`, 'POST', {
       studentId,
       startDate: startDateByGroup[groupId] || localDateString(),
     });
     if (ok) {
       setSelectedStudentByGroup((prev) => ({ ...prev, [groupId]: '' }));
       await loadGroups();
+    } else if (data.full) {
+      setFullPrompt({ groupId, studentId, message: err });
     } else {
       setActionError(err);
     }
+  }
+
+  async function addToWaitlist(groupId: string, studentId: string) {
+    const { ok, error: err } = await sendJson(`/api/groups/${groupId}/waitlist`, 'POST', { studentId });
+    if (!ok) {
+      setActionError(err);
+      return;
+    }
+    setFullPrompt(null);
+    setSelectedStudentByGroup((prev) => ({ ...prev, [groupId]: '' }));
+    await loadGroups();
+  }
+
+  async function handleDuplicate(values: FormValues) {
+    if (!duplicating) return;
+    const { ok, error: err } = await sendJson(`/api/groups/${duplicating.id}/duplicate`, 'POST', {
+      name: values.name,
+      teacherId: values.teacherId,
+      startDate: values.startDate || undefined,
+      endDate: values.endDate || undefined,
+    });
+    if (!ok) return err;
+    setDuplicating(null);
+    await loadGroups();
+  }
+
+  async function confirmGraduate() {
+    if (!graduating) return;
+    const { ok, error: err } = await sendJson(`/api/groups/${graduating.id}/graduate`, 'POST', {});
+    if (!ok) return err;
+    await loadGroups();
   }
 
   async function handleLeave(values: FormValues) {
@@ -292,6 +363,9 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
     await loadGroups();
   }
 
+  // Ochiq oynalar eng so'nggi ma'lumot bilan ishlaydi (qo'shilgach/chiqqach sonlar yangilanadi)
+  const liveScheduleFor = scheduleFor ? (groups.find((g) => g.id === scheduleFor.id) ?? scheduleFor) : null;
+  const liveWaitlistFor = waitlistFor ? (groups.find((g) => g.id === waitlistFor.id) ?? waitlistFor) : null;
   const archivedCount = groups.filter((g) => !g.isActive).length;
   const visibleGroups = groups.filter((g) => (showArchived ? true : g.isActive));
   // Tahrirlash formasi: narx o'zgarganda "sabab" maydoni ko'rinadi
@@ -428,43 +502,75 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
 
             <div>
               <label className="block text-xs font-medium text-fg-2 mb-1">
-                Dars kunlari *
+                Yordamchi o&apos;qituvchi
               </label>
-              <select aria-label="Dars kunlari"
-                value={daysOfWeek}
-                onChange={(e) => setDaysOfWeek(e.target.value)}
+              <select aria-label="Yordamchi o'qituvchi"
+                value={assistantTeacherId}
+                onChange={(e) => setAssistantTeacherId(e.target.value)}
                 className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               >
-                {DAY_OPTIONS.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    {d.label}
-                  </option>
-                ))}
+                <option value="">Yo&apos;q</option>
+                {teachers
+                  .filter((t) => t.id !== teacherId)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.fullName}
+                    </option>
+                  ))}
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-medium text-fg-2 mb-1">
-                Boshlanish vaqti
+                Boshlanish sanasi
               </label>
-              <input aria-label="Boshlanish vaqti"
-                type="time"
-                value={startTime}
-                onChange={(e) => setStartTime(e.target.value)}
+              <input aria-label="Guruh boshlanish sanasi"
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
                 className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             <div>
               <label className="block text-xs font-medium text-fg-2 mb-1">
-                Tugash vaqti
+                Tugash sanasi
               </label>
-              <input aria-label="Tugash vaqti"
-                type="time"
-                value={endTime}
-                onChange={(e) => setEndTime(e.target.value)}
+              <input aria-label="Guruh tugash sanasi"
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
                 className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-fg-2 mb-1">
+                Sig&apos;im (o&apos;quvchilar soni)
+              </label>
+              <input aria-label="Guruh sig'imi"
+                type="number"
+                min={1}
+                max={500}
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                placeholder="Cheklovsiz"
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-fg-2 mb-1">
+                Akademik holat
+              </label>
+              <select aria-label="Akademik holat"
+                value={newStatus}
+                onChange={(e) => setNewStatus(e.target.value as 'PLANNED' | 'ACTIVE')}
+                className="w-full px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              >
+                <option value="ACTIVE">{GROUP_STATUS_LABELS.ACTIVE}</option>
+                <option value="PLANNED">{GROUP_STATUS_LABELS.PLANNED}</option>
+              </select>
             </div>
 
             <div>
@@ -525,6 +631,11 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             )}
           </div>
 
+          <div>
+            <p className="text-xs font-medium text-fg-2 mb-1.5">Dars kunlari va vaqti *</p>
+            <ScheduleEditor value={schedule} onChange={setSchedule} idPrefix="new-group" />
+          </div>
+
           <div className="flex justify-end gap-3">
             <button
               type="button"
@@ -572,23 +683,43 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                   <span className="text-xs font-semibold text-primary-ink bg-primary-soft px-2.5 py-0.5 rounded-full">
                     {g.course.name}
                   </span>
-                  {!g.isActive && (
-                    <span className="ml-1.5 text-xs font-semibold text-fg-2 bg-surface-3 px-2.5 py-0.5 rounded-full">
-                      Arxivda
+                  {g.academicStatus === 'GRADUATED' ? (
+                    <span className="ml-1.5 text-xs font-semibold text-success-ink bg-success-soft px-2.5 py-0.5 rounded-full">
+                      {GROUP_STATUS_LABELS.GRADUATED}
+                    </span>
+                  ) : (
+                    !g.isActive && (
+                      <span className="ml-1.5 text-xs font-semibold text-fg-2 bg-surface-3 px-2.5 py-0.5 rounded-full">
+                        Arxivda
+                      </span>
+                    )
+                  )}
+                  {g.academicStatus === 'PLANNED' && g.isActive && (
+                    <span className="ml-1.5 text-xs font-semibold text-info-ink bg-info-soft px-2.5 py-0.5 rounded-full">
+                      {GROUP_STATUS_LABELS.PLANNED}
                     </span>
                   )}
-                  <h3 className="text-lg font-bold text-fg mt-1.5">{g.name}</h3>
+                  <h3 className="text-lg font-bold text-fg mt-1.5">
+                    <Link href={`/dashboard/groups/${g.id}`} className="hover:text-primary-ink hover:underline">
+                      {g.name}
+                    </Link>
+                  </h3>
                   <p className="text-xs text-muted">
-                    O&apos;qituvchi: <strong>{g.teacher.fullName}</strong> &bull;{' '}
+                    O&apos;qituvchi: <strong>{g.teacher.fullName}</strong>
+                    {g.assistantTeacher ? ` (yordamchi: ${g.assistantTeacher.fullName})` : ''} &bull;{' '}
                     {g.branch.name} {g.room ? `• ${g.room.name}` : ''}
                   </p>
                 </div>
                 <div className="text-right text-xs text-fg-2 shrink-0">
-                  <p className="font-semibold flex items-center justify-end gap-1">
-                    <Clock className="w-3.5 h-3.5 text-primary-ink" />
-                    {g.startTime} - {g.endTime}
+                  <p className="font-semibold flex items-start justify-end gap-1 text-right">
+                    <Clock className="w-3.5 h-3.5 text-primary-ink mt-px shrink-0" />
+                    <span>{formatSchedule(effectiveSchedule(g))}</span>
                   </p>
-                  <p className="text-muted mt-0.5">{g.daysOfWeek}</p>
+                  {(g.startDate || g.endDate) && (
+                    <p className="text-muted mt-0.5">
+                      {g.startDate ?? '…'} — {g.endDate ?? '…'}
+                    </p>
+                  )}
                   {(() => {
                     const p = effectivePricingView(g.course, g);
                     const issue = groupPriceIssue(g.course, g);
@@ -627,6 +758,17 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                   {canManage && (
                     <div className="mt-1 -mr-2">
                       <RowActions onEdit={() => setEditing(g)} onDelete={() => setRemoving(g)}>
+                        <IconButton label="Jadval va sig'im" onClick={() => setScheduleFor(g)}>
+                          <CalendarDays className="w-4 h-4" />
+                        </IconButton>
+                        <IconButton label="Nusxalash" onClick={() => setDuplicating(g)}>
+                          <Copy className="w-4 h-4" />
+                        </IconButton>
+                        {g.academicStatus !== 'GRADUATED' && (
+                          <IconButton label="Guruhni bitirish" onClick={() => setGraduating(g)}>
+                            <CircleCheck className="w-4 h-4" />
+                          </IconButton>
+                        )}
                         <IconButton
                           label="Narx tarixi"
                           onClick={() => setHistoryFor(g)}
@@ -648,6 +790,50 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                   )}
                 </div>
               </div>
+
+              {(() => {
+                const occ = occupancy(g.students.length, g.capacity);
+                const waiting = g._count?.waitlist ?? 0;
+                return (
+                  <div className="space-y-1.5">
+                    {occ.capacity !== null && (
+                      <div>
+                        <div className="flex items-center justify-between text-xs text-fg-2 mb-1">
+                          <span>
+                            Bandlik: {occ.count} / {occ.capacity} ({occ.percent}%)
+                          </span>
+                          <span className={occ.full ? 'font-semibold text-warning-ink' : 'text-muted'}>
+                            {occ.full ? "To'lgan" : `${occ.free} ta bo'sh joy`}
+                          </span>
+                        </div>
+                        <div
+                          className="h-1.5 rounded-full bg-surface-3 overflow-hidden"
+                          role="progressbar"
+                          aria-label="Guruh bandligi"
+                          aria-valuenow={occ.percent ?? 0}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                        >
+                          <div
+                            className={`h-full rounded-full ${occ.full ? 'bg-warning' : 'bg-primary'}`}
+                            style={{ width: `${occ.percent ?? 0}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {(waiting > 0 || occ.full) && (
+                      <button
+                        type="button"
+                        onClick={() => setWaitlistFor(g)}
+                        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary-ink hover:underline cursor-pointer"
+                      >
+                        <Hourglass className="w-3.5 h-3.5" />
+                        Kutish ro&apos;yxati ({waiting})
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="pt-3 border-t border-border-subtle">
                 <p className="text-xs font-semibold text-fg-2 mb-2 flex items-center gap-1.5">
@@ -742,6 +928,27 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                     </button>
                   </div>
                 )}
+                {fullPrompt?.groupId === g.id && (
+                  <div role="alert" className="mt-2 p-3 rounded-xl bg-warning-soft border border-warning-line text-warning-ink text-xs space-y-2">
+                    <p>{fullPrompt.message}</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => addToWaitlist(fullPrompt.groupId, fullPrompt.studentId)}
+                        className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white font-medium cursor-pointer"
+                      >
+                        Kutish ro&apos;yxatiga qo&apos;shish
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setFullPrompt(null)}
+                        className="px-3 py-1.5 rounded-lg border border-border text-fg-2 cursor-pointer"
+                      >
+                        Yopish
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -771,9 +978,6 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
           courseId: editing?.course.id || '',
           teacherId: editing?.teacher.id || '',
           roomId: editing?.room?.id || '',
-          daysOfWeek: editing?.daysOfWeek || '',
-          startTime: editing?.startTime || '',
-          endTime: editing?.endTime || '',
           pricingType: editInitialType,
           price: editInitialPrice,
           priceChangeReason: '',
@@ -807,20 +1011,6 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
               ...rooms.map((r) => ({ value: r.id, label: r.name || '' })),
             ],
           },
-          {
-            name: 'daysOfWeek',
-            label: 'Dars kunlari',
-            type: 'select',
-            required: true,
-            options: [
-              ...DAY_OPTIONS,
-              ...(editing && !DAY_OPTIONS.some((d) => d.value === editing.daysOfWeek)
-                ? [{ value: editing.daysOfWeek, label: editing.daysOfWeek }]
-                : []),
-            ],
-          },
-          { name: 'startTime', label: 'Boshlanish', type: 'time', required: true },
-          { name: 'endTime', label: 'Tugash', type: 'time', required: true },
           { name: 'pricingType', label: "To'lov turi", type: 'select', options: PRICING_OPTIONS },
           {
             name: 'price',
@@ -934,6 +1124,87 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
             uchun o&apos;rniga <b>arxivlash</b>ni tanlang.
           </>
         }
+      />
+      <FormModal
+        open={!!duplicating}
+        title={`Guruhni nusxalash — ${duplicating?.name ?? ''}`}
+        submitLabel="Nusxa yaratish"
+        onClose={() => setDuplicating(null)}
+        onSubmit={handleDuplicate}
+        initial={{
+          name: duplicating ? `${duplicating.name} (nusxa)` : '',
+          teacherId: duplicating?.teacher.id || '',
+          startDate: '',
+          endDate: '',
+        }}
+        fields={[
+          { name: 'name', label: 'Yangi guruh nomi', required: true, full: true },
+          {
+            name: 'teacherId',
+            label: "O'qituvchi",
+            type: 'select',
+            options: teachers.map((t) => ({ value: t.id, label: t.fullName || '' })),
+          },
+          { name: 'startDate', label: 'Boshlanish sanasi', type: 'date' },
+          {
+            name: 'endDate',
+            label: 'Tugash sanasi',
+            type: 'date',
+            hint: "Jadval, kurs, narx va sig'im ko'chiriladi; o'quvchilar, to'lovlar va davomat ko'chirilmaydi. Eski guruh hali faol bo'lsa, o'qituvchi/vaqt to'qnashmasligi uchun sanalarni boshqacha qo'ying.",
+          },
+        ]}
+      />
+      <ConfirmDialog
+        open={!!graduating}
+        title="Guruhni bitirish"
+        confirmLabel="Bitirish"
+        danger={false}
+        onClose={() => setGraduating(null)}
+        onConfirm={confirmGraduate}
+        message={
+          <>
+            <b className="text-fg">{graduating?.name}</b> guruhi yakunlanadi va arxivga o&apos;tadi: yangi hisoblar
+            to&apos;xtaydi. O&apos;quvchilar ro&apos;yxati, davomat va barcha moliyaviy tarix saqlanadi.
+          </>
+        }
+      />
+      <GroupScheduleDialog
+        group={
+          liveScheduleFor
+            ? ({
+                id: liveScheduleFor.id,
+                name: liveScheduleFor.name,
+                teacherId: liveScheduleFor.teacher.id,
+                schedule: effectiveSchedule(liveScheduleFor),
+                startDate: liveScheduleFor.startDate,
+                endDate: liveScheduleFor.endDate,
+                capacity: liveScheduleFor.capacity,
+                assistantTeacherId: liveScheduleFor.assistantTeacherId,
+                academicStatus: liveScheduleFor.academicStatus,
+                memberCount: liveScheduleFor.students.length,
+              } satisfies ScheduleDialogGroup)
+            : null
+        }
+        teachers={teachers}
+        onClose={() => setScheduleFor(null)}
+        onSaved={loadGroups}
+      />
+      <WaitlistDialog
+        group={
+          liveWaitlistFor
+            ? ({
+                id: liveWaitlistFor.id,
+                name: liveWaitlistFor.name,
+                memberCount: liveWaitlistFor.students.length,
+                capacity: liveWaitlistFor.capacity,
+                memberIds: liveWaitlistFor.students.map((m) => m.student.id),
+              } satisfies WaitlistGroup)
+            : null
+        }
+        students={students}
+        canManage={canManage}
+        onClose={() => setWaitlistFor(null)}
+        onChanged={loadGroups}
       />
       <PriceConfirmDialog confirm={priceConfirm} onClose={() => setPriceConfirm(null)} />
       <PriceHistoryModal

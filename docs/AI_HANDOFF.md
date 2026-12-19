@@ -602,7 +602,9 @@ Bosqichlar holati (har bosqich tugagach yangilanadi):
   340/340 birlik testi, tsc, eslint, build (`prisma db push` `--accept-data-loss`siz), 156/156 HTTP integratsiya (parallellik, tenant,
   ruxsat, Excel), 91/91 Phase 1 regressiyasi, 40/40 brauzer tekshiruvi (izolyatsiyalangan bazada). Production'ga chiqarilmagan,
   `main`ga birlashtirilmagan.
-- Phase 3…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 3 (o'quvchilar bo'limi).
+- Phase 3 (o'quvchilar bo'limi): bajarildi. 433 birlik testi, 408 + 156 + 91 HTTP tekshiruv, brauzer tekshiruvi.
+- Phase 4 (guruhlar va aqlli jadval): bajarildi. 459 birlik testi, tsc, eslint, build, 126 + 408 + 156 + 91 HTTP tekshiruv, 26 brauzer tekshiruvi (izolyatsiyalangan bazada).
+- Phase 5…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 5 (kengaytirilgan hisoblash).
 
 ### Phase 1 — keyingi agent uchun eslatmalar
 
@@ -686,3 +688,19 @@ Tekshiruv: `npm test` (433), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyala
 
 Qoldirilgan (Phase 3): shartnoma shablonini sozlamalarda tahrirlash va boshqa hujjat shablonlari (Phase 16), ketish sabablari katalogi va markaziy arxiv (Phase 17),
 Imtihonlar/Ballar/Kutubxona bo'limlari (Phase 11/14/15), ommaviy amallar, ro'yxatda surat. Eslatma: manba kodida ~44 ta "LXCRM" yozuvi qoldi (F-16, Phase 19 da to'liq almashtiriladi).
+
+### Phase 4 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **Jadval manbasi `Group.scheduleJson`** (`{ "1": {start,end}, ... }`, ISO kun 1..7, yakshanba = 7). `Group.daysOfWeek/startTime/endTime` — hosila xulosa (`summarizeSchedule`), uni hisoblash (`billing-service`), Telegram bot, AI va portallar o'qiydi: guruhni saqlaganda har doim ikkalasini birga yozing. Eski formatdagi so'rov (`daysOfWeek/startTime/endTime`) `scheduleFromLegacy` orqali yangi jadvalga aylanadi. `scheduleJson` bo'sh eski guruhlar uchun `effectiveSchedule` xulosadan tiklaydi.
+- **To'qnashuvlar serverda:** `checkGroupScheduleRules` (guruh yaratish/PATCH/nusxalash; takror nom, o'qituvchi/xona haftalik naqshi va sana oralig'i), `enrollGuard` (guruhga qo'shish/ko'chirish: yakunlangan guruh, sig'im, o'quvchi to'qnashuvi), `exceptionConflicts` (istisno yaratishda sana darajasida). Yangi yozish yo'lini qo'shsangiz shularni chaqiring.
+- **Bitirish** — `academicStatus = GRADUATED` + `isActive = false` + `graduatedOn`; moliya va a'zolik tarixiga tegilmaydi. PATCH `academicStatus` faqat PLANNED/ACTIVE qabul qiladi (bitirish faqat `/graduate` orqali).
+- **Kalendar** `expandGroup(group, from, to, exceptions, holidays)` ni ishlatadi (barcha 5 argument majburiy). Bekor qilingan/bayram/ko'chirilgan darslar ham qaytadi (`status !== 'SCHEDULED'`), lekin to'qnashuv hisobiga kirmaydi. O'qituvchi rolida faqat ikkala dars ham ko'rinadigan to'qnashuvlar qaytariladi (boshqa o'qituvchi guruhi nomi sizmasin).
+- **Guruh profili bo'limlari:** `GROUP_TABS`, `GROUP_TAB_LABELS`, `GROUP_TAB_NEEDS` (`group-profile-service.ts`), server `GET /api/groups/[id]/profile` ko'rinadigan `tabs` ni beradi. Imtihonlar va Ballar — `GROUP_PLACEHOLDERS` (Phase 11/14 da haqiqiy ma'lumot bilan almashtiring).
+- **Bayramlar:** `branchId = null` — butun markaz. Postgres'da NULL unique indeksda farqli hisoblanadi, shuning uchun markaz bayrami takrorini kodda tekshiramiz.
+- **`prisma db push` cheklovi** (avvalgidek): mavjud jadvalga unique qo'shmang; unique faqat yangi jadvalda (`group_waitlist`, `holidays`).
+- **Rollback:** sxema faqat qo'shimcha; eski commit'ni qayta build qilmang, Vercel'ning oldingi deploy'iga qayting.
+
+Tekshiruv: `npm test` (459), `npx tsc --noEmit`, `npx eslint src`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91); brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
+
+Qoldirilgan (Phase 4): istisnolarni Telegram bot/portal jadvali va davomat (`LessonSession`) bilan bog'lash, kalendarda sudrab ko'chirish, guruh profilidan to'g'ridan-to'g'ri tahrirlash tugmalari («Guruhlar» sahifasida), jadvalni Excel/PDF chop etish (Phase 10/16).

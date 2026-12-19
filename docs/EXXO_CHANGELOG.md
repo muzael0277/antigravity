@@ -2,6 +2,29 @@
 
 Yangi yozuvlar tepaga qo'shiladi. Har bosqich alohida commit.
 
+## Phase 4 — Guruhlar va aqlli jadval (2026-12-19)
+
+**Muammo.** Dars kunlari faqat 3 tayyor naqshdan tanlanardi (yakshanba yo'q), hamma kun uchun bitta vaqt, guruhning sanalari, sig'imi, kutish ro'yxati, yordamchi o'qituvchisi yo'q edi. Dars bekor qilish/ko'chirish/o'rinbosar, bayramlar, kalendar va o'quvchi to'qnashuvi tekshiruvi yo'q, guruh profili va bitiruv ham yo'q edi (F-12).
+
+**Yangi:**
+- **Jadval muharriri:** istalgan hafta kunlari (yakshanba ham), har kun uchun alohida boshlanish/tugash vaqti, tayyor naqshlar, birinchi kunni qolganlariga nusxalash.
+- **Guruh:** boshlanish/tugash sanasi, sig'im va bandlik foizi, yordamchi o'qituvchi, o'quv holati (Rejalashtirilgan / Davom etmoqda / Yakunlangan), kutish ro'yxati (to'lgan guruhga qo'shishda taklif qilinadi; o'quvchi guruhga qo'shilganda ro'yxatdan chiqadi), nusxalash (yangi nom/o'qituvchi/xona/jadval/sanalar, o'quvchilarsiz, Rejalashtirilgan), bitirish (hisoblash to'xtaydi; o'quvchilar va hisoblar tarixi saqlanadi, qayta faollashtirish mumkin).
+- **To'qnashuv tekshiruvi:** o'qituvchi va xona (haftalik naqsh, sana oralig'i bilan), o'quvchi (guruhga qo'shish va ko'chirishda) va sana darajasida (istisnolar bilan) serverda.
+- **Istisnolar:** bekor qilingan, ko'chirilgan, o'rinbosar o'qituvchi, qo'shimcha va qoplash darslari; bayramlar (butun markaz yoki filial).
+- **Dars jadvali** (`/dashboard/schedule`): kun / hafta / oy kalendari, filial, o'qituvchi va xona filtrlari (o'qituvchi jadvali, xona jadvali, filial jadvali), to'qnashuv ogohlantirishi, dars oynasi, bayramlar oynasi. O'qituvchi faqat o'z (yoki yordamchi bo'lgan) guruhlarini ko'radi.
+- **Guruh profili** (`/dashboard/groups/{id}`): sarlavha (jadval, o'qituvchi, xona, davr, bandlik), yaqin 14 kun darslari va 10 bo'lim: O'quvchilar, Davomat, Baholar, Uy vazifalari, Imtihonlar, Onlayn testlar, Ballar, Chegirmalar, Moliyaviy xulosa, Tarix. Imtihonlar va Ballar hozircha halol izoh bilan turadi (Phase 11 / 14). Bo'limlar huquqqa qarab serverda tanlanadi.
+- Menyuga "Dars jadvali".
+
+**O'zgargan (orqaga moslik):** `POST/PATCH /api/groups` yangi `schedule` obyektini qabul qiladi, eski `daysOfWeek/startTime/endTime` so'rovlari ishlaydi (yangi jadvalga aylantiriladi). `Group.daysOfWeek/startTime/endTime` ustunlari hosila xulosa sifatida to'ldirib boriladi, shuning uchun hisoblash, Telegram bot, AI va portallar o'zgarishsiz ishlaydi. Guruhga o'quvchi qo'shish/ko'chirish: yakunlangan guruh, to'lgan sig'im yoki haftalik to'qnashuv bo'lsa 409. Guruh tahrirlash oynasidan kun/vaqt maydonlari olib tashlandi (Jadval va sig'im oynasi bor). `src/lib/group-rules.ts` olib tashlandi: tekshiruv `checkGroupScheduleRules` da.
+
+**Sxema (faqat qo'shimcha):** enum `GroupAcademicStatus`; `groups` ga `schedule_json`, `start_date`, `end_date`, `capacity`, `assistant_teacher_id`, `academic_status` (standart ACTIVE), `graduated_on`; jadvallar `group_waitlist`, `holidays`, `lesson_exceptions`. `db push` `--accept-data-loss`siz.
+
+**Tekshiruv:** 459 birlik testi, 126 + 408 + 156 + 91 HTTP tekshiruv, 26 brauzer tekshiruvi. Tafsilot: `EXXO_TEST_RESULTS.md`.
+
+**Qoldirilgan:** dars istisnolari davomat sahifasidagi `LessonSession` bilan bog'lanmagan (davomat sanani o'zi tanlaydi); Telegram bot/portal jadvali hali eski xulosa ustunlaridan o'qiydi (bayram/bekor qilishni hisobga olmaydi); kalendarda sudrab ko'chirish yo'q; guruh profilidan jadval/kutish ro'yxatini tahrirlash «Guruhlar» sahifasida.
+
+**Qaytarish:** commit'ni `git revert` qiling. Yangi ustun va jadvallar eski kodga halaqit bermaydi; eski commit'ni qayta build qilmang (`db push` ularni tashlashga urinadi), Vercel'ning oldingi deploy'iga qayting.
+
 ## Phase 3 — O'quvchilar bo'limi (2026-12-19)
 
 **Muammo.** O'quvchilar umumiy foydalanuvchilar jadvalida edi; profil faqat moliya ko'rinishida bo'lib, jins, surat, manzil, bir nechta vasiy, teg, qo'shimcha maydon, shartnoma va kirish kartasi yo'q edi. Arxivlash faqat hisobni o'chirib qo'yish edi (kirish huquqi bilan aralashgan), muzlatishni sanadan davom ettirib bo'lmasdi.

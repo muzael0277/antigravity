@@ -111,7 +111,7 @@ Har bir band kod dalili bilan. Jiddiylik: **Y** yuqori, **O** o'rta, **P** past.
 | F-13 | TUZATILDI | Guruh narxi 0 tasdiq talab qiladi (jim tekin bo'lmaydi) |
 | F-15 | TUZATILDI | Eski qarz qoidasi `EXXO_FINANCE_RULES.md` §6 da yozilgan va hisobotda alohida ko'rsatiladi |
 | F-01, F-03…F-06, F-08…F-10 | TUZATILDI (Phase 2) | pastdagi "Phase 2 dan keyin" jadvallariga qarang |
-| F-12 | OCHIQ | Phase 4 (guruhlar va jadval) |
+| F-12 | TUZATILDI (Phase 4) | istalgan hafta kunlari, yakshanba, kun bo'yicha vaqt (`scheduleJson`) |
 | F-14 | OCHIQ | `debtSummary` O(N); yangi hisobot ham `getBalances` ni bir marta chaqiradi (katta markazda kuzatiladi) |
 
 Phase 1 jarayonida topilgan yangi bandlar:
@@ -215,6 +215,17 @@ Phase 3 da qoldirilganlar: shartnoma shablonini sozlamalarda tahrirlash va boshq
 | Bekor/ko'chirilgan/almashtirilgan/qo'shimcha/qoplash darsi | MISSING (`LessonSession`da faqat sana, mavzu, uy vazifasi) |
 | Kalendar, jadval ko'rinishlari | MISSING (REQUIRES VERIFICATION: davomat sahifasi sana tanlaydi) |
 | Guruh profili yorliqlari, nusxalash, bitiruv | MISSING (arxivlash bor) |
+
+#### Phase 4 dan keyin (2026-12-19)
+| Imkoniyat | Belgi |
+| --- | --- |
+| Istalgan hafta kunlari (yakshanba ham), kun bo'yicha vaqt | IMPLEMENTED (F-12 tuzatildi) |
+| Boshlanish/tugash sanasi, sig'im, bandlik foizi, kutish ro'yxati, yordamchi o'qituvchi, o'quv holati | IMPLEMENTED |
+| O'qituvchi, xona va o'quvchi to'qnashuvi | IMPLEMENTED (haftalik naqsh va sana darajasida; server) |
+| Bayramlar, bekor, ko'chirilgan, o'rinbosar, qo'shimcha, qoplash darslari | IMPLEMENTED |
+| Kun/hafta/oy kalendari, o'qituvchi/xona/filial jadvali | IMPLEMENTED |
+| Guruh profili (10 bo'lim), nusxalash, bitirish | IMPLEMENTED (Imtihonlar va Ballar bo'limlari Phase 11/14 gacha izoh bilan) |
+| Istisnolarning Telegram bot, portal va davomat (`LessonSession`) bilan bog'lanishi | OCHIQ (bot/portal eski xulosa ustunlarini o'qiydi) |
 
 ### Phase 5 — Kengaytirilgan hisoblash
 | Imkoniyat | Belgi |

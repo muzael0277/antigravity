@@ -25,7 +25,7 @@ Ustuvorlik: avval pul to'g'riligi (xatolar F-01…F-07), keyin kassada kundalik 
 | 1 | Narx manbasi, ogohlantirish, ming ajratgich, narx tarixi, kassa va hisoblangan foyda hisoboti, reconciliation | bajarildi (pul maydoni kurs, guruh, shaxsiy narx va Phase 2 da to'lov oynasida; xarajat va oylik formalari keyingilarda) |
 | 2 | To'lov oynasi, usullar/maqsadlar, bo'lib to'lash, qaytarish tarixi va cheki, void (o'chirish o'rniga) | bajarildi (qoldirilgan: `paidAt` ni qo'lda tanlash, o'quvchi rasmi, chek oldindan ko'rish, to'lovni boshqa o'quvchiga ko'chirish) |
 | 3 | O'quvchilar bo'limi: ro'yxat, 15 bo'limli profil, ota-onalar, izoh, hujjat/shartnoma, kirish kartasi, holat, a'zolikni davom ettirish | bajarildi (qoldirilgan: shablon sozlamalari Phase 16, arxiv markazi Phase 17, ommaviy amallar) |
-| 4 | Guruhlar va aqlli jadval | rejalashtirilgan |
+| 4 | Guruhlar va aqlli jadval: kun bo'yicha vaqt, yakshanba, sig'im, kutish ro'yxati, yordamchi o'qituvchi, nusxalash, bitirish, to'qnashuvlar, istisnolar, bayramlar, kalendar, guruh profili | bajarildi (qoldirilgan: istisnolarni davomat/bot/portal bilan bog'lash, sudrab ko'chirish) |
 | 5 | Kengaytirilgan hisoblash | rejalashtirilgan |
 | 6 | Qarzdorlar CRM | rejalashtirilgan |
 | 7–8 | Savdo CRM, sinov darslari | rejalashtirilgan |
@@ -68,6 +68,16 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_R
 - **Sxema (faqat qo'shimcha):** enum `StudentStatus`; `users` ga 13 ta ixtiyoriy/standart ustun; jadvallar `student_guardians`, `student_notes`, `custom_field_defs`, `student_documents`.
 - **Tekshiruv:** `scripts/integration/phase3-students.mjs` (408 HTTP tekshiruv), Phase 1 (91) va Phase 2 (156) regressiyasi, 433 birlik testi, brauzer tekshiruvi.
 
+## Bosqich 4 — bajarilgan ishlar
+
+Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), natijalar: [`EXXO_TEST_RESULTS.md`](./EXXO_TEST_RESULTS.md).
+
+- **Sof modul:** `group-schedule.ts` (hafta jadvali, ko'rinishlar oralig'i, `expandGroup`, to'qnashuvlar, istisno/bayram tekshiruvi) + 26 test.
+- **Server:** `group-schedule-service.ts` (qoidalar, kalendar, `enrollGuard`), `group-profile-service.ts` (10 bo'lim); `GET/POST /api/groups`, `PATCH /api/groups/[id]` kengaytirildi; `waitlist`, `exceptions`, `graduate`, `duplicate`, `profile`; `/api/holidays`, `/api/schedule`.
+- **Interfeys:** `src/components/groups/*` (jadval muharriri, jadval/sig'im oynasi, kutish ro'yxati, bayramlar, dars oynasi, kalendar, guruh profili); `GroupsManager` yangilandi; sahifalar `/dashboard/schedule`, `/dashboard/groups/[id]`.
+- **Sxema (faqat qo'shimcha):** enum `GroupAcademicStatus`; `groups` ga 7 ta ustun; jadvallar `group_waitlist`, `holidays`, `lesson_exceptions`.
+- **Tekshiruv:** `scripts/integration/phase4-groups.mjs` (126), Phase 1–3 regressiyasi (91 + 156 + 408), 459 birlik testi, brauzer tekshiruvi.
+
 ## Qaytarish (rollback)
 
 - Kod: shox commit'larini `git revert` (har bosqich alohida commit bo'lgani uchun alohida qaytariladi).
@@ -75,3 +85,4 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_R
 - Tez qaytarish: Vercel'da oldingi muvaffaqiyatli deploy'ga qaytish (qayta build qilinmaydi). Eski commit'ni qayta build qilish `prisma db push` orqali yangi ustun/jadvallarni tashlashga urinadi va ma'lumot bo'lsa rad etadi (build to'xtaydi, ma'lumot saqlanadi): avval sxemani qo'lda qaytaring yoki oldingi deploy'ni tiklang.
 - **Phase 3:** sxema faqat qo'shimcha (yangi enum, ustun va jadvallar), eski kod ularga e'tibor bermaydi. Eski commit'ni qayta build qilish `prisma db push` orqali ularni tashlashga urinadi va ma'lumot bo'lsa rad etadi: tez qaytarish uchun Vercel'ning oldingi deploy'iga qaytish ishlatiladi. Qiymatli ma'lumot (ota-ona kontaktlari, izohlar, hujjatlar, shartnomalar) yangi jadvallarda qoladi.
 - Production'ga chiqarish alohida qaror: avval Preview + izolyatsiyalangan baza, so'ng foydalanuvchi tasdig'i.
+- **Phase 4:** sxema faqat qo'shimcha (yangi enum, 7 ustun, 3 jadval). Eski commit'ni qayta build qilmang (`db push` ularni tashlashga urinadi): tez qaytarish uchun Vercel'ning oldingi deploy'iga qayting. Kutish ro'yxati, bayramlar va dars istisnolari yangi jadvallarda saqlanib qoladi.

@@ -4,13 +4,21 @@ import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
 import { courseInCenter, roomInCenter, userInCenter } from '@/lib/tenant';
-import { checkGroupRules } from '@/lib/group-rules';
+import { checkGroupScheduleRules, memberCount } from '@/lib/group-schedule-service';
+import {
+  effectiveSchedule,
+  parseCapacity,
+  parseGroupDates,
+  parseWeeklySchedule,
+  scheduleFromLegacy,
+  summarizeSchedule,
+  type WeeklySchedule,
+} from '@/lib/group-schedule';
+import type { Prisma } from '@prisma/client';
 import { parseGroupPricing } from '@/lib/billing';
 import { groupPriceWarnings, type PricingSnapshot } from '@/lib/pricing-rules';
 import { priceConfirmResponse } from '@/lib/price-guard';
 import { priceChangeReason, recordPriceChanges } from '@/lib/price-history';
-
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const groupInclude = {
   course: {
@@ -25,6 +33,7 @@ const groupInclude = {
           },
         },
   teacher: { select: { id: true, fullName: true } },
+  assistantTeacher: { select: { id: true, fullName: true } },
   room: { select: { id: true, name: true } },
   branch: { select: { id: true, name: true } },
   students: {
@@ -32,6 +41,7 @@ const groupInclude = {
       student: { select: { id: true, fullName: true, phone: true } },
     },
   },
+  _count: { select: { waitlist: true } },
 } as const;
 
 /** Guruhni tahrirlash yoki arxivlash (isActive) */
@@ -64,6 +74,12 @@ export async function PATCH(
         pricingType: true,
         price: true,
         packageLessons: true,
+        scheduleJson: true,
+        startDate: true,
+        endDate: true,
+        capacity: true,
+        assistantTeacherId: true,
+        academicStatus: true,
       },
     });
     if (!group) {
@@ -83,6 +99,13 @@ export async function PATCH(
       pricingType?: 'MONTHLY' | 'PER_LESSON' | 'PACKAGE' | null;
       price?: number | null;
       packageLessons?: number | null;
+      scheduleJson?: Prisma.InputJsonValue;
+      startDate?: string | null;
+      endDate?: string | null;
+      capacity?: number | null;
+      assistantTeacherId?: string | null;
+      academicStatus?: 'PLANNED' | 'ACTIVE';
+      graduatedOn?: string | null;
     } = {};
 
     if (body.name !== undefined) {
@@ -111,22 +134,79 @@ export async function PATCH(
       }
       data.roomId = roomId;
     }
-    if (body.daysOfWeek !== undefined) {
-      const days = String(body.daysOfWeek).trim();
-      if (!days) return NextResponse.json({ error: 'Dars kunlarini tanlang' }, { status: 400 });
-      data.daysOfWeek = days.slice(0, 60);
+    // Jadval: yangi format (`schedule`) yoki eski format (kunlar va/yoki bitta vaqt)
+    const currentSchedule: WeeklySchedule = effectiveSchedule(group);
+    let nextSchedule: WeeklySchedule = currentSchedule;
+    if (body.schedule !== undefined && body.schedule !== null) {
+      const parsed = parseWeeklySchedule(body.schedule);
+      if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      nextSchedule = parsed.data;
+    } else if (body.daysOfWeek !== undefined || body.startTime !== undefined || body.endTime !== undefined) {
+      const parsed = parseWeeklySchedule(
+        scheduleFromLegacy(
+          String(body.daysOfWeek ?? group.daysOfWeek),
+          String(body.startTime ?? group.startTime),
+          String(body.endTime ?? group.endTime)
+        )
+      );
+      if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
+      nextSchedule = parsed.data;
     }
-    if (body.startTime !== undefined || body.endTime !== undefined) {
-      const startTime = String(body.startTime ?? group.startTime);
-      const endTime = String(body.endTime ?? group.endTime);
-      if (!TIME_RE.test(startTime) || !TIME_RE.test(endTime) || startTime >= endTime) {
+    if (nextSchedule !== currentSchedule) {
+      const summary = summarizeSchedule(nextSchedule);
+      data.scheduleJson = nextSchedule as unknown as Prisma.InputJsonValue;
+      data.daysOfWeek = summary.daysOfWeek;
+      data.startTime = summary.startTime;
+      data.endTime = summary.endTime;
+    }
+    if (body.startDate !== undefined || body.endDate !== undefined) {
+      const d = parseGroupDates(
+        body.startDate !== undefined ? body.startDate : group.startDate,
+        body.endDate !== undefined ? body.endDate : group.endDate
+      );
+      if (!d.ok) return NextResponse.json({ error: d.error }, { status: 400 });
+      data.startDate = d.data.startDate;
+      data.endDate = d.data.endDate;
+    }
+    if (body.capacity !== undefined) {
+      const cap = parseCapacity(body.capacity);
+      if (!cap.ok) return NextResponse.json({ error: cap.error }, { status: 400 });
+      if (cap.data !== null) {
+        const count = await memberCount(group.id);
+        if (cap.data < count) {
+          return NextResponse.json(
+            { error: `Guruhda hozir ${count} ta o'quvchi bor — sig'im bundan kam bo'lmasin` },
+            { status: 409 }
+          );
+        }
+      }
+      data.capacity = cap.data;
+    }
+    if (body.assistantTeacherId !== undefined) {
+      const assistantId = body.assistantTeacherId ? String(body.assistantTeacherId) : null;
+      if (assistantId) {
+        if (assistantId === (data.teacherId ?? group.teacherId)) {
+          return NextResponse.json({ error: "Yordamchi o'qituvchi asosiy o'qituvchidan boshqa bo'lsin" }, { status: 400 });
+        }
+        if (!(await userInCenter(assistantId, user.centerId, 'TEACHER'))) {
+          return NextResponse.json({ error: "Yordamchi o'qituvchi topilmadi" }, { status: 400 });
+        }
+      }
+      data.assistantTeacherId = assistantId;
+    }
+    if (body.academicStatus !== undefined) {
+      if (body.academicStatus !== 'PLANNED' && body.academicStatus !== 'ACTIVE') {
         return NextResponse.json(
-          { error: "Dars vaqtini to'g'ri kiriting (boshlanish < tugash)" },
+          { error: "Holat faqat 'Rejalashtirilgan' yoki 'Davom etmoqda' bo'lishi mumkin; bitirish alohida amal" },
           { status: 400 }
         );
       }
-      data.startTime = startTime;
-      data.endTime = endTime;
+      data.academicStatus = body.academicStatus;
+      if (group.academicStatus === 'GRADUATED') {
+        data.graduatedOn = null;
+        // Bitirishda qo'yilgan tugash sanasi qayta ochilganda dars kunlarini to'sib qo'ymasin
+        if (body.endDate === undefined) data.endDate = null;
+      }
     }
     if (body.isActive !== undefined) data.isActive = Boolean(body.isActive);
     // Narxni guruhda qayta belgilash (faqat keyingi hisoblarga ta'sir qiladi)
@@ -144,15 +224,17 @@ export async function PATCH(
       name: data.name ?? group.name,
       teacherId: data.teacherId ?? group.teacherId,
       roomId: data.roomId !== undefined ? data.roomId : group.roomId,
-      daysOfWeek: data.daysOfWeek ?? group.daysOfWeek,
-      startTime: data.startTime ?? group.startTime,
-      endTime: data.endTime ?? group.endTime,
+      schedule: nextSchedule,
+      startDate: data.startDate !== undefined ? data.startDate : group.startDate,
+      endDate: data.endDate !== undefined ? data.endDate : group.endDate,
     };
-    if (willBeActive) {
-      const ruleError = await checkGroupRules({
+    // Nom takrorlanishi har doim tekshiriladi; jadval to'qnashuvi faqat faol guruh uchun
+    if (willBeActive || data.name !== undefined) {
+      const ruleError = await checkGroupScheduleRules({
         centerId: user.centerId,
         excludeId: group.id,
         ...merged,
+        checkSchedule: willBeActive,
       });
       if (ruleError) {
         return NextResponse.json({ error: ruleError }, { status: 409 });

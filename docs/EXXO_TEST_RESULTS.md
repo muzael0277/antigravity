@@ -126,3 +126,25 @@ Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanil
 **Brauzer ssenariylari:** ro'yxat va filtrlar; yaratish oynasi; 15 bo'limning hammasi xatosiz ochiladi; amallar menyusi (9 band); kirish kartasi va shartnoma oynalari; eski `/dashboard/users/{id}` yangi profilga yo'naltiriladi; mobil (390 px) da gorizontal siljish yo'q; profilni tahrirlash (bazada tekshirildi); ota-ona qo'shish; guruhga qo'shish; izoh; arxivlash (guruhdan chiqarish bilan, hisob faol qoldi) va tiklash; yangi o'quvchi yaratish va bir martalik parol.
 
 **Topilgan va tuzatilgan:** (1) tab endpointlarida o'qituvchi doirasi; (2) `isCalendarYmd` (mavjud bo'lmagan sana qabul qilinardi); (3) parallel arxivlashda Prisma P2025; (4) `searchPaymentStudents` ismdagi raqamni telefon deb qidirardi (Phase 2 testi tasodifiy `rand` ga bog'liq bo'lib qolgan edi) — tuzatildi.
+
+### Phase 4 — guruhlar va aqlli jadval
+
+Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanilmagan.
+
+| Tekshiruv | Buyruq | Natija |
+| --- | --- | --- |
+| Birlik testlari | `npm test` | **459 / 459** o'tdi (Phase 3: 433 + 26 yangi: `group-schedule`) |
+| Tur tekshiruvi | `npx tsc --noEmit` | xatosiz |
+| Lint | `npx eslint src` | xatosiz |
+| Build | `DATABASE_URL=<izolyatsiyalangan> npx next build`, sxema `prisma db push` (`--accept-data-loss`siz) | muvaffaqiyatli |
+| HTTP integratsiya (Phase 4) | `scripts/integration/phase4-groups.mjs` | **126 / 126** o'tdi |
+| HTTP integratsiya (regressiya) | `phase3-students.mjs`, `phase2-payments.mjs`, `phase1-pricing-report.mjs` | **408 / 408**, **156 / 156**, **91 / 91** o'tdi (yangi guruhga qo'shish tekshiruvi bilan) |
+| Brauzer tekshiruvi (Chromium, vaqtinchalik skript, repoga kirmaydi) | guruhlar, dars jadvali, guruh profili, mobil | **26 / 26** o'tdi, brauzer xatolari yo'q |
+
+**HTTP integratsiya qamrovi:** guruh yaratish/tahrirlash (kunlar kombinatsiyasi, yakshanba, kun bo'yicha vaqt, eski `daysOfWeek` formatidagi so'rov, sana/sig'im tekshiruvi, sig'imni a'zolar sonidan pastga tushirib bo'lmaydi); o'qituvchi va xona to'qnashuvi (sana oralig'i bilan); kutish ro'yxati (qo'shish/o'chirish, takror, guruhga qo'shilganda avtomatik chiqadi); to'lgan guruh va yakunlangan guruhga qo'shish 409; o'quvchi to'qnashuvi; istisnolar (bekor, ko'chirish, o'rinbosar, qo'shimcha, qoplash; band o'rinbosar 409; bir sanaga bitta istisno); bayramlar (markaz va filial, takror, ko'rinishlar); `/api/schedule` kun/hafta/oy va filtrlar; nusxalash; bitirish (hisoblash to'xtaydi, o'quvchilar va hisoblar saqlanadi); profil va 10 bo'lim; o'qituvchi doirasi (boshqa o'qituvchi nomi sizib chiqmaydi); markazlararo izolyatsiya; huquqlar; jurnal.
+
+**Brauzer ssenariylari:** guruhlar sahifasi (yakshanbali jadval, sig'im 2/2); dars jadvali (kun/hafta/oy, bayram belgisi); guruh profili (10 bo'lim xatosiz ochiladi, o'quvchilar ro'yxati, to'lgan belgisi); mobil (390 px) da uch sahifada ham gorizontal siljish yo'q.
+
+**Topilgan va tuzatilgan:** (1) o'qituvchi rolida kalendar to'qnashuvlari boshqa o'qituvchi guruhi nomini sizdirishi mumkin edi: endi ikkala dars ham ko'rinadigan bo'lsa ko'rsatiladi; (2) arxivlangan eski nomli guruhni tahrirlash/arxivlash takror nom qoidasiga to'qnashmasligi uchun qoida faqat faol guruh yoki nom o'zgarganda ishlaydi; (3) yakunlangan guruhni qayta faollashtirishda bitiruv sanasi tozalanadi.
+
+**Cheklovlar (halol holat):** Telegram bot va portallar jadvali eski xulosa ustunlaridan o'qiydi (istisnolarni hisobga olmaydi); `LessonSession` (davomat) istisnolar bilan bog'lanmagan; real foydalanuvchilar bilan ko'p qurilmali sinov o'tkazilmagan.
