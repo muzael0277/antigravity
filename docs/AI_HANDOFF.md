@@ -606,7 +606,8 @@ Bosqichlar holati (har bosqich tugagach yangilanadi):
 - Phase 4 (guruhlar va aqlli jadval): bajarildi. 459 birlik testi, tsc, eslint, build, 126 + 408 + 156 + 91 HTTP tekshiruv, 26 brauzer tekshiruvi (izolyatsiyalangan bazada).
 - Phase 5 (kengaytirilgan hisoblash): bajarildi. 481 birlik testi, tsc, eslint, build, 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi (izolyatsiyalangan bazada).
 - Phase 6 (qarzdorlar CRM): bajarildi. 497 birlik testi, tsc, eslint, build, 97 + 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 25 brauzer tekshiruvi (izolyatsiyalangan bazada).
-- Phase 7…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 7 (savdo CRM / lidlar).
+- Phase 7 (savdo CRM / lidlar): bajarildi. 511 birlik testi, tsc, eslint, build, 107 + 97 + 81 + 126 + 408 + 156 + 91 HTTP tekshiruv, 12 brauzer tekshiruvi (izolyatsiyalangan bazada).
+- Phase 8…20: `EXXO_UPGRADE_PLAN.md` dagi jadvalga qarang. Keyingi: Phase 8 (sinov darslari).
 
 ### Phase 1 — keyingi agent uchun eslatmalar
 
@@ -738,6 +739,24 @@ Saqlanishi shart bo'lgan qoidalar:
 Tekshiruv: `npm test` (497), `npx tsc --noEmit`, `npx eslint .`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase6-debtors.mjs` (97), `phase5-billing.mjs` (81), `phase4-groups.mjs` (126), `phase3-students.mjs` (408), `phase2-payments.mjs` (156), `phase1-pricing-report.mjs` (91). Brauzer tekshiruvi vaqtinchalik Playwright skripti edi (ssenariylari `EXXO_TEST_RESULTS.md` da).
 
 Qoldirilgan (Phase 6): qarz yoshi bo'yicha alohida hisobot sahifasi/Excel (Phase 10 hisobotlar markazi bilan birga), muvaffaqiyatsiz eslatmani shu kuni qayta yuborish, qarzdor topshiriqlari (Phase 12), real SMS/Telegram provayderi bilan sinov (foydalanuvchi muhitida).
+
+### Phase 7 — keyingi agent uchun eslatmalar
+
+Saqlanishi shart bo'lgan qoidalar:
+- **`Lead.status` bosqich turining nusxasi.** Bosqichni o'zgartirish faqat `moveStage` (lead-service.ts) orqali; KPI, dashboard, xabarlar auditoriyasi, AI va Excel eksport `status`/`source` enum'iga tayanadi. Maxsus manba `source=OTHER` + `sourceId` bilan saqlanadi.
+- **Standart sozlamalar sekin yaratiladi:** `ensureLeadConfig(centerId)` (idempotent) GET/PATCH/stats/convert oldidan chaqiriladi va `stageId/sourceId` bo'sh eski va Excel lidlarini bog'laydi. Yangi lid yaratuvchi kod `createLeadCore` ni ishlatsin (takrorsiz, advisory lock; `$executeRaw`, `$queryRaw` emas — `void` ustun yiqiladi).
+- **Rad etish:** `stageId` bilan LOST bosqichga o'tishda sabab (`lostReasonId` yoki `lostNote`) majburiy; eski `status:'LOST'` mijozi uchun majburiy emas. Qayta ochilganda sabab tozalanadi (tarixda qoladi).
+- **O'chirish yo'q:** `DELETE /api/leads` arxivlaydi; `?hard=1` faqat arxivdagi lid uchun. Tarix (`lead_activities`) faqat qo'shiladi.
+- **Ommaviy yo'llar** (`/f/*`, `/api/public/*`) autentifikatsiyasiz: ular faqat forma sozlamasi qaytaradi, markaz identifikatori va boshqa lidlar sizmasligi shart; takror yuborilganda javob bir xil bo'lsin. Tenant API'da faqat kalitdan olinadi.
+- **API kalitlari** faqat xesh sifatida (`sha256`) saqlanadi; ochiq kalitni loglamang. Tezlik chegarasi `checkRateLimit` (bazada).
+- **Konversiya:** parol javobda bir marta (`Cache-Control: no-store`); o'quvchi yaratish mantig'i `src/app/api/users/route.ts` POST ga o'xshash — u o'zgarsa `convertToStudent` ni ham tekshiring.
+- **Sinov darsi** minimal (`trialAt`, `trialGroupId`): Phase 8 shuni kengaytirsin (ikkinchi tizim yaratmang).
+- **`cacheComponents`:** `params` ishlatadigan sahifa `Suspense` ichida bo'lishi kerak (`/f/[slug]`).
+- **Kanban:** `take: 1000`; ko'proq lid bo'lsa sahifalash kerak. Brauzer testida HTML5 drag-drop ba'zan tasodifiy o'tmaydi (Playwright).
+
+Tekshiruv: `npm test` (511), `npx tsc --noEmit`, `npx eslint .`, izolyatsiyalangan bazada `next build`, `scripts/integration/phase7-leads.mjs` (107), phase1–6 skriptlari.
+
+Qoldirilgan (Phase 7): sinov darsi natijasi (Phase 8), eslatma vaqti kelganda avtomatik xabar (Phase 18), ijtimoiy tarmoq botidan lid yaratish, Excel importida UTM/teg, 1000 tadan ortiq lid uchun sahifalash.
 
 ### Vercel Preview build yiqilishi (2026-12-19)
 

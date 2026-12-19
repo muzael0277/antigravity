@@ -271,7 +271,23 @@ Phase 3 da qoldirilganlar: shartnoma shablonini sozlamalarda tahrirlash va boshq
 | Takror eslatmadan himoya | IMPLEMENTED (kunlik `dedupeKey` + sozlanuvchi "yaqinda yuborilgan" muddati, standart 3 kun) |
 | Buzilgan va'da / bog'lanish vaqti kelganlar | IMPLEMENTED (ro'yxat filtrlari va hisoblagichlar; holat avtomatik o'zgarmaydi) |
 
-### Phase 7–8 — Savdo CRM, sinov darslari
+### Phase 7 — Savdo CRM va lidlar
+| Imkoniyat | Belgi (Phase 7 dan oldin → keyin) |
+| --- | --- |
+| Sozlanadigan bosqichlar | MISSING (5 ta qattiq kodlangan) → IMPLEMENTED (`lead_stages`; har bosqich 5 ta eski turdan biriga bog'langan, `Lead.status` shuning nusxasi: KPI, dashboard, xabarlar, AI o'zgarmadi) |
+| Maxsus manbalar | MISSING → IMPLEMENTED (`lead_sources`; eski `Lead.source` enum saqlangan) |
+| Kanban sudrab-tashlash | MISSING (faqat select) → IMPLEMENTED (HTML5 drag-drop + klaviatura/mobil uchun select) |
+| Lid kartasi, mas'ul menejer, teglar, eslatma | MISSING → IMPLEMENTED |
+| Faoliyat tarixi (timeline) | MISSING → IMPLEMENTED (`lead_activities`, faqat qo'shiladi) |
+| Takror aniqlash | PARTIALLY (oddiy tekshiruv, parallelda yorilardi) → IMPLEMENTED (oxirgi 9 raqam + advisory lock) |
+| Rad etish sabablari | MISSING → IMPLEMENTED (`lead_lost_reasons`; kanban/stageId bilan sabab majburiy, eski `status` mijozi uchun majburiy emas) |
+| Arxiv va tiklash | MISSING (qattiq o'chirish) → IMPLEMENTED (eski DELETE endi arxivlaydi; to'liq o'chirish `?hard=1` faqat arxivdagi uchun) |
+| O'quvchiga aylantirish | MISSING → IMPLEMENTED (parol bir marta, kod, parallelda ham bitta o'quvchi) |
+| Marketing atributsiyasi | MISSING → IMPLEMENTED (UTM, manba/kampaniya/voronka/sabab hisoboti) |
+| Ommaviy lid formalari, qabul API'si | MISSING → IMPLEMENTED (`docs/LEAD_API.md`) |
+| Sinov darsiga yozish | PARTIALLY (faqat bosqich) → minimal (`trialAt`; davomat/natija Phase 8) |
+
+### Phase 8 — Sinov darslari (Phase 7 dan keyin ham asosan qoldi)
 | Imkoniyat | Belgi |
 | --- | --- |
 | Lid ro'yxati, holatlar (NEW/CONTACTED/TRIAL/ENROLLED/LOST), manbalar | PARTIALLY (qat'iy enum, sozlanmaydi) |

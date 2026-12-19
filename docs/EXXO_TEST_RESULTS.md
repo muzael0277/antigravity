@@ -192,3 +192,23 @@ Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanil
 **Topilgan va tuzatilgan (tekshiruv jarayonida):** (1) mobil (390px) da sahifa kengligi oshib ketardi: jadvaldagi yashirin ("sr-only") sarlavha ustuni aylantirish konteyneridan chiqib ketgan edi (eski kodda ham mavjud, faqat huquqli rolda ko'rinardi) — konteynerga `relative` qo'shildi; (2) skript va interfeys turlari qarz yoshi oralig'ini obyekt deb kutgan, server esa kalit qaytaradi — skript va turlar moslandi (mahsulot xatosi emas).
 
 **Cheklovlar (halol holat):** qarz yoshi bo'yicha alohida hisobot sahifasi/Excel yo'q (hisobot qarzdorlar sahifasida kartochkalar sifatida); takror kaliti kunlik bo'lgani uchun muvaffaqiyatsiz xabar shu kuni qayta yuborilmaydi; eslatma yuborish real SMS/Telegram provayderi bilan sinalmagan (sinov rejimi); ota-ona eslatmasi `toParents` bilan mavjud ota-ona yozuvlariga tayanadi (alohida sinalmagan); avtomatik holat o'zgarishi (masalan to'lov kelganda "qisman to'langan") ataylab qilinmagan; ko'p qurilma/real foydalanuvchi sinovi o'tkazilmagan.
+
+### Phase 7 — savdo CRM (lidlar)
+
+Hammasi izolyatsiyalangan mahalliy bazada (`exxo_upgrade`); production'ga ulanilmagan.
+
+| Tekshiruv | Buyruq | Natija |
+| --- | --- | --- |
+| Birlik testlari | `npm test` | **511 / 511** o'tdi (Phase 6: 497 + 14 yangi: `lead-core`) |
+| Tur tekshiruvi | `npx tsc --noEmit` | xatosiz |
+| Lint | `npx eslint .` | xatosiz |
+| Build | izolyatsiyalangan bazada `npx next build`, `prisma db push` (`--accept-data-loss`siz) | muvaffaqiyatli |
+| HTTP integratsiya (Phase 7) | `scripts/integration/phase7-leads.mjs` | **107 / 107** o'tdi |
+| Regressiya | `phase1` … `phase6` | **91, 156, 408, 126, 81, 97** — hammasi o'tdi |
+| Brauzer (Chromium, vaqtinchalik skript) | kanban, sudrab-tashlash, rad sababi, kartochka tarixi, forma sozlamasi, hisobot, ommaviy forma (mobil), mobil kanban | **12 / 12** (3 ta ishga tushirishdan 2 tasida; 1 tasida sudrab-tashlash qadami tasodifiy o'tmadi: Playwright'ning HTML5 drag-drop'i yaratishdan keyingi qayta yuklash bilan to'qnashdi, qayta urinishda o'tdi) |
+
+**Topilgan va tuzatilgan:** takrorsiz yaratishdagi advisory lock `$queryRaw` bilan `void` qaytarib yiqilardi → `$executeRaw`; ommaviy sahifa `cacheComponents` build'ida `params` uchun Suspense talab qildi; integratsiya testidagi xato (qayta ochilgan lidda sabab tozalanadi — to'g'ri xulq).
+
+**Qamrov:** 401/403/404 (hamma endpoint), markazlararo izolyatsiya (lid, bosqich, forma, kalit), bosqich guard'lari, kanban status sinxroni, sabab majburiyligi, eski mijoz moslik (status/source, DELETE=arxiv), teg/eslatma/sinov/tarix, parallel takror (5 ta so'rov → 1 lid), arxiv/tiklash, aylantirish (parol bir marta, parallel, band telefon), statistika, ommaviy forma (validatsiya, bot tuzog'i, tezlik 429, takrorda bir xil javob), API (kalit, bekor qilingan, scope, tezlik, tenant faqat kalitdan), Excel orqali kirgan lidlarni avtomatik bog'lash.
+
+**Cheklovlar (halol holat):** sinov darsi hozircha minimal (`trialAt`; natija/davomat/guruhga qo'shish Phase 8); eslatma vaqti kelganda avtomatik xabar yo'q (faqat filtr va hisoblagich, Phase 18); real SMS/Telegram, Instagram/Meta bilan integratsiya sinalmagan; ijtimoiy tarmoq AI agenti lid yaratmaydi; kanban `take: 1000` lid bilan cheklangan; brauzer tekshiruvi tasodifiy uzilishi (yuqorida).

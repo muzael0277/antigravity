@@ -2,6 +2,26 @@
 
 Yangi yozuvlar tepaga qo'shiladi. Har bosqich alohida commit.
 
+## Phase 7 — Savdo CRM va lidlar (2026-12-19)
+
+**Muammo.** Lid voronkasi 5 ta qattiq kodlangan bosqich, `select` orqali ko'chirish va qattiq o'chirishdan iborat edi: tarix, mas'ul, teg, eslatma, rad sababi, arxiv, manba/kampaniya hisoboti, ommaviy forma va qabul API'si yo'q; takror tekshiruvi parallel so'rovlarda yorilardi.
+
+**Yangi:**
+- **Sozlanadigan bosqichlar, manbalar, rad sabablari** (faqat ADMIN: `settings:edit`). Har bosqich 5 ta eski turdan biriga bog'langan; `Lead.status` shuning nusxasi bo'lib qoladi (KPI, dashboard, xabarlar, AI o'zgarmadi). Lidi bor yoki turi bo'yicha oxirgi faol bosqichni olib tashlab bo'lmaydi.
+- **Kanban:** kartani sudrab bosqichga tashlash (rad etishda sabab oynasi), klaviatura/mobil uchun bosqich tanlagichi; qidiruv, manba/mas'ul/teg/eslatma filtrlari; arxiv ko'rinishi.
+- **Lid kartasi:** tahrirlash, mas'ul menejer, teglar (≤10), keyingi bog'lanish eslatmasi, sinov darsi vaqti, UTM/maxsus maydonlar, **faoliyat tarixi** (yaratilish, bosqich, izoh, qo'ng'iroq, eslatma, mas'ul, teg, arxiv, sinov, aylantirish, takroriy so'rov).
+- **Takror aniqlash:** oxirgi 9 raqam bo'yicha, Postgres advisory lock bilan (parallel so'rovlarda ham bitta lid).
+- **Arxiv/tiklash:** eski `DELETE /api/leads` endi arxivlaydi; to'liq o'chirish `?hard=1` faqat arxivdagi lid uchun.
+- **O'quvchiga aylantirish:** o'quvchi kodi, vaqtinchalik parol (javobda bir marta, `no-store`), tarif limiti, band telefon va parallel bosishdan himoya.
+- **Marketing atributsiyasi:** UTM maydonlari; hisobot: manba, kampaniya, UTM manba, voronka, konversiya, rad sabablari.
+- **Ommaviy forma** `/f/<manzil>` va **qabul API'si** `POST /api/public/leads` (`docs/LEAD_API.md`): kalit (xesh saqlanadi, bir marta ko'rsatiladi), scope, tezlik chegarasi, validatsiya, takrordan himoya, bot tuzog'i.
+
+**Sxema (faqat qo'shimcha):** `leads` ga ixtiyoriy ustunlar; yangi jadvallar `lead_stages`, `lead_sources`, `lead_lost_reasons`, `lead_activities`, `lead_api_keys`, `lead_forms`. Mavjud lidlar birinchi ochilishda avtomatik bosqich/manbaga bog'lanadi (Excel orqali kirganlar ham).
+
+**Eski mijozlar uchun moslik:** `PATCH {status}` va `POST {source}` ishlaydi; `status=LOST` sababsiz ham qabul qilinadi.
+
+**Qoldirilgan:** sinov darsi natijasi/davomati (Phase 8); eslatma vaqti kelganda avtomatik xabar (Phase 18); ijtimoiy tarmoq botidan lid yaratish; Excel importida UTM/teg; lid bosqichlari bo'yicha ruxsatlar.
+
 ## Phase 6 — Qarzdorlar CRM (2026-12-19)
 
 **Muammo.** Qarzdorlar sahifasida har o'quvchiga faqat bitta holat va izoh bor edi: tarix, mas'ul menejer, oxirgi/keyingi bog'lanish, va'da sanasi yo'q; qarz qancha vaqtdan beri turgani ko'rinmasdi; eski qarz tafsiloti va qisman to'lov tarixi qarzdor kartochkasida yo'q; ommaviy eslatma umumiy xabarlar bo'limiga bog'liq edi; imtiyozli kunlar (Phase 5) hech qayerda ishlatilmasdi.

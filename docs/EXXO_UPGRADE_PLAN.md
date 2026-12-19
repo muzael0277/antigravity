@@ -28,7 +28,8 @@ Ustuvorlik: avval pul to'g'riligi (xatolar F-01…F-07), keyin kassada kundalik 
 | 4 | Guruhlar va aqlli jadval: kun bo'yicha vaqt, yakshanba, sig'im, kutish ro'yxati, yordamchi o'qituvchi, nusxalash, bitirish, to'qnashuvlar, istisnolar, bayramlar, kalendar, guruh profili | bajarildi (qoldirilgan: istisnolarni davomat/bot/portal bilan bog'lash, sudrab ko'chirish) |
 | 5 | Kengaytirilgan hisoblash: davrlar (30 kun / necha oy / chorak / yil / maxsus), birinchi davr, bayram va uzrli qoidalari, oldindan ko'rish, fon ishlari monitoringi | bajarildi (qoldirilgan: imtiyozli kunni qarzdorlikka ulash — Phase 6, avtomatik hisoblash hali `BILLING_AUTO_CHARGE=1` ortida) |
 | 6 | Qarzdorlar CRM: aloqa holatlari va tarix, mas'ul, va'da, qarz yoshi, eski qarz tafsiloti, ommaviy eslatma (takrorsiz) | bajarildi (qoldirilgan: qarz yoshi bo'yicha alohida hisobot sahifasi/Excel, avtomatik holat o'zgarishi, qarzdor topshiriqlari Phase 12 da) |
-| 7–8 | Savdo CRM, sinov darslari | rejalashtirilgan |
+| 7 | Savdo CRM: sozlanadigan bosqichlar/manbalar/sabablar, kanban, lid kartasi va tarix, takror aniqlash, arxiv, o'quvchiga aylantirish, UTM hisoboti, ommaviy forma, qabul API | bajarildi (qoldirilgan: sinov darsi natijasi/davomati Phase 8; eslatmalar bo'yicha avtomatik xabar Phase 18; ijtimoiy tarmoq botidan lid yaratish) |
+| 8 | Sinov darslari | rejalashtirilgan |
 | 9–10 | Tahlil dashboardi, hisobotlar markazi | rejalashtirilgan |
 | 11–12 | Imtihonlar, xodim vazifalari | rejalashtirilgan |
 | 13–16 | Mini App, o'yinlashtirish, kutubxona, hujjatlar | rejalashtirilgan |
@@ -98,6 +99,16 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_R
 - **Sxema (faqat qo'shimcha):** `debtor_notes` ga 5 ustun; yangi jadval `debtor_contacts`.
 - **Tekshiruv:** `scripts/integration/phase6-debtors.mjs` (97), Phase 1–5 regressiyasi (91 + 156 + 408 + 126 + 81), 497 birlik testi, 25 brauzer tekshiruvi.
 
+## Bosqich 7 — bajarilgan ishlar
+
+Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), API: [`LEAD_API.md`](./LEAD_API.md), natijalar: [`EXXO_TEST_RESULTS.md`](./EXXO_TEST_RESULTS.md).
+
+- **Sof modul:** `lead-core.ts` (bosqich/manba/sabab kiritishi, teglar, eslatma, UTM, forma sozlamasi, yuborishni tekshirish, API kalit yaratish/xeshlash) + 14 test.
+- **Server:** `lead-service.ts` (`ensureLeadConfig` — markaz uchun standart bosqich/manba/sabab va eski lidlarni bog'lash; `createLeadCore` — takrorsiz yaratish; `moveStage`; `convertToStudent`); `GET/POST/PATCH/DELETE /api/leads` (eski mijoz moslik), `/api/leads/[id]`, `/activities`, `/convert`, `/stats`, `/settings/[kind]`, `/forms`, `/keys`, ommaviy `/api/public/lead-forms/[slug]` va `/api/public/leads`.
+- **Interfeys:** kanban (sudrab-tashlash), lid kartasi + tarix, sozlamalar (bosqich, manba, sabab, forma, kalit), marketing hisoboti, `/f/[slug]` ommaviy forma.
+- **Sxema (faqat qo'shimcha):** `leads` ga ixtiyoriy ustunlar; yangi jadvallar `lead_stages`, `lead_sources`, `lead_lost_reasons`, `lead_activities`, `lead_api_keys`, `lead_forms`.
+- **Tekshiruv:** `scripts/integration/phase7-leads.mjs` (107), Phase 1–6 regressiyasi, 511 birlik testi, brauzer tekshiruvi (12).
+
 ## Qaytarish (rollback)
 
 - Kod: shox commit'larini `git revert` (har bosqich alohida commit bo'lgani uchun alohida qaytariladi).
@@ -108,3 +119,4 @@ Tafsilot: [`EXXO_CHANGELOG.md`](./EXXO_CHANGELOG.md), qoidalar: [`EXXO_FINANCE_R
 - **Phase 4:** sxema faqat qo'shimcha (yangi enum, 7 ustun, 3 jadval). Eski commit'ni qayta build qilmang (`db push` ularni tashlashga urinadi): tez qaytarish uchun Vercel'ning oldingi deploy'iga qayting. Kutish ro'yxati, bayramlar va dars istisnolari yangi jadvallarda saqlanib qoladi.
 - **Phase 6:** sxema faqat qo'shimcha (`debtor_notes` ga 5 ustun, yangi jadval `debtor_contacts`); eski kod ularga e'tibor bermaydi, bog'lanish tarixi saqlanib qoladi. Eski commit'ni qayta build qilmang (`db push` ularni tashlashga urinadi): Vercel'ning oldingi deploy'iga qayting. Eski kod yangi holatlarni (masalan "Qisman to'langan") ko'rsata olmaydi, lekin ma'lumot yo'qolmaydi.
 - **Phase 5:** sxema faqat qo'shimcha (6 ustun, 1 jadval). **Muhim:** eski kod `PERIOD` hisoblarini va davr sozlamasini bilmaydi: agar kodni qaytarsangiz, avval davrli (chorak/yil/…) kurs va guruhlarni "Kalendar oy"ga qaytaring, aks holda eski kod ularning davr narxini har oy yozadi. Tez qaytarish uchun Vercel'ning oldingi deploy'iga qayting; eski commit'ni qayta build qilmang (`db push` yangi ustun/jadvalni tashlashga urinadi). Yozilgan `PERIOD` hisoblar va `job_runs` tarixi saqlanib qoladi.
+- **Phase 7:** sxema faqat qo'shimcha (`leads` ga ustunlar, 6 yangi jadval); eski kod ularga e'tibor bermaydi. Eski commit'ni qayta build qilmang (`db push` tashlashga urinadi): Vercel'ning oldingi deploy'iga qayting. Eslatma: eski kod lidni qattiq o'chiradi (arxiv yo'q) va bosqichlarni bilmaydi; `Lead.status` doim sinxron saqlanadi, shuning uchun eski kod to'g'ri ishlaydi.
