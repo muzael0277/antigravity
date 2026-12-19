@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Ban, History, Loader2, MinusCircle, Phone, Plus, Printer, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
+import { ArrowLeft, Ban, History, Loader2, MinusCircle, Phone, Play, Plus, Printer, Snowflake, Tag, Undo2, Wallet } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -129,14 +129,34 @@ type Dialog =
   | { type: 'price' }
   | null;
 
+/**
+ * Tashqaridan (o'quvchi profilining yuqoridagi amallar paneli) shu bo'limdagi oynani ochish buyrug'i.
+ * `n` har safar oshadi: bir xil buyruq qayta berilsa ham oyna qayta ochiladi.
+ */
+export interface BillingCommand {
+  type: 'pay' | 'freeze' | 'price' | 'resume';
+  n: number;
+}
+
 export default function StudentProfile({
   studentId,
   canManage,
   canEnterOpening = false,
+  embedded = false,
+  view = 'payments',
+  command = null,
+  onChanged,
 }: {
   studentId: string;
   canManage: boolean;
   canEnterOpening?: boolean;
+  /** Yangi o'quvchi profilining ichida: o'z sarlavhasi chizilmaydi, faqat `view` bo'limi ko'rsatiladi */
+  embedded?: boolean;
+  /** `payments`: balans, to'lovlar va hisoblar. `discounts`: guruh narxlari, muzlatish, shaxsiy narx va chegirma */
+  view?: 'payments' | 'discounts';
+  command?: BillingCommand | null;
+  /** Har bir muvaffaqiyatli o'zgarishdan keyin (profil sarlavhasidagi balansni yangilash uchun) */
+  onChanged?: () => void;
 }) {
   const [data, setData] = useState<Ledger | null>(null);
   const [loading, setLoading] = useState(true);
@@ -144,6 +164,9 @@ export default function StudentProfile({
   const [dialog, setDialog] = useState<Dialog>(null);
   const [cancelling, setCancelling] = useState<Ledger['charges'][number] | null>(null);
   const [unfreezing, setUnfreezing] = useState<Ledger['freezes'][number] | null>(null);
+  const [resuming, setResuming] = useState<Ledger['freezes'][number] | null>(null);
+  const [resumePick, setResumePick] = useState(false);
+  const [seenCommand, setSeenCommand] = useState(0);
   const [removingPrice, setRemovingPrice] = useState<Ledger['prices'][number] | null>(null);
   const [priceConfirm, setPriceConfirm] = useState<PriceConfirm | null>(null);
   const [paying, setPaying] = useState(false);
@@ -162,6 +185,15 @@ export default function StudentProfile({
 
   async function reload() {
     apply(await fetchJson<Ledger>(url));
+    onChanged?.();
+  }
+
+  // Tashqi buyruq (profil sarlavhasidagi tugmalar): React tavsiya etgan "render paytida holatni moslash" usuli
+  if (command && command.n !== seenCommand) {
+    setSeenCommand(command.n);
+    if (command.type === 'pay') setPaying(true);
+    else if (command.type === 'resume') setResumePick(true);
+    else setDialog({ type: command.type });
   }
 
   useEffect(() => {
@@ -206,7 +238,7 @@ export default function StudentProfile({
     return (
       <div className="bg-surface p-10 rounded-2xl border border-border text-center text-sm text-muted">
         O&apos;quvchi topilmadi.{' '}
-        <Link href="/dashboard/users" className="text-primary-ink hover:underline">
+        <Link href="/dashboard/students" className="text-primary-ink hover:underline">
           Ro&apos;yxatga qaytish
         </Link>
       </div>
@@ -235,86 +267,113 @@ export default function StudentProfile({
       base: data.enrollments.find((e) => e.group.id === v.groupId)?.pricing.basePrice,
     });
 
+  /** Hali tugamagan muzlatishlar: "davom ettirish" faqat shularga */
+  const activeFreezes = data.freezes.filter((f) => !f.cancelledAt && f.toDate >= today);
+
+  async function resumeFreezeOn(freezeId: string, date: string): Promise<string | void> {
+    const { ok, error } = await sendJson(url, 'POST', { action: 'resumeFreeze', freezeId, date });
+    if (!ok) return error;
+    await reload();
+  }
+
+  const showPayments = !embedded || view === 'payments';
+  const showDiscounts = !embedded || view === 'discounts';
+
+  const actionButtons = canManage && (
+    <div className="flex flex-wrap gap-2">
+      {showPayments && (
+        <button
+          type="button"
+          onClick={() => setPaying(true)}
+          className="px-4 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          To&apos;lov qabul qilish
+        </button>
+      )}
+      {showPayments && canEnterOpening && (
+        <button
+          type="button"
+          onClick={() => setDialog({ type: 'opening' })}
+          className="px-4 py-2 rounded-xl border border-danger-line bg-danger-soft text-danger-ink text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        >
+          <History className="w-4 h-4" />
+          Eski qarz qo&apos;shish
+        </button>
+      )}
+      {showPayments && (
+        <button
+          type="button"
+          onClick={() => setDialog({ type: 'manual' })}
+          className="px-4 py-2 rounded-xl bg-danger hover:bg-danger-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        >
+          <MinusCircle className="w-4 h-4" />
+          Balansdan yechish
+        </button>
+      )}
+      {showDiscounts && (
+        <button
+          type="button"
+          disabled={groupOptions.length === 0}
+          onClick={() => setDialog({ type: 'freeze' })}
+          className="px-4 py-2 rounded-xl border border-info-line bg-info-soft hover:bg-info-soft disabled:opacity-50 text-info-ink text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        >
+          <Snowflake className="w-4 h-4" />
+          Muzlatish
+        </button>
+      )}
+      {showDiscounts && (
+        <button
+          type="button"
+          disabled={groupOptions.length === 0}
+          onClick={() => setDialog({ type: 'price' })}
+          className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-2 disabled:opacity-50 text-fg-2 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+        >
+          <Tag className="w-4 h-4" />
+          Shaxsiy narx / chegirma
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <Link
-            href="/dashboard/users"
-            className="text-xs font-medium text-muted hover:text-fg inline-flex items-center gap-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
-            Foydalanuvchilar
-          </Link>
-          <h1 className="text-xl sm:text-2xl font-bold text-fg mt-1 flex flex-wrap items-center gap-2">
-            {student.fullName}
-            {negative ? (
-              <StatusPill tone="danger">Qarzdor</StatusPill>
-            ) : (
-              <StatusPill tone="success">Qarzi yo&apos;q</StatusPill>
-            )}
-          </h1>
-          <p className="text-sm text-muted mt-0.5 flex items-center gap-1.5">
-            {student.studentCode && (
-              <span className="mr-2 inline-flex px-1.5 py-0.5 rounded bg-surface-2 text-xs font-mono font-semibold text-fg-2">
-                ID: {student.studentCode}
-              </span>
-            )}
-            <Phone className="w-3.5 h-3.5" />
-            {student.phone || '—'}
-            {!student.isActive && <span className="ml-2 text-xs text-muted">(faol emas)</span>}
-          </p>
-        </div>
-        {canManage && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setPaying(true)}
-              className="px-4 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
+      {embedded ? (
+        actionButtons
+      ) : (
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div>
+            <Link
+              href="/dashboard/students"
+              className="text-xs font-medium text-muted hover:text-fg inline-flex items-center gap-1"
             >
-              <Plus className="w-4 h-4" />
-              To&apos;lov qabul qilish
-            </button>
-            {canEnterOpening && (
-              <button
-                type="button"
-                onClick={() => setDialog({ type: 'opening' })}
-                className="px-4 py-2 rounded-xl border border-danger-line bg-danger-soft text-danger-ink text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
-              >
-                <History className="w-4 h-4" />
-                Eski qarz qo&apos;shish
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setDialog({ type: 'manual' })}
-              className="px-4 py-2 rounded-xl bg-danger hover:bg-danger-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <MinusCircle className="w-4 h-4" />
-              Balansdan yechish
-            </button>
-            <button
-              type="button"
-              disabled={groupOptions.length === 0}
-              onClick={() => setDialog({ type: 'freeze' })}
-              className="px-4 py-2 rounded-xl border border-info-line bg-info-soft hover:bg-info-soft disabled:opacity-50 text-info-ink text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Snowflake className="w-4 h-4" />
-              Muzlatish
-            </button>
-            <button
-              type="button"
-              disabled={groupOptions.length === 0}
-              onClick={() => setDialog({ type: 'price' })}
-              className="px-4 py-2 rounded-xl border border-border bg-surface hover:bg-surface-2 disabled:opacity-50 text-fg-2 text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Tag className="w-4 h-4" />
-              Shaxsiy narx / chegirma
-            </button>
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden />
+              O&apos;quvchilar
+            </Link>
+            <h1 className="text-xl sm:text-2xl font-bold text-fg mt-1 flex flex-wrap items-center gap-2">
+              {student.fullName}
+              {negative ? (
+                <StatusPill tone="danger">Qarzdor</StatusPill>
+              ) : (
+                <StatusPill tone="success">Qarzi yo&apos;q</StatusPill>
+              )}
+            </h1>
+            <p className="text-sm text-muted mt-0.5 flex items-center gap-1.5">
+              {student.studentCode && (
+                <span className="mr-2 inline-flex px-1.5 py-0.5 rounded bg-surface-2 text-xs font-mono font-semibold text-fg-2">
+                  ID: {student.studentCode}
+                </span>
+              )}
+              <Phone className="w-3.5 h-3.5" />
+              {student.phone || '—'}
+              {!student.isActive && <span className="ml-2 text-xs text-muted">(faol emas)</span>}
+            </p>
           </div>
-        )}
-      </div>
+          {actionButtons}
+        </div>
+      )}
 
+      {showPayments && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div
           className={`p-5 rounded-2xl border shadow-sm ${
@@ -344,8 +403,10 @@ export default function StudentProfile({
           )}
         </div>
       </div>
+      )}
 
       {/* Guruhlar va narxlar */}
+      {showDiscounts && (
       <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
         <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">Guruhlar</h2>
         {data.enrollments.length === 0 ? (
@@ -381,7 +442,10 @@ export default function StudentProfile({
           </div>
         )}
       </section>
+      )}
 
+      {showPayments && (
+        <>
       {/* To'lovlar */}
       <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
         <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">
@@ -617,8 +681,10 @@ export default function StudentProfile({
           </table>
         </div>
       </section>
+        </>
+      )}
 
-      {(data.freezes.length > 0 || data.prices.length > 0) && (
+      {showDiscounts && (embedded || data.freezes.length > 0 || data.prices.length > 0) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <section className="bg-surface rounded-2xl border border-border shadow-sm overflow-hidden">
             <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">Muzlatishlar</h2>
@@ -641,9 +707,16 @@ export default function StudentProfile({
                       </p>
                     </div>
                     {canManage && !f.cancelledAt && (
-                      <IconButton label="Muzlatishni bekor qilish" tone="danger" onClick={() => setUnfreezing(f)}>
-                        <Ban className="w-4 h-4" />
-                      </IconButton>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {f.toDate >= today && (
+                          <IconButton label="Muzlatishni tugatish (davom ettirish)" tone="success" onClick={() => setResuming(f)}>
+                            <Play className="w-4 h-4" />
+                          </IconButton>
+                        )}
+                        <IconButton label="Muzlatishni bekor qilish" tone="danger" onClick={() => setUnfreezing(f)}>
+                          <Ban className="w-4 h-4" />
+                        </IconButton>
+                      </div>
                     )}
                   </div>
                 ))}
@@ -804,6 +877,64 @@ export default function StudentProfile({
       />
 
       <PriceConfirmDialog confirm={priceConfirm} onClose={() => setPriceConfirm(null)} />
+
+      <FormModal
+        open={resumePick}
+        title="Muzlatishni davom ettirish"
+        submitLabel="Davom ettirish"
+        onClose={() => setResumePick(false)}
+        onSubmit={async (v: FormValues) => {
+          const picked = data.freezes.find((f) => f.id === v.freezeId);
+          if (!picked) return 'Muzlatishni tanlang';
+          const error = await resumeFreezeOn(picked.id, v.date);
+          if (error) return error;
+          setResumePick(false);
+        }}
+        initial={{ freezeId: activeFreezes[0]?.id || '', date: today }}
+        fields={[
+          {
+            name: 'freezeId',
+            label: 'Muzlatish',
+            type: 'select',
+            required: true,
+            full: true,
+            options: activeFreezes.length
+              ? activeFreezes.map((f) => ({ value: f.id, label: `${f.group.name}: ${f.fromDate} — ${f.toDate}` }))
+              : [{ value: '', label: "Faol muzlatish yo'q" }],
+          },
+          {
+            name: 'date',
+            label: 'Davom ettirish sanasi',
+            type: 'date',
+            required: true,
+            hint: "O'tgan muzlatilgan kunlar muzlatilgan bo'lib qoladi, shu sanadan boshlab darslar yana hisoblanadi.",
+          },
+        ]}
+      />
+
+      <FormModal
+        open={!!resuming}
+        title="Muzlatishni davom ettirish"
+        submitLabel="Davom ettirish"
+        onClose={() => setResuming(null)}
+        onSubmit={async (v: FormValues) => {
+          if (!resuming) return;
+          const error = await resumeFreezeOn(resuming.id, v.date);
+          if (error) return error;
+          setResuming(null);
+        }}
+        initial={{ date: today }}
+        fields={[
+          {
+            name: 'date',
+            label: `${resuming?.group.name ?? ''}: ${resuming?.fromDate ?? ''} — ${resuming?.toDate ?? ''}`,
+            type: 'date',
+            required: true,
+            full: true,
+            hint: "O'tgan muzlatilgan kunlar muzlatilgan bo'lib qoladi, shu sanadan boshlab darslar yana hisoblanadi.",
+          },
+        ]}
+      />
 
       <PaymentModal
         open={paying}

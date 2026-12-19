@@ -664,7 +664,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                       >
                         {canManage ? (
                           <Link
-                            href={`/dashboard/users/${item.student.id}`}
+                            href={`/dashboard/students/${item.student.id}`}
                             className="font-medium text-fg hover:text-primary-ink hover:underline"
                           >
                             {item.student.fullName}

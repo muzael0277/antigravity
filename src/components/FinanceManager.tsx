@@ -467,7 +467,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                       <tr key={p.id} className={voided ? 'opacity-60' : ''}>
                         <td className="px-5 py-3 font-medium text-fg">
                           <Link
-                            href={`/dashboard/users/${p.student.id}`}
+                            href={`/dashboard/students/${p.student.id}?tab=payments`}
                             className="hover:text-primary-ink hover:underline"
                           >
                             {p.student.fullName}
@@ -607,7 +607,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                     <tr key={d.id}>
                       <td className="px-5 py-3 font-medium text-fg">
                         <Link
-                          href={`/dashboard/users/${d.id}`}
+                          href={`/dashboard/students/${d.id}?tab=payments`}
                           className="hover:text-primary-ink hover:underline"
                         >
                           {d.fullName}

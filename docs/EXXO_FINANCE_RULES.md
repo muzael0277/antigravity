@@ -117,6 +117,16 @@ UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_l
 ```
 (ma'no yo'qoladi: "Uzum"/maxsus usul o'rniga `TRANSFER`, nom `method_label` da qoladi). Eski commit'ni qayta build qilish (`prisma db push`) yangi ustun va jadvallarni tashlashga urinadi va ma'lumot bo'lsa rad etadi, shuning uchun tez qaytarishda Vercel'ning oldingi deploy'iga qaytish ishlatiladi (qayta build yo'q).
 
+### 5b. A'zolikni davom ettirish va o'quvchi amallari (Phase 3)
+
+**Davom ettirish (`resumeFreeze`).** `POST /api/students/{id}/billing`, `action: "resumeFreeze"`, `freezeId`, `date?` (standart bugun; ruxsat `finance: tahrirlash`). Muzlatish `date` dan oldingi kunda tugaydi (`toDate = date − 1`), o'tgan muzlatilgan kunlar muzlatilgan holda qoladi. `date <= fromDate` bo'lsa muzlatish butunlay bekor qilinadi (`cancelFreeze` bilan bir xil natija). `date > toDate` bo'lsa 409 (allaqachon tugagan), bekor qilingan muzlatish 404. Hisoblar mavjud deklarativ `reconcileCharge` bilan qayta hisoblanadi: joriy faol muzlatishlardan kerakli qaytarish chiqariladi va faqat farq yoziladi (idempotent), shuning uchun muzlatish yaratib bekor qilsangiz balans avvalgi holatiga teng bo'ladi (integratsiya testida tekshirilgan). Tarix qayta yozilmaydi: tuzatishlar yangi `ChargeRefund` yozuvlari.
+
+**Filialga ko'chirish moliyaviy tarixni o'zgartirmaydi.** O'quvchining asosiy filiali o'zgaradi; guruh a'zoligi, hisoblar va to'lovlar o'z filialini saqlaydi. Boshqa filial guruhlarida bo'lsa 409 `needsConfirm` va tasdiq so'raladi.
+
+**Arxivlash moliyaviy yozuvlarni o'chirmaydi.** Guruhlardan chiqarish mavjud `leaveGroup` orqali (hisoblar to'g'rilanadi), to'lovlar va hisoblar tarixi saqlanadi, balans ko'rinishda qoladi. Arxivdagi o'quvchi guruhga qo'shilmaydi (409), avval tiklash kerak.
+
+**Qidiruv.** `searchPaymentStudents`: telefon bo'yicha qidiruv faqat so'rovda kamida 3 ta raqam bo'lsa yoki so'rov butunlay raqamdan iborat bo'lsa ishlaydi (ismdagi bitta raqam telefon raqamlariga tasodifan mos kelmasin).
+
 ## 6. Hisobotlar: kassa va hisoblangan foyda (Phase 1)
 
 Ikkalasi alohida ko'rsatiladi va hech qachon aralashtirilmaydi.

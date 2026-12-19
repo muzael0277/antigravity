@@ -5,6 +5,7 @@ import { can, getAccess, type Action } from '@/lib/permissions';
 import { canWriteAny } from '@/lib/access-core';
 import { audit } from '@/lib/audit';
 import { isYmd } from '@/lib/billing';
+import { isCalendarYmd } from '@/lib/student-profile';
 import { effectivePricingView, personalPriceWarning } from '@/lib/pricing-rules';
 import { priceConfirmResponse } from '@/lib/price-guard';
 import { parseDebtAmount, parseDebtDate } from '@/lib/opening-debt';
@@ -14,6 +15,7 @@ import {
   cancelCharge,
   cancelFreeze,
   createFreeze,
+  resumeFreeze,
   createOpeningDebts,
   getStudentLedger,
   manualCharge,
@@ -51,6 +53,7 @@ const ACTION_RIGHT: Record<string, Action> = {
   refundPayment: 'archive',
   freeze: 'edit',
   cancelFreeze: 'edit',
+  resumeFreeze: 'edit',
   setPrice: 'edit',
   removePrice: 'edit',
 };
@@ -64,6 +67,7 @@ const ACTION_RIGHT: Record<string, Action> = {
  *   (amount bo'sh = qolgan qismi to'liq; qaytarish alohida yozuv va chek bilan saqlanadi)
  * - freeze: { groupId, fromDate, toDate, reason? }
  * - cancelFreeze: { freezeId }
+ * - resumeFreeze: { freezeId, date? } — muzlatishni `date` (standart: bugun) dan tugatish; o'tgan kunlar muzlatilgan qoladi
  * - setPrice: { groupId, mode: PRICE|PERCENT|AMOUNT, value, validFrom?, validTo?, note? }
  * - removePrice: { priceId }
  */
@@ -264,6 +268,31 @@ export async function POST(
           after: { cancelledAt: new Date() },
         });
         return NextResponse.json({ ok: true });
+      }
+      case 'resumeFreeze': {
+        const freezeId = String(body.freezeId || '');
+        if (body.date !== undefined && body.date !== null && body.date !== '' && !isCalendarYmd(body.date)) {
+          return NextResponse.json({ error: "Davom ettirish sanasini to'g'ri kiriting" }, { status: 400 });
+        }
+        const resumeDate = body.date ? String(body.date) : todayYmd();
+        const owned = await prisma.groupFreeze.findFirst({
+          where: { id: freezeId, centerId, studentId },
+          select: { id: true, fromDate: true, toDate: true, cancelledAt: true },
+        });
+        if (!owned) return NextResponse.json({ error: 'Muzlatish topilmadi' }, { status: 404 });
+        const result = await resumeFreeze(centerId, freezeId, resumeDate, user.id);
+        audit(user, {
+          section: 'finance',
+          action: result.cancelled ? 'CANCEL' : 'UPDATE',
+          entityType: 'GroupFreeze',
+          entityId: freezeId,
+          summary: result.cancelled
+            ? `Muzlatish bekor qilindi (davom ettirish): ${student.fullName}, ${owned.fromDate} — ${owned.toDate}`
+            : `Muzlatish tugatildi (davom ettirish ${resumeDate}): ${student.fullName}, ${owned.fromDate} — ${result.newTo}`,
+          before: { toDate: owned.toDate },
+          after: result.cancelled ? { cancelledAt: new Date() } : { toDate: result.newTo },
+        });
+        return NextResponse.json({ ok: true, cancelled: result.cancelled, toDate: result.newTo });
       }
       case 'setPrice': {
         const groupId = String(body.groupId || '');

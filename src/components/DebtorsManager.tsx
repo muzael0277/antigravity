@@ -233,7 +233,7 @@ export default function DebtorsManager({ canManage, canImport = false }: { canMa
                 {rows.map((r) => (
                   <tr key={r.id} className={r.isActive ? '' : 'opacity-60'}>
                     <td className="px-5 py-3 font-medium text-fg">
-                      <Link href={`/dashboard/users/${r.id}`} className="hover:text-primary-ink hover:underline">
+                      <Link href={`/dashboard/students/${r.id}?tab=payments`} className="hover:text-primary-ink hover:underline">
                         {r.fullName}
                       </Link>
                       {r.studentCode && (

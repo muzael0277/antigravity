@@ -78,6 +78,15 @@ enum PricingType {
   PACKAGE // Paket: N ta dars uchun narx
 }
 
+// O'quvchining akademik holati (O'quvchilar bo'limi). Hisob faolligidan (users.is_active) MUSTAQIL:
+// arxivlash yoki bitirish tizimga kirish huquqiga ta'sir qilmaydi, kirishni faqat is_active boshqaradi.
+enum StudentStatus {
+  ACTIVE // O'qiydi (guruhli yoki guruhsiz)
+  TRIAL // Sinov davrida
+  GRADUATED // Bitirgan
+  ARCHIVED // Arxivlangan
+}
+
 // O'quv markazi (Asosiy tenant)
 model Center {
   id        String   @id @default(cuid())
@@ -169,6 +178,10 @@ model Center {
   subscriptionInvoices  SubscriptionInvoice[]
   businessConnections   TelegramBusinessConnection[]
   agentChats            AgentChat[]
+  studentGuardians      StudentGuardian[]
+  studentNotes          StudentNote[]
+  studentDocuments      StudentDocument[]
+  customFieldDefs       CustomFieldDef[]
 
   @@map("centers")
 }
@@ -249,9 +262,30 @@ model User {
   customRole            CustomRole?            @relation(fields: [customRoleId], references: [id], onDelete: SetNull)
   studentCode           String?                @map("student_code") // O'quvchi ID: markaz bosh harflari + tasodifiy raqam (GL4821)
 
+  // O'quvchi profili (faqat STUDENT uchun to'ldiriladi). Hammasi ixtiyoriy yoki standart qiymatli:
+  // mavjud yozuvlarga ta'sir qilmaydi.
+  gender          String? // MALE | FEMALE
+  phone2          String? // qo'shimcha telefon (kirish uchun emas, unique emas)
+  address         String?
+  school          String?
+  gradeLevel      String?       @map("grade_level") // sinf yoki kurs, masalan "7-sinf"
+  shift           String? // MORNING | AFTERNOON | EVENING
+  registeredOn    String?       @map("registered_on") // YYYY-MM-DD; bo'sh bo'lsa yaratilgan sana ko'rsatiladi
+  photoPath       String?       @map("photo_path") // db:<StoredFile id>
+  studentStatus   StudentStatus @default(ACTIVE) @map("student_status")
+  statusChangedAt DateTime?     @map("status_changed_at")
+  statusReason    String?       @map("status_reason")
+  tags            String[]      @default([])
+  customFields    Json?         @map("custom_fields") // { [CustomFieldDef.key]: qiymat }
+
+  guardians StudentGuardian[]
+  notes     StudentNote[]
+  documents StudentDocument[]
+
   @@index([centerId])
   @@index([branchId])
   @@index([centerId, studentCode])
+  @@index([centerId, role, studentStatus])
   @@map("users")
 }
 
@@ -1383,6 +1417,101 @@ model AgentChat {
   @@unique([centerId, source, chatId])
   @@index([centerId, lastMessageAt])
   @@map("agent_chats")
+}
+
+// ---------------------------------------------------------------------------
+// O'quvchilar bo'limi (3-bosqich)
+// ---------------------------------------------------------------------------
+
+/// O'quvchining ota-onasi / vasiysi kontakti (bir o'quvchida bir nechta bo'lishi mumkin).
+/// Bu kontakt yozuvi: tizimga kirish hisobi (PARENT foydalanuvchi) `ParentStudent` orqali bog'lanadi.
+model StudentGuardian {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  studentId String   @map("student_id")
+  fullName  String   @map("full_name")
+  relation  String   @default("OTHER") // FATHER | MOTHER | GRANDPARENT | SIBLING | GUARDIAN | OTHER
+  phone     String?
+  phone2    String?
+  workplace String?
+  isPrimary Boolean  @default(false) @map("is_primary") // asosiy aloqa shaxsi
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId])
+  @@map("student_guardians")
+}
+
+/// O'quvchi bo'yicha ichki izohlar (qarz izohlari `DebtorNote`da alohida)
+model StudentNote {
+  id         String   @id @default(cuid())
+  centerId   String   @map("center_id")
+  studentId  String   @map("student_id")
+  authorId   String?  @map("author_id")
+  authorName String?  @map("author_name") // yozilgan paytdagi ism (xodim keyin o'chsa ham tarix tushunarli)
+  text       String
+  pinned     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId, createdAt])
+  @@map("student_notes")
+}
+
+/// Markaz belgilagan qo'shimcha maydonlar. Qiymatlar `users.custom_fields` JSON'ida shu `key` bilan saqlanadi.
+/// Maydon o'chirilmaydi, faqat o'chirib qo'yiladi (`isActive = false`): eski qiymatlar saqlanib qoladi.
+model CustomFieldDef {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  entity    String   @default("STUDENT") // hozircha faqat STUDENT
+  key       String // barqaror kalit (a-z, 0-9, _), yaratilgandan keyin o'zgarmaydi
+  label     String
+  type      String   @default("TEXT") // TEXT | NUMBER | DATE | SELECT
+  options   String[] @default([]) // SELECT uchun variantlar
+  required  Boolean  @default(false)
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, entity, key])
+  @@index([centerId, entity])
+  @@map("custom_field_defs")
+}
+
+/// O'quvchi hujjatlari: yuklangan fayllar (pasport, sertifikat) va tizim yaratgan hujjatlar (shartnoma).
+/// Yaratilgan hujjat matni (`content`) o'sha paytdagi nusxa: keyin ma'lumot o'zgarsa ham hujjat o'zgarmaydi.
+model StudentDocument {
+  id            String   @id @default(cuid())
+  centerId      String   @map("center_id")
+  studentId     String   @map("student_id")
+  kind          String // CONTRACT | PASSPORT | CERTIFICATE | OTHER
+  title         String
+  number        String? // CONTRACT: markaz bo'yicha ketma-ket raqam (SH-2026-0001)
+  content       String? // yaratilgan hujjat matni (shartnoma)
+  filePath      String?  @map("file_path") // db:<StoredFile id> (yuklangan fayl)
+  fileName      String?  @map("file_name")
+  fileSize      Int?     @map("file_size")
+  mimeType      String?  @map("mime_type")
+  createdById   String?  @map("created_by_id")
+  createdByName String?  @map("created_by_name")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, number])
+  @@index([centerId, studentId, createdAt])
+  @@map("student_documents")
 }
 
 // Platforma egasi amallari tarixi (markaz o'chirilsa ham saqlanadi, shuning uchun FK yo'q)

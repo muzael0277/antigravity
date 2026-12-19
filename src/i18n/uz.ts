@@ -56,6 +56,7 @@ export const uz = {
   },
   nav: {
     dashboard: 'Bosh sahifa',
+    students: "O'quvchilar",
     users: 'Jamoa va Foydalanuvchilar',
     branches: 'Filiallar',
     courses: 'Kurslar va Xonalar',
