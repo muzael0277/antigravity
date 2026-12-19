@@ -17,6 +17,7 @@ import { parseDays } from '@/lib/schedule';
 import { localDateString, tashkentNow } from '@/lib/dates';
 import * as B from '@/lib/billing';
 import { OPENING_DEFAULT_COMMENT, OPENING_KIND } from '@/lib/opening-debt';
+import { affectsTuitionBalance } from '@/lib/payment-rules';
 
 export type ChargeSource = 'ENROLL' | 'CRON' | 'BUTTON' | 'ATTENDANCE' | 'MANUAL' | 'IMPORT';
 
@@ -802,11 +803,15 @@ export async function getBalances(
   const studentFilter = studentIds ? { studentId: { in: studentIds } } : {};
 
   const [pays, charges, refunds] = await Promise.all([
+    // Faqat bekor qilinmagan "o'qish to'lovi" balansga kiradi: ro'yxatdan o'tish, kitob, imtihon kabi
+    // to'lovlar kirim hisoblanadi, lekin o'qish qarzini yopmaydi (eski yozuvlar standart bo'yicha o'qish to'lovi)
     prisma.payment.groupBy({
       by: ['studentId'],
       where: {
         centerId,
         ...studentFilter,
+        voidedAt: null,
+        purpose: 'TUITION',
         OR: [{ paidAt: { gte: start } }, { forMonth: { gte: startMonth } }],
       },
       _sum: { amount: true, discount: true, refundedAmount: true },
@@ -925,7 +930,7 @@ export async function listDebtors(
     prisma.debtorNote.findMany({ where: { centerId, studentId: { in: debtorIds } } }),
     prisma.payment.groupBy({
       by: ['studentId'],
-      where: { centerId, studentId: { in: debtorIds } },
+      where: { centerId, studentId: { in: debtorIds }, voidedAt: null },
       _max: { paidAt: true },
     }),
     openingDebtAmounts(centerId, debtorIds),
@@ -974,10 +979,18 @@ export async function getStudentLedger(centerId: string, studentId: string) {
   const today = todayYmd();
 
   const [payments, charges, enrollments, freezes, prices, balance] = await Promise.all([
+    // Bekor qilingan to'lovlar ham ko'rinadi (belgi bilan): moliyaviy tarix yo'qolmaydi
     prisma.payment.findMany({
       where: { centerId, studentId },
-      orderBy: { paidAt: 'desc' },
+      orderBy: [{ paidAt: 'desc' }, { batchSeq: 'asc' }],
       take: 200,
+      include: {
+        group: { select: { id: true, name: true } },
+        refunds: {
+          orderBy: { createdAt: 'asc' },
+          include: { receipts: { select: { id: true, number: true }, take: 1 } },
+        },
+      },
     }),
     prisma.charge.findMany({
       where: { centerId, studentId },
@@ -1021,7 +1034,7 @@ export async function getStudentLedger(centerId: string, studentId: string) {
     billingStartedAt: start,
     payments: payments.map((p) => ({
       ...p,
-      countsToBalance: B.paymentCounts(p, start),
+      countsToBalance: affectsTuitionBalance(p) && B.paymentCounts(p, start),
     })),
     charges: charges.map((c) => ({
       ...c,
@@ -1110,33 +1123,6 @@ export async function cancelCharge(centerId: string, chargeId: string, actorId: 
     },
   });
   if (count === 0) throw new BillingError('Faol hisob topilmadi', 404);
-}
-
-/** To'lovni qaytarish (qisman yoki to'liq). Yozuv o'chirilmaydi. */
-export async function refundPayment(params: {
-  centerId: string;
-  paymentId: string;
-  amount: number | null;
-  note: string | null;
-}) {
-  const payment = await prisma.payment.findFirst({
-    where: { id: params.paymentId, centerId: params.centerId },
-  });
-  if (!payment) throw new BillingError("To'lov topilmadi", 404);
-  const left = payment.amount - payment.refundedAmount;
-  if (left <= 0) throw new BillingError("Bu to'lov allaqachon to'liq qaytarilgan", 409);
-  const amount = params.amount ?? left;
-  if (amount <= 0 || amount > left) {
-    throw new BillingError(`Qaytarish summasi 1 dan ${left.toLocaleString('ru-RU')} gacha bo'lishi kerak`);
-  }
-  return prisma.payment.update({
-    where: { id: payment.id },
-    data: {
-      refundedAmount: payment.refundedAmount + amount,
-      refundedAt: new Date(),
-      refundNote: params.note ?? payment.refundNote,
-    },
-  });
 }
 
 // ---------------------------------------------------------------------------

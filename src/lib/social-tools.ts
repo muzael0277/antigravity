@@ -1,4 +1,5 @@
 import { getBalance } from '@/lib/billing-service';
+import { methodDisplay, purposeDisplay } from '@/lib/payment-methods';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
@@ -243,10 +244,18 @@ async function studentAssignments(centerId: string, studentId: string) {
 async function studentPayments(centerId: string, studentId: string) {
   const [payments, enrolled, bal] = await Promise.all([
     prisma.payment.findMany({
-      where: { centerId, studentId },
+      where: { centerId, studentId, voidedAt: null },
       orderBy: { paidAt: 'desc' },
       take: 12,
-      select: { amount: true, discount: true, forMonth: true, method: true, paidAt: true },
+      select: {
+        amount: true,
+        discount: true,
+        forMonth: true,
+        method: true,
+        methodLabel: true,
+        purpose: true,
+        paidAt: true,
+      },
     }),
     prisma.groupStudent.findMany({
       where: { centerId, studentId },
@@ -267,7 +276,9 @@ async function studentPayments(centerId: string, studentId: string) {
       oy: p.forMonth,
       summa: p.amount,
       chegirma: p.discount,
-      usul: p.method,
+      usul: methodDisplay(p.method, p.methodLabel),
+      // Faqat o'qish haqini yopuvchi to'lovlar balansni oshiradi (ro'yxatdan o'tish, kitob va h.k. emas)
+      maqsad: purposeDisplay(p.purpose),
       sana: p.paidAt.toISOString().slice(0, 10),
     })),
   };
@@ -426,13 +437,18 @@ async function financeSummary(centerId: string) {
   const month = localMonthString(tashkentNow());
   const { start, end } = monthRangeUtc(month);
   const [inc, exp, students] = await Promise.all([
-    prisma.payment.aggregate({ where: { centerId, forMonth: month }, _sum: { amount: true }, _count: true }),
+    // Bekor qilingan to'lovlar hisobga kirmaydi; qaytarilgan summa tushumdan ayriladi (boshqaruv paneli bilan bir xil)
+    prisma.payment.aggregate({
+      where: { centerId, forMonth: month, voidedAt: null },
+      _sum: { amount: true, refundedAmount: true },
+      _count: true,
+    }),
     prisma.expense.aggregate({ where: { centerId, spentAt: { gte: start, lt: end } }, _sum: { amount: true } }),
     prisma.user.count({ where: { centerId, role: 'STUDENT', isActive: true } }),
   ]);
   return {
     oy: month,
-    tushum: inc._sum.amount ?? 0,
+    tushum: (inc._sum.amount ?? 0) - (inc._sum.refundedAmount ?? 0),
     tolovlar_soni: inc._count,
     xarajat: exp._sum.amount ?? 0,
     faol_oquvchilar: students,
@@ -441,17 +457,24 @@ async function financeSummary(centerId: string) {
 
 async function recentPayments(centerId: string) {
   const rows = await prisma.payment.findMany({
-    where: { centerId },
+    where: { centerId, voidedAt: null },
     orderBy: { paidAt: 'desc' },
     take: LIMIT,
-    select: { amount: true, forMonth: true, method: true, paidAt: true, student: { select: { fullName: true } } },
+    select: {
+      amount: true,
+      forMonth: true,
+      method: true,
+      methodLabel: true,
+      paidAt: true,
+      student: { select: { fullName: true } },
+    },
   });
   return {
     tolovlar: rows.map((r) => ({
       oquvchi: r.student.fullName,
       summa: r.amount,
       oy: r.forMonth,
-      usul: r.method,
+      usul: methodDisplay(r.method, r.methodLabel),
       sana: r.paidAt.toISOString().slice(0, 10),
     })),
   };

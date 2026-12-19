@@ -7,6 +7,8 @@ export interface PrintableReceipt {
   printCount: number;
   refundedAmount: number;
   paymentDeleted: boolean;
+  /** To'lov bekor qilingan (yozuv saqlanadi): chekda banner chiqadi */
+  voided?: boolean;
 }
 
 const AUTO_KEY = 'lxcrm.autoReceipt';
@@ -65,9 +67,23 @@ export async function printReceipt(r: PrintableReceipt): Promise<void> {
       copy: r.printCount > 0,
       refundedAmount: r.refundedAmount,
       paymentDeleted: r.paymentDeleted,
+      voided: r.voided,
     })
   );
   await fetch(`/api/receipts/${r.id}`, { method: 'POST' }).catch(() => undefined);
+}
+
+/** Qaytarish bo'yicha chekni olib (kerak bo'lsa yaratib) chop etadi */
+export async function printReceiptForRefund(refundId: string): Promise<string | null> {
+  const res = await fetch('/api/receipts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refundId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.receipt) return data.error || "Qaytarish chekini chiqarib bo'lmadi";
+  await printReceipt(data.receipt);
+  return null;
 }
 
 /** To'lov bo'yicha chekni olib (kerak bo'lsa yaratib) chop etadi */

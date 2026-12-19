@@ -5,7 +5,8 @@
  *  - PUL OQIMI (kassa): pul haqiqatan kirgan/chiqqan kun bo'yicha (to'lov `paidAt`, qaytarish `refundedAt`,
  *    xarajat `spentAt`). Chegirma pul emas, shuning uchun kassaga kirmaydi.
  *  - HISOB-KITOB (buxgalteriya): xizmat davri bo'yicha (hisob `period`, oylik `salaryMonth`).
- *    Daromad = faol hisoblar − qaytarilganlar − berilgan chegirmalar. Eski qarzlar (OPENING) bu oy
+ *    Daromad = faol hisoblar − qaytarilganlar − berilgan chegirmalar + o'qish to'lovi bo'lmagan kirimlar
+ *    (ro'yxatdan o'tish, kitob, imtihon: hisobsiz, to'langan oyda). Eski qarzlar (OPENING) bu oy
  *    daromadi emas: ular oldingi davrlardan o'tgan debitorlik.
  * `reconcile()` ikkalasi orasidagi farqni sabablar bo'yicha yig'indisi aniq tenglashadigan ko'prik bilan ko'rsatadi.
  *
@@ -13,6 +14,13 @@
  */
 import { monthOf, tashkentYmd } from './billing.ts';
 import { OPENING_KIND } from './opening-debt.ts';
+import { creditsTuition } from './payment-methods.ts';
+
+/** To'lovdan aniq (alohida yozilgan) qaytarish: summa va qaytarilgan vaqt */
+export interface ReportRefund {
+  amount: number;
+  at: Date;
+}
 
 export interface ReportPayment {
   amount: number;
@@ -21,6 +29,26 @@ export interface ReportPayment {
   paidAt: Date;
   refundedAmount: number;
   refundedAt: Date | null;
+  /** To'lov maqsadi. Yo'q yoki TUITION — o'qish to'lovi (eski yozuvlar shunday hisoblanadi) */
+  purpose?: string | null;
+  /**
+   * Aniq qaytarishlar (PaymentRefund). Bo'lmasa (eski ma'lumot) — qaytarish to'lov darajasida:
+   * `refundedAmount` oxirgi qaytarish sanasi `refundedAt` bilan hisoblanadi.
+   */
+  refunds?: ReportRefund[];
+}
+
+/**
+ * To'lovning qaytarish hodisalari: aniq yozuvlar + eski (yozuvsiz) qoldiq.
+ * Qoldiq = `refundedAmount` − aniq yozuvlar yig'indisi; u `refundedAt` sanasi bilan hisoblanadi.
+ * Aniq yozuvlar bo'lmasa, natija eski qoidaga teng: bitta hodisa (`refundedAmount`, `refundedAt`).
+ */
+export function refundEvents(p: Pick<ReportPayment, 'refundedAmount' | 'refundedAt' | 'refunds'>): ReportRefund[] {
+  const events: ReportRefund[] = (p.refunds ?? []).filter((r) => r.amount > 0);
+  const exact = events.reduce((s, r) => s + r.amount, 0);
+  const legacy = p.refundedAmount - exact;
+  if (legacy > 0 && p.refundedAt) events.push({ amount: legacy, at: p.refundedAt });
+  return events;
 }
 
 export interface ReportCharge {
@@ -84,9 +112,9 @@ export function cashFlowForMonth(month: string, payments: ReportPayment[], expen
       paymentCount++;
       add(cashInByMethod, p.method, p.amount);
     }
-    // Eski ma'lumotda qaytarish to'lov darajasida jamlanadi va oxirgi qaytarish sanasi bilan yoziladi
-    if (p.refundedAmount > 0 && p.refundedAt && monthOfDate(p.refundedAt) === month) {
-      refundsOut += p.refundedAmount;
+    // Aniq qaytarishlar o'z sanasi bilan; eski ma'lumotda to'lov darajasidagi qoldiq oxirgi qaytarish sanasi bilan
+    for (const r of refundEvents(p)) {
+      if (monthOfDate(r.at) === month) refundsOut += r.amount;
     }
   }
   for (const e of expenses) {
@@ -133,7 +161,12 @@ export interface Accrual {
   chargedNet: number;
   /** Oyda berilgan chegirmalar (to'lov paytida) */
   discounts: number;
-  /** chargedNet − discounts */
+  /**
+   * O'qish to'lovi bo'lmagan kirimlar (ro'yxatdan o'tish, kitob, imtihon...): to'langan oyda daromad,
+   * qaytarilgani qaytarilgan oyda ayriladi. Ular uchun hisob (Charge) yo'q, shuning uchun alohida qator.
+   */
+  otherIncome: number;
+  /** chargedNet − discounts + otherIncome */
   netRevenue: number;
   /** Oyga tegishli xarajatlar (oyliklar ish haqi oyi bo'yicha) */
   expenses: number;
@@ -163,8 +196,14 @@ export function accrualForMonth(
     chargeRefunds += c.refundedSum;
   }
   let discounts = 0;
+  let otherIncome = 0;
   for (const p of payments) {
     if (monthOfDate(p.paidAt) === month) discounts += p.discount;
+    if (creditsTuition(p.purpose)) continue;
+    if (monthOfDate(p.paidAt) === month) otherIncome += p.amount;
+    for (const r of refundEvents(p)) {
+      if (monthOfDate(r.at) === month) otherIncome -= r.amount;
+    }
   }
   let expenseTotal = 0;
   const expensesByCategory: Record<string, number> = {};
@@ -175,12 +214,13 @@ export function accrualForMonth(
     }
   }
   const chargedNet = charged - chargeRefunds;
-  const netRevenue = chargedNet - discounts;
+  const netRevenue = chargedNet - discounts + otherIncome;
   return {
     charged,
     chargeRefunds,
     chargedNet,
     discounts,
+    otherIncome,
     netRevenue,
     expenses: expenseTotal,
     profit: netRevenue - expenseTotal,

@@ -1,20 +1,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { PaymentMethod } from '@prisma/client';
 import {
   AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
+  Ban,
   Loader2,
   Plus,
   Printer,
+  Undo2,
   Wallet,
 } from 'lucide-react';
 import { fetchJson, sendJson } from '@/lib/fetch-json';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
-import RowActions from '@/components/ui/RowActions';
+import RowActions, { IconButton } from '@/components/ui/RowActions';
 import FormModal, { type FormValues } from '@/components/ui/FormModal';
+import { Badge } from '@/components/ui/Badge';
 import { localMonthString } from '@/lib/dates';
 import ExcelTools from '@/components/ExcelTools';
 import RunChargesButton from '@/components/RunChargesButton';
@@ -25,17 +27,40 @@ import Tabs, { tabId, tabPanelId } from '@/components/ui/Tabs';
 import StatCard from '@/components/ui/StatCard';
 import ReceiptsPanel from '@/components/ReceiptsPanel';
 import FinanceReport from '@/components/FinanceReport';
-import { getAutoReceipt, printReceipt, printReceiptForPayment } from '@/lib/receipt-print';
+import PaymentModal from '@/components/PaymentModal';
+import {
+  RefundPaymentModal,
+  VoidPaymentModal,
+  type PaymentActionTarget,
+} from '@/components/PaymentActionModals';
+import { METHOD_LABELS, creditsTuition, methodDisplay, purposeDisplay } from '@/lib/payment-methods';
+import { printReceiptForPayment, printReceiptForRefund } from '@/lib/receipt-print';
+
+interface RefundRow {
+  id: string;
+  amount: number;
+  reason: string | null;
+  createdAt: string;
+}
 
 interface PaymentRow {
   id: string;
   amount: number;
   discount: number;
-  method: PaymentMethod;
+  discountReason?: string | null;
+  method: string;
+  methodLabel?: string | null;
+  purpose?: string | null;
   forMonth: string;
   paidAt: string;
   notes?: string | null;
   refundedAmount?: number;
+  /** Bo'lingan to'lov (bir nechta usul) qatorlari bir xil batchId ga ega */
+  batchId?: string | null;
+  voidedAt?: string | null;
+  voidReason?: string | null;
+  group?: { id: string; name: string } | null;
+  refunds?: RefundRow[];
   student: { id: string; fullName: string };
 }
 
@@ -60,20 +85,28 @@ interface SimplePerson {
   fullName: string;
 }
 
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  CASH: 'Naqd',
-  CARD: 'Karta',
-  PAYME: 'Payme',
-  CLICK: 'Click',
-  TRANSFER: "O'tkazma",
-};
-
 const CATEGORY_LABELS: Record<string, string> = {
   SALARY: 'Ish haqi',
   RENT: 'Ijara',
   MARKETING: 'Marketing',
   OTHER: 'Boshqa',
 };
+
+const fmt = (n: number) => n.toLocaleString('ru-RU');
+
+function actionTarget(p: PaymentRow): PaymentActionTarget {
+  return {
+    id: p.id,
+    studentId: p.student.id,
+    studentName: p.student.fullName,
+    amount: p.amount,
+    refundedAmount: p.refundedAmount ?? 0,
+    method: p.method,
+    methodLabel: p.methodLabel,
+    purpose: p.purpose,
+    split: !!p.batchId,
+  };
+}
 
 export default function FinanceManager({ canManage }: { canManage: boolean }) {
   const [month, setMonth] = useState(() => localMonthString());
@@ -87,7 +120,6 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [debtors, setDebtors] = useState<DebtorRow[]>([]);
-  const [students, setStudents] = useState<SimplePerson[]>([]);
   const [teachers, setTeachers] = useState<SimplePerson[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -97,12 +129,8 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [saving, setSaving] = useState(false);
-
-  // Payment form state
-  const [studentId, setStudentId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [discount, setDiscount] = useState('0');
-  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [refunding, setRefunding] = useState<PaymentActionTarget | null>(null);
+  const [voiding, setVoiding] = useState<PaymentActionTarget | null>(null);
 
   // Expense form state
   const [expTitle, setExpTitle] = useState('');
@@ -117,25 +145,19 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
       setPayments(data.payments || []);
       setExpenses(data.expenses || []);
       setDebtors(data.debtors || []);
-      setStudents(data.students || []);
       setTeachers(data.teachers || []);
-      if (data.students?.[0]?.id) setStudentId((prev) => prev || data.students[0].id);
       if (data.teachers?.[0]?.id)
         setExpTeacherId((prev) => prev || data.teachers[0].id);
     }
     setLoading(false);
   }
 
-  const [removing, setRemoving] = useState<
-    { type: 'payment'; row: PaymentRow } | { type: 'expense'; row: ExpenseRow } | null
-  >(null);
+  // To'lovlar o'chirilmaydi (bekor qilinadi yoki qaytariladi); faqat xarajat o'chiriladi
+  const [removing, setRemoving] = useState<ExpenseRow | null>(null);
 
   async function confirmRemove() {
     if (!removing) return;
-    const { ok, error } = await sendJson(
-      `/api/finance?type=${removing.type}&id=${removing.row.id}`,
-      'DELETE'
-    );
+    const { ok, error } = await sendJson(`/api/finance?type=expense&id=${removing.id}`, 'DELETE');
     if (!ok) return error;
     await loadFinance(month);
   }
@@ -146,16 +168,12 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
 
   async function saveEdit(v: FormValues) {
     if (!editing) return;
+    // To'lovda faqat izoh tahrirlanadi: summa/usul/o'quvchi o'zgarmaydi (xato bo'lsa — bekor qilib qayta kiritiladi)
     const body =
       editing.type === 'payment'
         ? {
             type: 'payment',
             id: editing.row.id,
-            studentId: v.studentId,
-            amount: v.amount,
-            discount: v.discount || 0,
-            method: v.method,
-            forMonth: v.forMonth,
             notes: v.notes,
           }
         : {
@@ -188,38 +206,6 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function handleAddPayment(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const res = await fetch('/api/finance', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'payment',
-          studentId,
-          amount: Number(amount),
-          discount: Number(discount || 0),
-          method,
-          forMonth: month,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setAmount('');
-        setDiscount('0');
-        setShowPaymentForm(false);
-        // Avto chek: to'lov saqlanishi bilan Xprinterga chiqadi (chek bazada saqlangan)
-        if (data.receipt && getAutoReceipt()) {
-          printReceipt(data.receipt).catch(() => setReceiptError("Chekni chiqarib bo'lmadi, Cheklar bo'limidan qayta chop eting"));
-        }
-        await loadFinance(month);
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -244,6 +230,12 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function printFor(key: string, run: () => Promise<string | null>) {
+    setPrintingId(key);
+    setReceiptError(await run());
+    setPrintingId(null);
   }
 
   return (
@@ -278,7 +270,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               <RunChargesButton onDone={() => loadFinance(month)} />
               <button
                 onClick={() => {
-                  setShowPaymentForm((v) => !v);
+                  setShowPaymentForm(true);
                   setShowExpenseForm(false);
                 }}
                 className="px-4 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-1.5 cursor-pointer"
@@ -332,78 +324,6 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           hint={summary.totalDebt > 0 ? <>jami {summary.totalDebt.toLocaleString('ru-RU')} so&apos;m</> : undefined}
         />
       </div>
-
-      {/* To'lov qabul qilish formasi */}
-      {showPaymentForm && canManage && (
-        <form
-          onSubmit={handleAddPayment}
-          className="bg-surface p-6 rounded-2xl border border-success-line shadow-sm space-y-4 animate-fade-in-up"
-        >
-          <h2 className="text-base font-bold text-fg">
-            O&apos;quvchidan to&apos;lov qabul qilish ({month})
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <select aria-label="O'quvchi"
-              value={studentId}
-              onChange={(e) => setStudentId(e.target.value)}
-              className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName}
-                </option>
-              ))}
-            </select>
-            <input aria-label="Summa (so'm)"
-              type="number"
-              onFocus={(e) => e.currentTarget.select()}
-              required
-              min={1000}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Summa (so'm) *"
-              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-            <input aria-label="Chegirma (so'm)"
-              type="number"
-              onFocus={(e) => e.currentTarget.select()}
-              min={0}
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-              placeholder="Chegirma (so'm)"
-              className="px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            />
-            <select aria-label="To'lov usuli"
-              value={method}
-              onChange={(e) => setMethod(e.target.value as PaymentMethod)}
-              className="px-3.5 py-2 rounded-xl border border-border text-sm bg-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              {Object.entries(METHOD_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setShowPaymentForm(false)}
-              className="px-4 py-2 rounded-xl border border-border text-sm text-fg-2 cursor-pointer"
-            >
-              Bekor qilish
-            </button>
-            <button
-              type="submit"
-              disabled={saving || students.length === 0}
-              className="px-5 py-2 rounded-xl bg-success hover:bg-success-hover text-white text-sm font-semibold flex items-center gap-2 cursor-pointer"
-            >
-              {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              To&apos;lovni saqlash
-            </button>
-          </div>
-        </form>
-      )}
 
       {/* Xarajat / Oylik formasi */}
       {showExpenseForm && canManage && (
@@ -488,7 +408,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         value={tab}
         onChange={setTab}
         items={[
-          { value: 'payments', label: "To'lovlar", count: payments.length },
+          { value: 'payments', label: "To'lovlar", count: payments.filter((p) => !p.voidedAt).length },
           { value: 'debtors', label: 'Qarzdorlar', count: summary.debtorsCount },
           { value: 'expenses', label: 'Xarajat va oyliklar', count: expenses.length },
           { value: 'receipts', label: 'Cheklar' },
@@ -523,6 +443,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                   <th scope="col" className="px-5 py-3 font-semibold">O&apos;quvchi</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Summa</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Usul</th>
+                  <th scope="col" className="px-5 py-3 font-semibold hidden lg:table-cell">Maqsad</th>
                   <th scope="col" className="px-5 py-3 font-semibold">Oy</th>
                   <th scope="col" className="px-5 py-3 font-semibold hidden md:table-cell">Sana</th>
                   <th scope="col" className="px-3 py-3 relative">
@@ -537,64 +458,129 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {payments.length === 0 ? (
-                  <TableEmpty colSpan={canManage ? 7 : 6} title={<>To&apos;lovlar mavjud emas.</>} />
+                  <TableEmpty colSpan={canManage ? 8 : 7} title={<>To&apos;lovlar mavjud emas.</>} />
                 ) : (
-                  payments.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-5 py-3 font-medium text-fg">
-                        <Link
-                          href={`/dashboard/users/${p.student.id}`}
-                          className="hover:text-primary-ink hover:underline"
-                        >
-                          {p.student.fullName}
-                        </Link>
-                      </td>
-                      <td className="px-5 py-3 font-bold text-success-ink whitespace-nowrap">
-                        +{p.amount.toLocaleString('ru-RU')} so&apos;m
-                        {p.discount > 0 && (
-                          <span className="block text-[11px] font-medium text-muted">
-                            chegirma: {p.discount.toLocaleString('ru-RU')}
-                          </span>
-                        )}
-                        {(p.refundedAmount ?? 0) > 0 && (
-                          <span className="block text-[11px] font-semibold text-danger-ink">
-                            qaytarilgan: -{(p.refundedAmount ?? 0).toLocaleString('ru-RU')}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-fg-2">
-                        {METHOD_LABELS[p.method]}
-                      </td>
-                      <td className="px-5 py-3 text-muted">{p.forMonth}</td>
-                      <td className="px-5 py-3 text-muted hidden md:table-cell whitespace-nowrap">
-                        {new Date(p.paidAt).toLocaleDateString('ru-RU')}
-                      </td>
-                      <td className="px-3 py-1.5">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setPrintingId(p.id);
-                            setReceiptError(await printReceiptForPayment(p.id));
-                            setPrintingId(null);
-                          }}
-                          disabled={printingId === p.id}
-                          aria-label={`${p.student.fullName} to'lovi chekini chop etish`}
-                          title="Chek chiqarish"
-                          className="p-2 rounded-lg text-muted hover:text-fg hover:bg-surface-2 cursor-pointer"
-                        >
-                          {printingId === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
-                        </button>
-                      </td>
-                      {canManage && (
-                        <td className="px-3 py-1.5">
-                          <RowActions
-                            onEdit={() => setEditing({ type: 'payment', row: p })}
-                            onDelete={() => setRemoving({ type: 'payment', row: p })}
-                          />
+                  payments.map((p) => {
+                    const voided = !!p.voidedAt;
+                    const refunded = p.refundedAmount ?? 0;
+                    return (
+                      <tr key={p.id} className={voided ? 'opacity-60' : ''}>
+                        <td className="px-5 py-3 font-medium text-fg">
+                          <Link
+                            href={`/dashboard/users/${p.student.id}`}
+                            className="hover:text-primary-ink hover:underline"
+                          >
+                            {p.student.fullName}
+                          </Link>
+                          {p.batchId && (
+                            <span className="block mt-0.5">
+                              <Badge tone="info">Bo&apos;lingan to&apos;lov</Badge>
+                            </span>
+                          )}
                         </td>
-                      )}
-                    </tr>
-                  ))
+                        <td className="px-5 py-3 font-bold whitespace-nowrap">
+                          <span className={voided ? 'text-muted line-through' : 'text-success-ink'}>
+                            +{fmt(p.amount)} so&apos;m
+                          </span>
+                          {voided && (
+                            <span className="block mt-0.5">
+                              <Badge tone="neutral">Bekor qilingan</Badge>
+                            </span>
+                          )}
+                          {voided && p.voidReason && (
+                            <span className="block text-[11px] font-medium text-muted max-w-[16rem] whitespace-normal">
+                              {p.voidReason}
+                            </span>
+                          )}
+                          {p.discount > 0 && (
+                            <span className="block text-[11px] font-medium text-muted">
+                              chegirma: {fmt(p.discount)}
+                              {p.discountReason ? ` (${p.discountReason})` : ''}
+                            </span>
+                          )}
+                          {!voided && refunded > 0 && (
+                            <span className="block text-[11px] font-semibold text-danger-ink">
+                              qaytarilgan: -{fmt(refunded)}
+                            </span>
+                          )}
+                          {!voided &&
+                            (p.refunds ?? []).map((r) => (
+                              <span
+                                key={r.id}
+                                className="flex items-center gap-1 text-[11px] font-medium text-muted"
+                              >
+                                −{fmt(r.amount)} · {new Date(r.createdAt).toLocaleDateString('ru-RU')}
+                                <button
+                                  type="button"
+                                  onClick={() => printFor(r.id, () => printReceiptForRefund(r.id))}
+                                  disabled={printingId === r.id}
+                                  aria-label={`${fmt(r.amount)} so'm qaytarish chekini chop etish`}
+                                  title="Qaytarish chekini chiqarish"
+                                  className="p-1 rounded text-muted hover:text-fg hover:bg-surface-2 cursor-pointer"
+                                >
+                                  {printingId === r.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <Printer className="w-3 h-3" />
+                                  )}
+                                </button>
+                              </span>
+                            ))}
+                        </td>
+                        <td className="px-5 py-3 text-fg-2">{methodDisplay(p.method, p.methodLabel)}</td>
+                        <td className="px-5 py-3 text-fg-2 hidden lg:table-cell">
+                          {creditsTuition(p.purpose) ? (
+                            <span className="text-muted">O&apos;qish</span>
+                          ) : (
+                            <Badge tone="warning">{purposeDisplay(p.purpose)}</Badge>
+                          )}
+                          {p.group && <span className="block text-[11px] text-muted">{p.group.name}</span>}
+                        </td>
+                        <td className="px-5 py-3 text-muted">{p.forMonth}</td>
+                        <td className="px-5 py-3 text-muted hidden md:table-cell whitespace-nowrap">
+                          {new Date(p.paidAt).toLocaleDateString('ru-RU')}
+                        </td>
+                        <td className="px-3 py-1.5">
+                          <button
+                            type="button"
+                            onClick={() => printFor(p.id, () => printReceiptForPayment(p.id))}
+                            disabled={printingId === p.id}
+                            aria-label={`${p.student.fullName} to'lovi chekini chop etish`}
+                            title="Chek chiqarish"
+                            className="p-2 rounded-lg text-muted hover:text-fg hover:bg-surface-2 cursor-pointer"
+                          >
+                            {printingId === p.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
+                          </button>
+                        </td>
+                        {canManage && (
+                          <td className="px-3 py-1.5">
+                            {!voided && (
+                              <RowActions onEdit={() => setEditing({ type: 'payment', row: p })}>
+                                {p.amount - refunded > 0 && (
+                                  <IconButton
+                                    label="To'lovni qaytarish"
+                                    tone="danger"
+                                    onClick={() => setRefunding(actionTarget(p))}
+                                  >
+                                    <Undo2 className="w-4 h-4" />
+                                  </IconButton>
+                                )}
+                                {refunded === 0 && (
+                                  <IconButton
+                                    label="To'lovni bekor qilish"
+                                    tone="danger"
+                                    onClick={() => setVoiding(actionTarget(p))}
+                                  >
+                                    <Ban className="w-4 h-4" />
+                                  </IconButton>
+                                )}
+                              </RowActions>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -679,7 +665,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
                         <td className="px-3 py-1.5">
                           <RowActions
                             onEdit={() => setEditing({ type: 'expense', row: ex })}
-                            onDelete={() => setRemoving({ type: 'expense', row: ex })}
+                            onDelete={() => setRemoving(ex)}
                           />
                         </td>
                       )}
@@ -692,21 +678,31 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         )}
       </div>
 
+      <PaymentModal
+        open={showPaymentForm && canManage}
+        onClose={() => setShowPaymentForm(false)}
+        month={month}
+        onSaved={() => loadFinance(month)}
+        onReceiptError={setReceiptError}
+      />
+
+      <RefundPaymentModal
+        payment={refunding}
+        onClose={() => setRefunding(null)}
+        onDone={() => loadFinance(month)}
+        onReceiptError={setReceiptError}
+      />
+
+      <VoidPaymentModal payment={voiding} onClose={() => setVoiding(null)} onDone={() => loadFinance(month)} />
+
       <FormModal
         open={!!editing}
-        title={editing?.type === 'payment' ? "To'lovni tahrirlash" : 'Xarajatni tahrirlash'}
+        title={editing?.type === 'payment' ? "To'lov izohini tahrirlash" : 'Xarajatni tahrirlash'}
         onClose={() => setEditing(null)}
         onSubmit={saveEdit}
         initial={
           editing?.type === 'payment'
-            ? {
-                studentId: editing.row.student.id,
-                amount: String(editing.row.amount),
-                discount: String(editing.row.discount || 0),
-                method: editing.row.method,
-                forMonth: editing.row.forMonth,
-                notes: editing.row.notes || '',
-              }
+            ? { notes: editing.row.notes || '' }
             : editing?.type === 'expense'
               ? {
                   title: editing.row.title,
@@ -720,26 +716,12 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
           editing?.type === 'payment'
             ? [
                 {
-                  name: 'studentId',
-                  label: "O'quvchi",
-                  type: 'select',
-                  required: true,
+                  name: 'notes',
+                  label: 'Izoh',
+                  type: 'textarea',
                   full: true,
-                  options: (students.some((s) => s.id === editing.row.student.id)
-                    ? students
-                    : [editing.row.student, ...students]
-                  ).map((s) => ({ value: s.id, label: s.fullName })),
+                  hint: "Summa, usul va o'quvchi o'zgartirilmaydi. Xato kiritilgan bo'lsa, to'lovni bekor qilib, qaytadan kiriting.",
                 },
-                { name: 'amount', label: "Summa (so'm)", type: 'number', required: true, min: 1 },
-                { name: 'discount', label: "Chegirma (so'm)", type: 'number', min: 0 },
-                {
-                  name: 'method',
-                  label: "To'lov usuli",
-                  type: 'select',
-                  options: Object.entries(METHOD_LABELS).map(([value, label]) => ({ value, label })),
-                },
-                { name: 'forMonth', label: 'Qaysi oy uchun', type: 'month', required: true },
-                { name: 'notes', label: 'Izoh', type: 'textarea' },
               ]
             : [
                 { name: 'title', label: 'Xarajat nomi', required: true, full: true },
@@ -764,20 +746,14 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
 
       <ConfirmDialog
         open={!!removing}
-        title={removing?.type === 'payment' ? "To'lovni o'chirish" : "Xarajatni o'chirish"}
+        title="Xarajatni o'chirish"
         onClose={() => setRemoving(null)}
         onConfirm={confirmRemove}
         message={
-          removing?.type === 'payment' ? (
+          removing ? (
             <>
-              <b className="text-fg">{removing.row.student.fullName}</b> uchun{' '}
-              <b className="text-fg">{removing.row.amount.toLocaleString('ru-RU')} so&apos;m</b>{' '}
-              to&apos;lov o&apos;chiriladi. Qarzdorlik qayta hisoblanadi.
-            </>
-          ) : removing?.type === 'expense' ? (
-            <>
-              <b className="text-fg">{removing.row.title}</b> (
-              {removing.row.amount.toLocaleString('ru-RU')} so&apos;m) xarajati o&apos;chiriladi.
+              <b className="text-fg">{removing.title}</b> ({removing.amount.toLocaleString('ru-RU')} so&apos;m)
+              xarajati o&apos;chiriladi.
             </>
           ) : null
         }

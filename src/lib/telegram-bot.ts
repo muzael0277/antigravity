@@ -1,5 +1,6 @@
 import { isPlatformAdminContact } from '@/lib/plans';
 import { getBalance } from '@/lib/billing-service';
+import { creditsTuition, purposeDisplay } from '@/lib/payment-methods';
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { escapeHtml as e, ownCenterBotFor, sendMessage, type Bot } from '@/lib/telegram';
@@ -187,11 +188,12 @@ async function replyPayments(chat: Chat, user: LinkedUser) {
   for (const s of students) {
     const [{ balance }, recent] = await Promise.all([
       getBalance(centerId, s.id),
+      // Bekor qilingan to'lovlar ota-ona/o'quvchiga ko'rsatilmaydi
       prisma.payment.findMany({
-        where: { centerId, studentId: s.id },
+        where: { centerId, studentId: s.id, voidedAt: null },
         orderBy: { paidAt: 'desc' },
         take: 5,
-        select: { amount: true, forMonth: true, paidAt: true },
+        select: { amount: true, forMonth: true, paidAt: true, purpose: true },
       }),
     ]);
     parts.push(
@@ -200,7 +202,13 @@ async function replyPayments(chat: Chat, user: LinkedUser) {
         (balance < 0 ? `❗ Qarz: <b>${fmtMoney(-balance)}</b>` : "✅ Qarz yo'q") +
         (recent.length
           ? `\n\nSo'nggi to'lovlar:\n${recent
-              .map((p) => `${tashkentDate(p.paidAt)} · ${fmtMoney(p.amount)} (${p.forMonth})`)
+              .map(
+                (p) =>
+                  `${tashkentDate(p.paidAt)} · ${fmtMoney(p.amount)} (${
+                    // Faqat o'qish haqi balansga kiradi; boshqa maqsadlar alohida ko'rsatiladi
+                    creditsTuition(p.purpose) ? p.forMonth : e(purposeDisplay(p.purpose))
+                  })`
+              )
               .join('\n')}`
           : '')
     );

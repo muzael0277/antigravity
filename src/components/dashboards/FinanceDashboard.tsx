@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import type { PaymentMethod } from '@prisma/client';
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -31,7 +30,8 @@ export interface FinanceDashboardProps {
   recentPayments: {
     id: string;
     amount: number;
-    method: PaymentMethod;
+    /** Ko'rinadigan usul nomi (maxsus nom bilan): Naqd, Uzum, ... */
+    methodLabel: string;
     paidAt: string;
     studentName: string;
   }[];
@@ -42,14 +42,6 @@ export interface FinanceDashboardProps {
     newLeads: number;
   };
 }
-
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  CASH: 'Naqd',
-  CARD: 'Karta',
-  PAYME: 'Payme',
-  CLICK: 'Click',
-  TRANSFER: "O'tkazma",
-};
 
 function fmt(n: number) {
   return n.toLocaleString('ru-RU');
@@ -302,7 +294,7 @@ export default function FinanceDashboard(props: FinanceDashboardProps) {
                   <div>
                     <p className="text-sm font-semibold text-fg">{p.studentName}</p>
                     <p className="text-xs text-muted">
-                      {METHOD_LABELS[p.method]} &bull; {p.paidAt}
+                      {p.methodLabel} &bull; {p.paidAt}
                     </p>
                   </div>
                   <span className="text-sm font-bold text-success-ink">

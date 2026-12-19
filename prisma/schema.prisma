@@ -53,6 +53,17 @@ enum PaymentMethod {
   PAYME
   CLICK
   TRANSFER
+  UZUM
+  OTHER // "Boshqa": foydalanuvchi usul nomini payments.method_label ga yozadi
+}
+
+// To'lov maqsadi. Faqat TUITION o'quvchining o'qish balansini oshiradi; qolganlari kirim, lekin o'qish qarziga ta'sir qilmaydi
+enum PaymentPurpose {
+  TUITION
+  REGISTRATION
+  BOOKS
+  EXAM
+  OTHER
 }
 
 enum AssignmentType {
@@ -121,6 +132,8 @@ model Center {
   attendances           Attendance[]
   leads                 Lead[]
   payments              Payment[]
+  paymentRefunds        PaymentRefund[]
+  paymentRequestKeys    PaymentRequestKey[]
   receipts              Receipt[]
   expenses              Expense[]
   kpiRecords            KpiRecord[]
@@ -344,6 +357,7 @@ model Group {
   lessonSessions LessonSession[]
   assignments    Assignment[]
   charges        Charge[]
+  payments       Payment[]
   studentPrices  StudentPrice[]
   freezes        GroupFreeze[]
   salaryRates    SalaryRate[]
@@ -447,26 +461,90 @@ model Payment {
   forMonth       String        @map("for_month") // YYYY-MM
   notes          String?
   paidAt         DateTime      @default(now()) @map("paid_at")
-  // To'lovni qaytarish (tarix o'chirilmaydi): qaytarilgan summa balansdan ayiriladi
+  // To'lovni qaytarish (tarix o'chirilmaydi): qaytarilgan summa balansdan ayiriladi.
+  // refundedAmount — payment_refunds yozuvlari yig'indisi (eski qaytarishlarda alohida yozuv bo'lmasligi mumkin)
   refundedAmount Int           @default(0) @map("refunded_amount")
   refundedAt     DateTime?     @map("refunded_at")
   refundNote     String?       @map("refund_note")
 
-  center  Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  branch  Branch?  @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  student User     @relation("StudentPayments", fields: [studentId], references: [id], onDelete: Cascade)
-  receipt Receipt?
+  // Kengaytirilgan to'lovlar. Hammasi ixtiyoriy yoki standart qiymatli: eski yozuvlar o'zgarmaydi
+  purpose        PaymentPurpose @default(TUITION) // faqat TUITION o'qish balansini oshiradi
+  methodLabel    String?        @map("method_label") // method = OTHER bo'lsa, foydalanuvchi yozgan usul nomi
+  discountReason String?        @map("discount_reason")
+  groupId        String?        @map("group_id") // hisobot uchun guruhga belgilash (balansga ta'sir qilmaydi)
+  batchId        String?        @map("batch_id") // bo'lingan to'lov qatorlari uchun umumiy raqam (bitta to'lovda bo'sh)
+  batchSeq       Int            @default(0) @map("batch_seq") // bo'lingan to'lovdagi qator tartibi (0 = birinchi, chek shunga ulanadi)
+  createdById    String?        @map("created_by_id") // to'lovni kim kiritgan (kassir)
+  // Bekor qilish (qattiq o'chirish o'rniga): yozuv saqlanadi, lekin kirim va balansga kirmaydi
+  voidedAt       DateTime?      @map("voided_at")
+  voidedById     String?        @map("voided_by_id")
+  voidReason     String?        @map("void_reason")
+
+  center  Center          @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  branch  Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  student User            @relation("StudentPayments", fields: [studentId], references: [id], onDelete: Cascade)
+  group       Group?              @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  receipt     Receipt?
+  refunds     PaymentRefund[]
+  requestKeys PaymentRequestKey[]
 
   @@index([centerId])
   @@index([studentId])
+  @@index([batchId])
   @@map("payments")
 }
 
-// To'lov cheki (Xprinter 80mm). To'lov o'chirilsa ham chek tarixda qoladi (payment_id NULL bo'ladi)
+/// To'lov yuborish kaliti (takror bosishdan himoya). To'lov oynasi ochilganda brauzer tasodifiy kalit yaratadi;
+/// shu kalit bilan ikkinchi so'rov kelsa, yangi to'lov yozilmaydi — birinchisining natijasi qaytariladi.
+/// Alohida jadval: mavjud payments jadvaliga unique cheklov qo'shish `prisma db push` ni to'xtatadi.
+model PaymentRequestKey {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  key       String
+  paymentId String   @map("payment_id") // operatsiyadagi birinchi (0-qator) to'lov
+  createdAt DateTime @default(now()) @map("created_at")
+
+  center  Center  @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, key])
+  @@index([paymentId])
+  @@map("payment_request_keys")
+}
+
+/// To'lovni qaytarish yozuvi: har bir qaytarish alohida saqlanadi (asl to'lov o'chirilmaydi).
+/// Payment.refundedAmount shu yozuvlar yig'indisi bilan birga yuritiladi (bitta tranzaksiyada).
+model PaymentRefund {
+  id             String        @id @default(cuid())
+  centerId       String        @map("center_id")
+  paymentId      String        @map("payment_id")
+  studentId      String        @map("student_id")
+  amount         Int
+  reason         String?
+  method         PaymentMethod @default(CASH) // pul qaysi usulda qaytarilgan
+  methodLabel    String?       @map("method_label")
+  createdById    String?       @map("created_by_id")
+  idempotencyKey String?       @map("idempotency_key") // takror yuborishdan himoya: (center_id, kalit) noyob
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  center   Center    @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  payment  Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  receipts Receipt[]
+
+  @@unique([centerId, idempotencyKey])
+  @@index([centerId, createdAt])
+  @@index([paymentId])
+  @@index([studentId])
+  @@map("payment_refunds")
+}
+
+// To'lov cheki (Xprinter 80mm). To'lov o'chirilsa ham chek tarixda qoladi (payment_id NULL bo'ladi).
+// Qaytarish cheki ham shu jadvalda: payment_id bo'sh, refund_id to'ldirilgan; raqamlar bitta ketma-ketlikda
 model Receipt {
   id            String    @id @default(cuid())
   centerId      String    @map("center_id")
   paymentId     String?   @unique @map("payment_id")
+  refundId      String?   @map("refund_id") // unique emas (db push ogohlantiradi): yagonalik chek yaratishdagi qulf bilan ta'minlanadi
   number        Int // markaz ichida ketma-ket raqam
   cashierId     String?   @map("cashier_id")
   data          Json // chop etilgan ma'lumotlar nusxasi (markaz, o'quvchi, summa, kassir)
@@ -474,11 +552,13 @@ model Receipt {
   lastPrintedAt DateTime? @map("last_printed_at")
   createdAt     DateTime  @default(now()) @map("created_at")
 
-  center  Center   @relation(fields: [centerId], references: [id], onDelete: Cascade)
-  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  center  Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  payment Payment?       @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  refund  PaymentRefund? @relation(fields: [refundId], references: [id], onDelete: SetNull)
 
   @@unique([centerId, number])
   @@index([centerId, createdAt])
+  @@index([refundId])
   @@map("receipts")
 }
 
