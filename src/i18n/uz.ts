@@ -62,6 +62,7 @@ export const uz = {
     courses: 'Kurslar va Xonalar',
     leads: 'Lidlar (Voronka)',
     trials: 'Sinov darslari',
+    analytics: 'Tahlil markazi',
     groups: 'Guruhlar va Jadval',
     schedule: 'Dars jadvali',
     jobs: 'Fon ishlari',

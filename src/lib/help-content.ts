@@ -224,6 +224,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/trials', label: 'Sinov darslari' },
   },
 
+  {
+    id: 'analytics',
+    category: 'people',
+    title: 'Tahlil markazi (statistika va hisobotlar)',
+    summary: "Markaz holatini davr va filial bo'yicha ko'rish: o'quvchilar, moliya, sotuv, ta'lim, jadval.",
+    roles: ['ADMIN', 'MANAGER', 'RECEPTION', 'MARKETER', 'ACCOUNTANT'],
+    needs: [['students', 'view']],
+    steps: [
+      "Tahlil markazida kerakli bo'limni (tab) tanlang. Faqat ruxsatingiz bor bo'limlar ko'rinadi.",
+      "Yuqoridan davrni (bugun, shu oy, maxsus oraliq) va filialni tanlang. Har ko'rsatkichda oldingi davr bilan taqqoslash bor.",
+      "Ko'rsatkichni bossangiz, aynan shu hisobga kirgan yozuvlar ro'yxati ochiladi. Ko'rsatkich va ro'yxat jami doim mos keladi.",
+    ],
+    link: { href: '/dashboard/analytics', label: 'Tahlil markazi' },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',

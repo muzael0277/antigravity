@@ -36,6 +36,7 @@ import {
   UserCheck,
   CalendarDays,
   Activity,
+  BarChart3,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -94,6 +95,15 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: uz.nav.dashboard,
       icon: LayoutDashboard,
       show: true,
+      soon: false,
+    },
+    {
+      href: '/dashboard/analytics',
+      label: uz.nav.analytics,
+      icon: BarChart3,
+      show:
+        ['ADMIN', 'MANAGER', 'RECEPTION', 'MARKETER', 'ACCOUNTANT'].includes(user.role) &&
+        (can('students', 'view') || can('finance', 'view') || can('leads', 'view') || can('attendance', 'view') || can('groups', 'view') || can('kpi', 'view')),
       soon: false,
     },
     {
