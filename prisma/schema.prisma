@@ -186,6 +186,7 @@ model Center {
   leadForms             LeadForm[]
   trialLessons          TrialLesson[]
   scoredExams           ScoredExam[]
+  staffTasks            StaffTask[]
   salaryRates           SalaryRate[]
   messageSettings       MessageSettings?
   messageTemplates      MessageTemplate[]
@@ -311,6 +312,9 @@ model User {
   trialResponsible TrialLesson[] @relation("TrialResponsible")
   trialStudents    TrialLesson[] @relation("TrialStudent")
   scoredExamResults ScoredExamResult[]
+  assignedTasks     StaffTask[]            @relation("StaffTaskAssignee")
+  taskParticipations StaffTaskParticipant[] @relation("StaffTaskParticipant")
+  taskComments      StaffTaskComment[]     @relation("StaffTaskComment")
 
   @@index([centerId])
   @@index([branchId])
@@ -1938,4 +1942,102 @@ model ScoredExamResult {
   @@unique([examId, studentId])
   @@index([studentId])
   @@map("scored_exam_results")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 12 — xodim vazifalari (o'quvchi uy vazifalaridan alohida)
+// ---------------------------------------------------------------------------
+model StaffTask {
+  id             String    @id @default(cuid())
+  centerId       String    @map("center_id")
+  title          String
+  description    String?
+  status         String    @default("TODO") // TODO | IN_PROGRESS | WAITING | DONE | CANCELLED
+  priority       String    @default("MEDIUM") // LOW | MEDIUM | HIGH | URGENT
+  dueDate        String?   @map("due_date") // YYYY-MM-DD (Asia/Tashkent)
+  assigneeId     String    @map("assignee_id")
+  createdById    String    @map("created_by_id")
+  leadId         String?   @map("lead_id")
+  studentId      String?   @map("student_id")
+  groupId        String?   @map("group_id")
+  recurrence     String    @default("NONE") // NONE | DAILY | WEEKLY | MONTHLY
+  recurrenceEnd  String?   @map("recurrence_end") // YYYY-MM-DD
+  parentTaskId   String?   @map("parent_task_id")
+  completedAt    DateTime? @map("completed_at")
+  completedById  String?   @map("completed_by_id")
+  lastReminderOn String?   @map("last_reminder_on") // YYYY-MM-DD — bir kunda bitta eslatma
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  center       Center                   @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  assignee     User                     @relation("StaffTaskAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  participants StaffTaskParticipant[]
+  comments     StaffTaskComment[]
+  attachments  StaffTaskAttachment[]
+  events       StaffTaskEvent[]
+
+  @@index([centerId, status])
+  @@index([centerId, assigneeId])
+  @@index([centerId, dueDate])
+  @@map("staff_tasks")
+}
+
+model StaffTaskParticipant {
+  id     String @id @default(cuid())
+  taskId String @map("task_id")
+  userId String @map("user_id")
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User      @relation("StaffTaskParticipant", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, userId])
+  @@index([userId])
+  @@map("staff_task_participants")
+}
+
+model StaffTaskComment {
+  id        String   @id @default(cuid())
+  taskId    String   @map("task_id")
+  userId    String   @map("user_id")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User      @relation("StaffTaskComment", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("staff_task_comments")
+}
+
+model StaffTaskAttachment {
+  id           String   @id @default(cuid())
+  taskId       String   @map("task_id")
+  fileName     String   @map("file_name")
+  filePath     String   @map("file_path") // "db:<StoredFile.id>"
+  fileSize     Int      @map("file_size")
+  mimeType     String   @map("mime_type")
+  uploadedById String   @map("uploaded_by_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@map("staff_task_attachments")
+}
+
+// Bajarilish tarixi: yaratildi / holat o'zgardi / izoh / qayta tayinlandi
+model StaffTaskEvent {
+  id         String   @id @default(cuid())
+  taskId     String   @map("task_id")
+  userId     String   @map("user_id")
+  type       String // CREATED | STATUS | ASSIGNED | UPDATED | REOPENED
+  fromStatus String?  @map("from_status")
+  toStatus   String?  @map("to_status")
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  task StaffTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, createdAt])
+  @@map("staff_task_events")
 }

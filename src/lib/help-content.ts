@@ -269,6 +269,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/exam-results', label: 'Imtihon natijalari' },
   },
 
+  {
+    id: 'staff-tasks',
+    category: 'study',
+    title: 'Xodim vazifalari (Kanban)',
+    summary: "Xodimlar uchun vazifalar: mas'ul, muddat, ustuvorlik, izoh, fayl va takrorlanish. O'quvchi uy vazifalaridan alohida.",
+    roles: ['ADMIN', ...STAFF_ROLES],
+    needs: [],
+    steps: [
+      "«Yangi vazifa» da nom, mas'ul, muddat va ustuvorlikni kiriting; kerak bo'lsa ishtirokchi, guruh, o'quvchi (qarzdor) yoki lidni bog'lang.",
+      "Kartani ustunlar orasida sudrang yoki oynada holatni o'zgartiring: Bajarilishi kerak → Jarayonda → Kutilmoqda → Bajarildi. Takrorlanuvchi vazifa bajarilganda keyingisi avtomatik yaratiladi.",
+      "Muddati yaqin va o'tgan vazifalar uchun mas'ulga Telegram eslatma yuboriladi. Bajarilgan vazifalar KPI sahifasida xodim ko'rsatkichiga qo'shiladi.",
+    ],
+    link: { href: '/dashboard/tasks', label: 'Xodim vazifalari' },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',

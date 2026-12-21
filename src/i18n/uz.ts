@@ -74,6 +74,7 @@ export const uz = {
     chat: 'Ichki chat',
     assignments: 'Vazifalar va Testlar',
     examResults: 'Imtihon natijalari',
+    staffTasks: 'Xodim vazifalari',
     studentPortal: "Mening darslarim",
     parentPortal: 'Farzandim nazorati',
     logout: 'Chiqish',

@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { isMonthString, localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
 import { userInCenter } from '@/lib/tenant';
+import { monthTaskStats } from '@/lib/staff-task-service';
 
 const STAFF_ROLES = [
   'ADMIN',
@@ -76,6 +77,8 @@ export async function GET(req: NextRequest) {
     }),
   ]);
 
+  const taskStatsByUser = await monthTaskStats(centerId, month, staff.map((s) => s.id));
+
   const items = staff.map((s) => {
     const rec = s.kpiRecords[0] || null;
     let autoSummary = '';
@@ -103,6 +106,10 @@ export async function GET(req: NextRequest) {
     } else {
       autoSummary = 'Markaz boshqaruvi';
     }
+    const ts = taskStatsByUser.get(s.id);
+    if (ts && ts.total > 0) {
+      autoSummary += ` • Vazifalar: ${ts.done}/${ts.total} bajarildi${ts.onTimePercent !== null ? ` (muddatida ${ts.onTimePercent}%)` : ''}${ts.overdue ? `, ${ts.overdue} ta kechikkan` : ''}`;
+    }
 
     return {
       userId: s.id,
@@ -111,6 +118,7 @@ export async function GET(req: NextRequest) {
       phone: s.phone,
       branchName: s.branch?.name || null,
       autoSummary,
+      tasks: taskStatsByUser.get(s.id) ?? null,
       kpi: rec
         ? {
             id: rec.id,

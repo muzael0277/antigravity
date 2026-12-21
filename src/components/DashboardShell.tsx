@@ -39,6 +39,7 @@ import {
   BarChart3,
   FileText,
   ClipboardList,
+  ListChecks,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -234,6 +235,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: uz.nav.examResults,
       icon: ClipboardList,
       show: can('tests', 'view') && !['STUDENT', 'PARENT'].includes(user.role),
+      soon: false,
+    },
+    {
+      href: '/dashboard/tasks',
+      label: uz.nav.staffTasks,
+      icon: ListChecks,
+      show: !['STUDENT', 'PARENT'].includes(user.role),
       soon: false,
     },
     {
