@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, connection } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { previewDueCharges } from '@/lib/billing-service';
@@ -8,6 +8,8 @@ import { previewDueCharges } from '@/lib/billing-service';
  * Hech narsa yozilmaydi (bir xil kod yo'li, quruq ishga tushirish). Huquq: hisob yaratish bilan bir xil.
  */
 export async function GET() {
+  // So'rov vaqtida bajariladi (sessiya cookie'siga bog'liq); try/catch ichida emas: Next build vaqtidagi to'xtatishni o'zi boshqaradi
+  await connection();
   try {
     const user = await getCurrentUser();
     if (!user || !user.centerId) {

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { JOB_LABELS, RETRYABLE_JOBS, listJobRuns } from '@/lib/job-runs';
@@ -8,6 +8,8 @@ import { JOB_LABELS, RETRYABLE_JOBS, listJobRuns } from '@/lib/job-runs';
  * Ish nomi, boshlanish/tugash, davomiylik, holat, qayta ishlangan/xato yozuvlar, xato tafsiloti va qayta urinish imkoniyati.
  */
 export async function GET(req: NextRequest) {
+  // So'rov vaqtida bajariladi (sessiya cookie'siga bog'liq); try/catch ichida emas: Next build vaqtidagi to'xtatishni o'zi boshqaradi
+  await connection();
   try {
     const user = await getCurrentUser();
     if (!user || !user.centerId) {

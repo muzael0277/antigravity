@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
 import { ensureStudentCodesSafe } from '@/lib/student-code';
 import { isStudentFilter, isStudentSort } from '@/lib/student-filters';
 import { listStudents } from '@/lib/student-service';
@@ -11,6 +11,8 @@ import { requireAuth, serverError } from '@/lib/student-http';
  * filtri faqat moliya huquqi borlarga ko'rinadi.
  */
 export async function GET(req: NextRequest) {
+  // So'rov vaqtida bajariladi (sessiya cookie'siga bog'liq); try/catch ichida emas: Next build vaqtidagi to'xtatishni o'zi boshqaradi
+  await connection();
   try {
     const auth = await requireAuth([['students', 'view']]);
     if ('res' in auth) return auth.res;
