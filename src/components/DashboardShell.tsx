@@ -261,6 +261,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       soon: false,
     },
     {
+      href: '/dashboard/documents',
+      label: uz.nav.documents,
+      icon: FileText,
+      show: !['STUDENT', 'PARENT'].includes(user.role) && (can('students', 'edit') || can('students', 'view') || can('groups', 'view')),
+      soon: false,
+    },
+    {
       href: '/dashboard/assignments',
       label: uz.nav.assignments,
       icon: BookOpenCheck,

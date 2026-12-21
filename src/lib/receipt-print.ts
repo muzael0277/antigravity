@@ -1,4 +1,4 @@
-import { buildReceiptHtml, type ReceiptSnapshot } from '@/lib/receipt-core';
+import { buildReceiptHtml, type ReceiptPaper, type ReceiptSnapshot } from '@/lib/receipt-core';
 import { printHtml } from '@/lib/print-html';
 
 export interface PrintableReceipt {
@@ -13,6 +13,20 @@ export interface PrintableReceipt {
 }
 
 const AUTO_KEY = 'lxcrm.autoReceipt';
+const PAPER_KEY = 'exxo.receiptPaper';
+const WINDOWS: Record<ReceiptPaper, { widthMm: number; heightMm: number }> = {
+  '58': { widthMm: 58, heightMm: 200 }, '80': { widthMm: 80, heightMm: 200 }, A5: { widthMm: 148, heightMm: 210 }, A4: { widthMm: 210, heightMm: 297 },
+};
+
+/** Chek qog'ozi shu kompyuter uchun saqlanadi (printer turi kompyuterga bog'liq): standart 80 mm */
+export function getReceiptPaper(): ReceiptPaper {
+  if (typeof window === 'undefined') return '80';
+  const v = window.localStorage.getItem(PAPER_KEY);
+  return v === '58' || v === 'A5' || v === 'A4' ? v : '80';
+}
+export function setReceiptPaper(p: ReceiptPaper) {
+  window.localStorage.setItem(PAPER_KEY, p);
+}
 
 /** Avto chek shu kompyuter uchun saqlanadi (printer faqat kassa kompyuterida bo'ladi) */
 export function getAutoReceipt(): boolean {
@@ -25,15 +39,18 @@ export function setAutoReceipt(on: boolean) {
 }
 
 export async function printReceipt(r: PrintableReceipt): Promise<void> {
+  const paper = getReceiptPaper();
   await printHtml(
     buildReceiptHtml({
+      paper,
       number: r.number,
       data: r.data,
       copy: r.printCount > 0,
       refundedAmount: r.refundedAmount,
       paymentDeleted: r.paymentDeleted,
       voided: r.voided,
-    })
+    }),
+    WINDOWS[paper]
   );
   await fetch(`/api/receipts/${r.id}`, { method: 'POST' }).catch(() => undefined);
 }

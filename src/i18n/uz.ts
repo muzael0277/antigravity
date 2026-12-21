@@ -77,6 +77,7 @@ export const uz = {
     staffTasks: 'Xodim vazifalari',
     rewards: "Ball va sovg'alar",
     library: 'Kutubxona',
+    documents: 'Hujjatlar',
     studentPortal: "Mening darslarim",
     parentPortal: 'Farzandim nazorati',
     logout: 'Chiqish',

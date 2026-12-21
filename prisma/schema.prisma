@@ -127,6 +127,7 @@ model Center {
   // Phase 14: o'yinlashtirish sozlamasi { pointsPerCoin }
   gamification      Json?     @map("gamification")
   library           Json?     @map("library")
+  documentSettings  Json?     @map("document_settings") // { logoPath, directorName }
 
   // O'quvchi ID prefiksi (markaz nomining bosh harflari, birinchi ID berilganda saqlanadi)
   studentCodePrefix String? @map("student_code_prefix")
@@ -197,6 +198,8 @@ model Center {
   libraryBooks          LibraryBook[]
   libraryCopies         LibraryCopy[]
   libraryLoans          LibraryLoan[]
+  documentTemplates     DocumentTemplate[]
+  issuedDocuments       IssuedDocument[]
   coinEntries           CoinEntry[]
   badgeDefs             BadgeDef[]
   rewardCategories      RewardCategory[]
@@ -2284,4 +2287,49 @@ model LibraryLoan {
   @@index([centerId, returnedAt, dueDate])
   @@index([copyId, returnedAt])
   @@map("library_loans")
+}
+
+// ---------------------------------------------------------------------------
+// Hujjat generatori (Phase 16). Shablon — markaz tahrirlagan matn va parametrlar (bo'lmasa standart).
+// Berilgan hujjat — ketma-ket raqam + QR tekshiruv tokeni (token tasodifiy: shaxsiy ma'lumot yo'q).
+// ---------------------------------------------------------------------------
+model DocumentTemplate {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  kind        String
+  title       String?
+  body        String?
+  options     Json? // { paper, accent, showLogo, showQr, footer }
+  updatedById String?  @map("updated_by_id")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, kind])
+  @@map("document_templates")
+}
+
+model IssuedDocument {
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  kind        String
+  year        Int
+  seq         Int
+  number      String // masalan CERT-2026-000012
+  title       String
+  holderId    String?   @map("holder_id")
+  holderName  String    @map("holder_name")
+  data        Json // chop etilgan qiymatlar nusxasi (o'zgarmaydi)
+  token       String    @unique // QR da ochiq ishlatiladigan tasodifiy kalit
+  revokedAt   DateTime? @map("revoked_at")
+  createdById String?   @map("created_by_id")
+  printCount  Int       @default(0) @map("print_count")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, kind, year, seq])
+  @@index([centerId, createdAt])
+  @@index([centerId, holderId])
+  @@map("issued_documents")
 }

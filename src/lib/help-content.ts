@@ -314,6 +314,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/library', label: 'Kutubxona' },
   },
 
+  {
+    id: 'documents',
+    category: 'study',
+    title: 'Hujjatlar: sertifikat, diplom, kartalar, oferta, davomat varag‘i',
+    summary: "Shablon bo'yicha hujjat yaratish: logo, QR, ketma-ket raqam, ko'rish va chop etish (PDF — chop etish oynasidan). Chek 58/80 mm yoki A5/A4.",
+    roles: ['ADMIN', ...STAFF_ROLES],
+    needs: [],
+    steps: [
+      "«Hujjatlar» → «Yaratish»: hujjat turini, o'quvchini (yoki guruh/ota-onani) tanlang, kerakli maydonlarni to'ldiring, «Ko'rish» bilan namunani tekshiring, so'ng «Chop etish / PDF» bosing. Chop etilganda hujjatga ketma-ket raqam beriladi (masalan CERT-2026-000012).",
+      "QR kod hujjat haqiqiyligini tekshiradi: sahifada faqat hujjat turi, raqam, sana va qisqartirilgan ism ko'rinadi — telefon, ID va manzil QR da yo'q. Hujjatni «Tarix» da qayta chop etish yoki (rahbar) bekor qilish mumkin; bekor qilingan hujjat QR da «bekor» deb chiqadi.",
+      "Rahbar «Shablonlar» da matn, rang, qog'oz o'lchami, logo va direktor ismini sozlaydi. Ota-ona kirish kartasi chop etilganda ota-onaga yangi parol beriladi va faqat shu kartada ko'rinadi. Chek o'lchami (58/80 mm, A5, A4) shu kompyuter uchun saqlanadi.",
+    ],
+    link: { href: '/dashboard/documents', label: 'Hujjatlar' },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',

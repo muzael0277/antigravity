@@ -59,6 +59,20 @@ export interface ReceiptView {
   paymentDeleted?: boolean;
   /** To'lov keyin bekor qilingan bo'lsa (yozuv saqlanadi, kirimga kirmaydi) */
   voided?: boolean;
+  /** Qog'oz: standart 80 mm (termoprinter). 58 mm, A5, A4 ham qo'llanadi */
+  paper?: ReceiptPaper;
+}
+
+export type ReceiptPaper = '58' | '80' | 'A5' | 'A4';
+
+/** Chek uchun `@page` va `body` kengligi */
+export function receiptPaperCss(paper: ReceiptPaper = '80'): string {
+  switch (paper) {
+    case '58': return '@page{size:58mm auto;margin:0}body{width:52mm;padding:2mm 3mm;font-size:11px}';
+    case 'A5': return '@page{size:A5;margin:10mm}body{width:auto;padding:0;font-size:14px}';
+    case 'A4': return '@page{size:A4;margin:15mm}body{width:auto;padding:0;font-size:15px}';
+    default: return '@page{size:80mm auto;margin:0}body{width:72mm;padding:2mm 3mm;font-size:12px}';
+  }
 }
 
 /** Yagona katalogdan (payment-methods.ts); eski nomi saqlangan — boshqa fayllar import qiladi */
@@ -185,10 +199,10 @@ export function buildReceiptHtml(view: ReceiptView): string {
   lines.push('<div class="feed"></div>');
 
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Chek ${formatReceiptNumber(view.number)}</title><style>
-@page{size:80mm auto;margin:0}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;background:#fff;color:#000}
-body{width:72mm;padding:2mm 3mm;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.3}
+body{font-family:Arial,Helvetica,sans-serif;line-height:1.3}
+${receiptPaperCss(view.paper)}
 .c{text-align:center}.b{font-weight:700}.big{font-size:15px;font-weight:700}.sm{font-size:11px}
 .hr{border-top:1px dashed #000;margin:5px 0}
 table{width:100%;border-collapse:collapse}
