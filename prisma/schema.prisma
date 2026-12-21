@@ -185,6 +185,7 @@ model Center {
   leadApiKeys           LeadApiKey[]
   leadForms             LeadForm[]
   trialLessons          TrialLesson[]
+  scoredExams           ScoredExam[]
   salaryRates           SalaryRate[]
   messageSettings       MessageSettings?
   messageTemplates      MessageTemplate[]
@@ -309,6 +310,7 @@ model User {
   trialTeaching    TrialLesson[] @relation("TrialTeacher")
   trialResponsible TrialLesson[] @relation("TrialResponsible")
   trialStudents    TrialLesson[] @relation("TrialStudent")
+  scoredExamResults ScoredExamResult[]
 
   @@index([centerId])
   @@index([branchId])
@@ -444,6 +446,7 @@ model Group {
   waitlist       GroupWaitlist[]
   exceptions     LessonException[]
   trialLessons   TrialLesson[]
+  scoredExams    ScoredExam[]
 
   @@index([centerId])
   @@index([branchId])
@@ -1880,4 +1883,59 @@ model TrialLesson {
   @@index([centerId, teacherId])
   @@index([centerId, groupId])
   @@map("trial_lessons")
+}
+
+// Phase 11 — ko'p mezonli (oflayn) imtihonlar. Mavjud onlayn testlar (Assignment/QuizAttempt) dan alohida.
+model ScoredExam {
+  id             String   @id @default(cuid())
+  centerId       String   @map("center_id")
+  groupId        String?  @map("group_id")
+  title          String
+  examDate       String   @map("exam_date") // YYYY-MM-DD (Asia/Tashkent)
+  passingPercent Float    @default(50) @map("passing_percent")
+  notes          String?
+  createdById    String?  @map("created_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  center   Center                @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  group    Group?                @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  criteria ScoredExamCriterion[]
+  results  ScoredExamResult[]
+
+  @@index([centerId, examDate])
+  @@index([centerId, groupId])
+  @@map("scored_exams")
+}
+
+model ScoredExamCriterion {
+  id        String @id @default(cuid())
+  examId    String @map("exam_id")
+  name      String
+  maxPoints Float  @map("max_points")
+  weight    Float  @default(1)
+  position  Int    @default(0)
+
+  exam ScoredExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId])
+  @@map("scored_exam_criteria")
+}
+
+model ScoredExamResult {
+  id         String    @id @default(cuid())
+  examId     String    @map("exam_id")
+  studentId  String    @map("student_id")
+  scores     Json      @default("{}") // { [criterionId]: ball }
+  note       String?
+  notifiedAt DateTime? @map("notified_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  exam    ScoredExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  student User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, studentId])
+  @@index([studentId])
+  @@map("scored_exam_results")
 }

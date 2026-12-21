@@ -254,6 +254,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/reports', label: 'Hisobotlar' },
   },
 
+  {
+    id: 'exam-results',
+    category: 'study',
+    title: "Imtihon natijalari (ko'p mezonli)",
+    summary: "IELTS yoki matematika kabi oflayn imtihonlar: mezonlar, ballar, reyting, Excel va ota-onaga xabar.",
+    roles: ['ADMIN', 'MANAGER', 'TEACHER'],
+    needs: [['tests', 'view']],
+    steps: [
+      "«Yangi imtihon» da nom, sana, guruh va o'tish bali (%) ni kiriting; mezonlarni (masalan Listening, Reading) maksimal ball va vazni bilan qo'shing yoki IELTS/Matematika shablonini tanlang.",
+      "Jadvalda har o'quvchining ballarini kiriting va «Saqlash» ni bosing. Foiz, o'tdi/o'tmadi va reyting avtomatik hisoblanadi; barcha mezon kiritilmaguncha natija «To'liq emas».",
+      "Excel shablonini yuklab, to'ldirib qayta yuklashingiz mumkin. «Ota-onaga xabar» to'liq natijalarni Telegram orqali yuboradi (bir marta).",
+    ],
+    link: { href: '/dashboard/exam-results', label: 'Imtihon natijalari' },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',

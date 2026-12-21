@@ -38,6 +38,7 @@ import {
   Activity,
   BarChart3,
   FileText,
+  ClipboardList,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -226,6 +227,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: uz.nav.chat,
       icon: MessageSquare,
       show: can('chat', 'view'),
+      soon: false,
+    },
+    {
+      href: '/dashboard/exam-results',
+      label: uz.nav.examResults,
+      icon: ClipboardList,
+      show: can('tests', 'view') && !['STUDENT', 'PARENT'].includes(user.role),
       soon: false,
     },
     {

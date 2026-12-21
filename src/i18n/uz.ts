@@ -73,6 +73,7 @@ export const uz = {
     orders: "Direktor buyrug'i",
     chat: 'Ichki chat',
     assignments: 'Vazifalar va Testlar',
+    examResults: 'Imtihon natijalari',
     studentPortal: "Mening darslarim",
     parentPortal: 'Farzandim nazorati',
     logout: 'Chiqish',
