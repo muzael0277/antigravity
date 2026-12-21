@@ -122,6 +122,8 @@ model Center {
   billingStartedAt  DateTime? @map("billing_started_at") // avtomatik hisoblash birinchi marta ishlagan vaqt
   // Phase 5: hisoblash siyosati { firstPeriod, holidayRule, excusedBilled, graceDays } (bo'sh = standart qiymatlar)
   billingPolicy     Json?     @map("billing_policy")
+  // Phase 13: Telegram Mini App brendingi { appName, brandColor, logoUrl, welcomeText, hiddenModules, contact }
+  miniAppConfig     Json?     @map("mini_app_config")
 
   // O'quvchi ID prefiksi (markaz nomining bosh harflari, birinchi ID berilganda saqlanadi)
   studentCodePrefix String? @map("student_code_prefix")

@@ -61,7 +61,6 @@ async function api(user, method, path, body) {
   return { status: res.status, json };
 }
 
-const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
 const mkCenter = async (tag) => {
   const center = await prisma.center.create({ data: { name: `ITEST12 ${tag} ${rand}`, slug: `itest12-${tag}-${rand}` } });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });

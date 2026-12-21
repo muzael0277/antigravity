@@ -25,6 +25,7 @@ import { fetchJson, sendJson } from '@/lib/fetch-json';
 import { uz } from '@/i18n/uz';
 import { TelegramFlow } from '@/components/SocialButtons';
 import CenterInfoCard from '@/components/CenterInfoCard';
+import MiniAppSettings from '@/components/miniapp/MiniAppSettings';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SmsSettingsSection from '@/components/SmsSettingsSection';
 import { PageTitle } from '@/components/ui/PageHeader';
@@ -1211,6 +1212,7 @@ export default function SettingsManager({
       <ProfileSection user={user} />
       <PasswordSection />
       {isAdmin && center && <CenterInfoCard center={center} />}
+      {isAdmin && center && <MiniAppSettings />}
     </div>
   );
 }
