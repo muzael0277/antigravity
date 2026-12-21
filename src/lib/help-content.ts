@@ -239,6 +239,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/analytics', label: 'Tahlil markazi' },
   },
 
+  {
+    id: 'reports',
+    category: 'people',
+    title: 'Hisobotlar markazi',
+    summary: "24 ta tayyor hisobot: lidlar, o'quvchilar, davomat, moliya, qarzlar, xabarlar, faollik. Excel va chop etish.",
+    roles: ['ADMIN', 'MANAGER', 'RECEPTION', 'MARKETER', 'ACCOUNTANT'],
+    needs: [['students', 'view']],
+    steps: [
+      "Hisobotlar bo'limida kerakli hisobotni tanlang. Faqat ruxsatingiz bor hisobotlar ko'rinadi.",
+      "Davr va filtrlarni (filial, kurs, guruh, o'qituvchi, menejer) tanlang; jadval va jami yig'indilar yangilanadi.",
+      "«Excel» yoki «Chop etish» tugmasi bilan hisobotni saqlang. Juda katta hisobotlar 5000 qatorgacha ko'rsatiladi.",
+    ],
+    link: { href: '/dashboard/reports', label: 'Hisobotlar' },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',
