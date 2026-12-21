@@ -1,3 +1,4 @@
+import { archiveThenDelete } from '@/lib/archive-service';
 import { parseCoursePricing } from '@/lib/billing';
 import { parseCycleInput } from '@/lib/billing-cycles';
 import { NextRequest, NextResponse } from 'next/server';
@@ -273,7 +274,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await prisma.course.delete({ where: { id: course.id } });
+    await archiveThenDelete(user, user.centerId, 'COURSE', course, (tx) => tx.course.delete({ where: { id: course.id } }));
     audit(user, {
       section: 'courses',
       action: 'DELETE',

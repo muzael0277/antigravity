@@ -42,6 +42,7 @@ import {
   ListChecks,
   Gift,
   Library,
+  Archive,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -265,6 +266,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: uz.nav.documents,
       icon: FileText,
       show: !['STUDENT', 'PARENT'].includes(user.role) && (can('students', 'edit') || can('students', 'view') || can('groups', 'view')),
+      soon: false,
+    },
+    {
+      href: '/dashboard/archive',
+      label: uz.nav.archive,
+      icon: Archive,
+      show: !['STUDENT', 'PARENT'].includes(user.role) && can('settings', 'edit'),
       soon: false,
     },
     {

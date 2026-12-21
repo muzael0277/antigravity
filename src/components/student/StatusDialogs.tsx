@@ -17,6 +17,7 @@ import {
   requiresNoGroups,
   type StudentStatusValue,
 } from '@/lib/student-profile';
+import ReasonChips from '@/components/archive/ReasonChips';
 import { ErrorBox } from './parts';
 import type { BranchOption } from './types';
 
@@ -133,6 +134,7 @@ function StatusBody({
           onChange={(e) => setReason(e.target.value)}
           placeholder={needsReason ? 'Masalan: boshqa shaharga ko‘chib ketdi' : ''}
         />
+        {needsReason && <ReasonChips kind="DEPARTURE" value={reason} onPick={(n) => setReason(n.slice(0, MAX_REASON_LEN))} />}
       </div>
       {needsLeave && (
         <label className="flex items-start gap-2 text-sm text-fg-2 cursor-pointer">

@@ -4,6 +4,7 @@
  * O'quvchining guruh amallari oynalari: guruhga qo'shish, boshqa guruhga ko'chirish, guruhdan chiqarish.
  * Narx hisoblari (proporsional to'lov, qaytarish) mavjud `billing-service` da, shu yerda faqat kiritish.
  */
+import ReasonChips from '@/components/archive/ReasonChips';
 import { useEffect, useState } from 'react';
 import Modal from '@/components/ui/Modal';
 import Button from '@/components/ui/Button';
@@ -77,6 +78,7 @@ function Body({
   const [from, setFrom] = useState(kind.type === 'transfer' ? (kind.from?.id ?? currentGroups[0]?.id ?? '') : '');
   const [to, setTo] = useState('');
   const [date, setDate] = useState(localDateString());
+  const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -120,7 +122,7 @@ function Body({
       });
     } else {
       r = await sendJson(
-        `/api/groups/${kind.group.id}/students?studentId=${encodeURIComponent(studentId)}&lastDay=${encodeURIComponent(date)}`,
+        `/api/groups/${kind.group.id}/students?studentId=${encodeURIComponent(studentId)}&lastDay=${encodeURIComponent(date)}${reason.trim() ? `&reason=${encodeURIComponent(reason.trim())}` : ''}`,
         'DELETE'
       );
     }
@@ -143,6 +145,15 @@ function Body({
           <strong>{kind.group.name}</strong> guruhidan chiqariladi. Oxirgi dars kunidan keyingi to&apos;langan kunlar
           balansga qaytariladi.
         </p>
+      )}
+      {kind.type === 'leave' && (
+        <div>
+          <label htmlFor="gd-reason" className="block text-xs font-medium text-fg-2 mb-1">
+            Sabab (ixtiyoriy)
+          </label>
+          <Input id="gd-reason" value={reason} maxLength={120} onChange={(e) => setReason(e.target.value)} />
+          <ReasonChips kind="GROUP_REMOVAL" value={reason} onPick={setReason} />
+        </div>
       )}
       {kind.type === 'transfer' && (
         <div>

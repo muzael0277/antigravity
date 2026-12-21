@@ -1,3 +1,4 @@
+import { archiveThenDelete } from '@/lib/archive-service';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
@@ -45,17 +46,17 @@ export async function DELETE(_req: NextRequest, context: { params: Promise<{ id:
   const { id } = await context.params;
   const old = await prisma.messageTemplate.findFirst({
     where: { id, centerId: user.centerId },
-    select: { name: true, text: true },
+    select: { id: true, name: true, text: true, createdById: true, createdAt: true },
   });
-  const res = await prisma.messageTemplate.deleteMany({ where: { id, centerId: user.centerId } });
-  if (res.count === 0) return NextResponse.json({ error: 'Shablon topilmadi' }, { status: 404 });
+  if (!old) return NextResponse.json({ error: 'Shablon topilmadi' }, { status: 404 });
+  await archiveThenDelete(user, user.centerId, 'MESSAGE_TEMPLATE', old, (tx) => tx.messageTemplate.deleteMany({ where: { id, centerId: user.centerId } }));
   audit(user, {
     section: 'messages',
     action: 'DELETE',
     entityType: 'MessageTemplate',
     entityId: id,
-    summary: `SMS shablon o'chirildi: ${old?.name ?? id}`,
-    before: old,
+    summary: `SMS shablon o'chirildi: ${old.name}`,
+    before: { name: old.name, text: old.text },
   });
   return NextResponse.json({ ok: true });
 }

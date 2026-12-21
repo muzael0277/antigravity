@@ -78,6 +78,7 @@ export const uz = {
     rewards: "Ball va sovg'alar",
     library: 'Kutubxona',
     documents: 'Hujjatlar',
+    archive: 'Arxiv',
     studentPortal: "Mening darslarim",
     parentPortal: 'Farzandim nazorati',
     logout: 'Chiqish',

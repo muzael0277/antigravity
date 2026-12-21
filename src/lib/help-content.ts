@@ -315,6 +315,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
 
   {
+    id: 'archive',
+    category: 'study',
+    title: 'Markaziy arxiv: tiklash, sabablar, tizim holati',
+    summary: "Arxivlangan o'quvchi, guruh, xodim, lid, rol, vazifa va o'chirilgan kurs, filial, SMS shablonni bir joydan tiklash.",
+    roles: ['ADMIN'],
+    needs: [],
+    steps: [
+      "«Arxiv» → «Arxiv» bo'limida tur bo'yicha filtrlang va «Tiklash» ni bosing. O'chirilgan kurs, filial va SMS shablon avvalgi ma'lumotlari bilan, o'sha identifikator bilan qaytadi. Nomi band bo'lsa tizim tiklashni rad etadi va sababini aytadi.",
+      "To'lov, qaytarish va hisoblar arxivga tushmaydi va o'chirilmaydi: ular bekor qilish yoki qaytarish orqali, tarixi saqlangan holda yuritiladi.",
+      "«Sabablar» bo'limida o'quvchi ketish va guruhdan chiqarish sabablari ro'yxatini sozlang: o'quvchini arxivlash va guruhdan chiqarish oynalarida tayyor tugma sifatida chiqadi. Sabab o'chirib qo'yilsa, eski yozuvlar o'zgarmaydi.",
+      "«Tizim holati»: xotira hajmi, fon vazifalari tarixi, integratsiyalar (Telegram, SMS, CRON_SECRET) va oxirgi 7 kundagi xabar yetkazish holati, xatolar bilan.",
+    ],
+    link: { href: '/dashboard/archive', label: 'Arxiv' },
+  },
+  {
     id: 'documents',
     category: 'study',
     title: 'Hujjatlar: sertifikat, diplom, kartalar, oferta, davomat varag‘i',

@@ -200,6 +200,8 @@ model Center {
   libraryLoans          LibraryLoan[]
   documentTemplates     DocumentTemplate[]
   issuedDocuments       IssuedDocument[]
+  archiveEntries        ArchiveEntry[]
+  reasonDefs            ReasonDef[]
   coinEntries           CoinEntry[]
   badgeDefs             BadgeDef[]
   rewardCategories      RewardCategory[]
@@ -2332,4 +2334,43 @@ model IssuedDocument {
   @@index([centerId, createdAt])
   @@index([centerId, holderId])
   @@map("issued_documents")
+}
+
+/// Phase 17: markaziy arxiv. Qattiq o'chirilgan (kurs, filial, SMS shablon) yozuvning nusxasi — tiklash uchun.
+/// Moliyaviy yozuvlar bu yerga tushmaydi: ular bekor qilish/qaytarish (audit bilan) orqali yuritiladi.
+model ArchiveEntry {
+  id           String    @id @default(cuid())
+  centerId     String    @map("center_id")
+  entityType   String    @map("entity_type") // COURSE | BRANCH | MESSAGE_TEMPLATE
+  entityId     String    @map("entity_id")
+  label        String
+  snapshot     Json
+  archivedById String?   @map("archived_by_id")
+  archivedBy   String?   @map("archived_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  restoredAt   DateTime? @map("restored_at")
+  restoredById String?   @map("restored_by_id")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, restoredAt, createdAt])
+  @@index([centerId, entityType, entityId])
+  @@map("archive_entries")
+}
+
+/// Phase 17: sabablar katalogi (ketish, guruhdan chiqarish). Lid rad etish sabablari — `lead_lost_reasons`.
+model ReasonDef {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  kind      String // DEPARTURE | GROUP_REMOVAL
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  sort      Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, kind, name])
+  @@index([centerId, kind])
+  @@map("reason_defs")
 }

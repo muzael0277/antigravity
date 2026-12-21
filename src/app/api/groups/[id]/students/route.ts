@@ -195,6 +195,7 @@ export async function DELETE(
     const { searchParams } = new URL(req.url);
     const studentId = searchParams.get('studentId');
     const lastDay = checkDate(searchParams.get('lastDay'), todayYmd());
+    const leaveReason = (searchParams.get('reason') ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) || null;
 
     if (!studentId) {
       return NextResponse.json({ error: 'studentId kerak' }, { status: 400 });
@@ -217,9 +218,9 @@ export async function DELETE(
       action: 'DELETE',
       entityType: 'GroupStudent',
       entityId: `${groupId}:${studentId}`,
-      summary: `Guruhdan chiqarildi: ${st?.fullName ?? studentId} ← ${g?.name ?? groupId} (oxirgi kun ${lastDay})`,
+      summary: `Guruhdan chiqarildi: ${st?.fullName ?? studentId} ← ${g?.name ?? groupId} (oxirgi kun ${lastDay})${leaveReason ? `, sabab: ${leaveReason}` : ''}`,
       before: { groupId, studentId },
-      after: { lastDay },
+      after: { lastDay, reason: leaveReason },
     });
 
     return NextResponse.json({ ok: true });

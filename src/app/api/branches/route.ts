@@ -1,3 +1,4 @@
+import { archiveThenDelete } from '@/lib/archive-service';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -188,7 +189,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await prisma.branch.delete({ where: { id: branch.id } });
+    await archiveThenDelete(user, user.centerId, 'BRANCH', branch, (tx) => tx.branch.delete({ where: { id: branch.id } }));
     audit(user, {
       section: 'branches',
       action: 'DELETE',
