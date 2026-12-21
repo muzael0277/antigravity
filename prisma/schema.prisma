@@ -124,6 +124,8 @@ model Center {
   billingPolicy     Json?     @map("billing_policy")
   // Phase 13: Telegram Mini App brendingi { appName, brandColor, logoUrl, welcomeText, hiddenModules, contact }
   miniAppConfig     Json?     @map("mini_app_config")
+  // Phase 14: o'yinlashtirish sozlamasi { pointsPerCoin }
+  gamification      Json?     @map("gamification")
 
   // O'quvchi ID prefiksi (markaz nomining bosh harflari, birinchi ID berilganda saqlanadi)
   studentCodePrefix String? @map("student_code_prefix")
@@ -189,6 +191,12 @@ model Center {
   trialLessons          TrialLesson[]
   scoredExams           ScoredExam[]
   staffTasks            StaffTask[]
+  pointEntries          PointEntry[]
+  coinEntries           CoinEntry[]
+  badgeDefs             BadgeDef[]
+  rewardCategories      RewardCategory[]
+  rewardItems           RewardItem[]
+  rewardRedemptions     RewardRedemption[]
   salaryRates           SalaryRate[]
   messageSettings       MessageSettings?
   messageTemplates      MessageTemplate[]
@@ -315,6 +323,10 @@ model User {
   trialStudents    TrialLesson[] @relation("TrialStudent")
   scoredExamResults ScoredExamResult[]
   assignedTasks     StaffTask[]            @relation("StaffTaskAssignee")
+  pointEntries      PointEntry[]           @relation("PointEntryStudent")
+  coinEntries       CoinEntry[]            @relation("CoinEntryStudent")
+  studentBadges     StudentBadge[]         @relation("StudentBadgeStudent")
+  rewardRedemptions RewardRedemption[]     @relation("RewardRedemptionStudent")
   taskParticipations StaffTaskParticipant[] @relation("StaffTaskParticipant")
   taskComments      StaffTaskComment[]     @relation("StaffTaskComment")
 
@@ -2042,4 +2054,141 @@ model StaffTaskEvent {
 
   @@index([taskId, createdAt])
   @@map("staff_task_events")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 14 — o'yinlashtirish: ball, tanga, nishon, sovg'alar do'koni
+// Ball va tanga balansi yozuvlar yig'indisidan hisoblanadi (o'zgarmas jurnal); har o'zgarish tranzaksiyada.
+// ---------------------------------------------------------------------------
+model PointEntry {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  studentId   String   @map("student_id")
+  amount      Int // + qo'shildi, - ayirildi / tangaga almashtirildi
+  reason      String // MANUAL | ATTENDANCE | HOMEWORK | EXAM | BADGE | CONVERSION | ADJUST
+  note        String?
+  createdById String?  @map("created_by_id")
+  dedupeKey   String?  @map("dedupe_key")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation("PointEntryStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, dedupeKey])
+  @@index([centerId, studentId])
+  @@index([centerId, createdAt])
+  @@map("point_entries")
+}
+
+model CoinEntry {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  studentId   String   @map("student_id")
+  amount      Int // + olindi, - sarflandi
+  kind        String // CONVERT | REWARD_SPEND | REFUND | ADJUST
+  note        String?
+  refId       String?  @map("ref_id")
+  createdById String?  @map("created_by_id")
+  dedupeKey   String?  @map("dedupe_key")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  center  Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  student User   @relation("CoinEntryStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, dedupeKey])
+  @@index([centerId, studentId])
+  @@map("coin_entries")
+}
+
+model BadgeDef {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  name        String
+  description String?
+  icon        String   @default("🏅")
+  metric      String   @default("MANUAL") // MANUAL | POINTS_EARNED (jami to'plangan ball shu chegaradan oshganda avtomatik)
+  threshold   Int      @default(0)
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  center  Center         @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  awarded StudentBadge[]
+
+  @@index([centerId])
+  @@map("badge_defs")
+}
+
+model StudentBadge {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  studentId String   @map("student_id")
+  badgeId   String   @map("badge_id")
+  awardedBy String?  @map("awarded_by")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  badge   BadgeDef @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+  student User     @relation("StudentBadgeStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, badgeId])
+  @@index([centerId])
+  @@map("student_badges")
+}
+
+model RewardCategory {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  name      String
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  center Center       @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  items  RewardItem[]
+
+  @@unique([centerId, name])
+  @@map("reward_categories")
+}
+
+model RewardItem {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  categoryId  String?  @map("category_id")
+  name        String
+  description String?
+  imagePath   String?  @map("image_path") // "db:<StoredFile.id>"
+  coinPrice   Int      @map("coin_price")
+  stock       Int      @default(0) // mavjud miqdor
+  branchIds   String[] @map("branch_ids") // bo'sh = hamma filial
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  center      Center             @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  category    RewardCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  redemptions RewardRedemption[]
+
+  @@index([centerId, isActive])
+  @@map("reward_items")
+}
+
+model RewardRedemption {
+  id          String    @id @default(cuid())
+  centerId    String    @map("center_id")
+  itemId      String    @map("item_id")
+  studentId   String    @map("student_id")
+  branchId    String?   @map("branch_id")
+  coinPrice   Int       @map("coin_price") // so'rov paytidagi narx (keyin o'zgarsa ham shu)
+  status      String    @default("PENDING") // PENDING | APPROVED | DELIVERED | REJECTED | CANCELLED
+  note        String?
+  decidedById String?   @map("decided_by_id")
+  decidedAt   DateTime? @map("decided_at")
+  deliveredAt DateTime? @map("delivered_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  center  Center     @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  item    RewardItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  student User       @relation("RewardRedemptionStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, status])
+  @@index([studentId])
+  @@map("reward_redemptions")
 }

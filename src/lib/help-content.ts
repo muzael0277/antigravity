@@ -284,6 +284,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/tasks', label: 'Xodim vazifalari' },
   },
 
+  {
+    id: 'rewards',
+    category: 'study',
+    title: "Ball, tanga va sovg'alar",
+    summary: "O'quvchilarni rag'batlantirish: ball → tanga → sovg'a. Ball qo'lda yoki ommaviy beriladi, nishonlar jami ball bo'yicha avtomatik.",
+    roles: ['ADMIN', ...STAFF_ROLES, 'TEACHER', 'STUDENT', 'PARENT'],
+    needs: [],
+    steps: [
+      "Xodim: «Ball berish» bo'limida o'quvchilarni tanlab ball bering (o'qituvchi faqat o'z guruhi o'quvchilariga, manfiy ball bera olmaydi). Rahbar «Sovg'alar», «So'rovlar», «Nishonlar» va almashtirish kursini boshqaradi.",
+      "O'quvchi: ballni tangaga almashtiradi va sovg'a so'raydi — tanga darhol ushlab qolinadi. Rad etilsa yoki bekor qilinsa tanga bir marta qaytariladi.",
+      "Reytingda boshqa o'quvchilarning ismi qisqartirib ko'rsatiladi. Ota-ona farzandining ball va so'rovlarini faqat ko'radi.",
+    ],
+    link: { href: '/dashboard/rewards', label: "Ball va sovg'alar" },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',

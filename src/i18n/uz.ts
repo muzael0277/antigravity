@@ -75,6 +75,7 @@ export const uz = {
     assignments: 'Vazifalar va Testlar',
     examResults: 'Imtihon natijalari',
     staffTasks: 'Xodim vazifalari',
+    rewards: "Ball va sovg'alar",
     studentPortal: "Mening darslarim",
     parentPortal: 'Farzandim nazorati',
     logout: 'Chiqish',

@@ -40,6 +40,7 @@ import {
   FileText,
   ClipboardList,
   ListChecks,
+  Gift,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -242,6 +243,13 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       label: uz.nav.staffTasks,
       icon: ListChecks,
       show: !['STUDENT', 'PARENT'].includes(user.role),
+      soon: false,
+    },
+    {
+      href: '/dashboard/rewards',
+      label: uz.nav.rewards,
+      icon: Gift,
+      show: true,
       soon: false,
     },
     {
