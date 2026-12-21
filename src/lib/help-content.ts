@@ -299,6 +299,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { href: '/dashboard/rewards', label: "Ball va sovg'alar" },
   },
 
+  {
+    id: 'library',
+    category: 'study',
+    title: 'Kutubxona: kitob, nusxa, berish va qaytarish',
+    summary: "Kitoblar katalogi, har nusxaga QR kod (KT-000001), o'quvchiga berish, qaytarish muddati, kechikish va eslatma. Berilgan nusxa ikki marta berilmaydi.",
+    roles: ['ADMIN', ...STAFF_ROLES, 'TEACHER', 'STUDENT', 'PARENT'],
+    needs: [],
+    steps: [
+      "Qabulxona/rahbar: «Katalog» da kitob qo'shing (nom, muallif, ISBN, kategoriya, filial va nusxalar soni). Har nusxaga avtomatik KT-… kod beriladi; «QR yorliqlar» tugmasi bilan chop eting va kitobga yopishtiring.",
+      "«Qarzlar» da nusxa kodini (skaner yoki qo'lda) va o'quvchini tanlab «Berish» bosing. Muddat sozlamadagi kun (standart 14), bir o'quvchiga standart 3 tagacha kitob. Qaytarishda kodni skanerlang yoki ro'yxatdan «Qaytarildi» bosing; muddatni 2 martagacha uzaytirish mumkin.",
+      "Muddatidan 1 kun oldin, muddat kuni va kechikkanda o'quvchi va ota-onasiga Telegram eslatma boradi. O'quvchi o'z kitoblari, tarixi va katalogni «Kutubxona» sahifasida ko'radi.",
+    ],
+    link: { href: '/dashboard/library', label: 'Kutubxona' },
+  },
+
   // ── O'quv jarayoni ──
   {
     id: 'courses',

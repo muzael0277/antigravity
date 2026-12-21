@@ -52,7 +52,7 @@ test('verifyInitData: user yo\'q yoki noto\'g\'ri', () => {
 
 test('resolveModules: rol, yashirilgan va huquq', () => {
   const all = () => true;
-  assert.deepEqual(resolveModules('STUDENT', [], all).map((m) => m.key), ['portal', 'homework', 'help']);
+  assert.deepEqual(resolveModules('STUDENT', [], all).map((m) => m.key), ['portal', 'homework', 'rewards', 'library', 'help']);
   assert.deepEqual(resolveModules('PARENT', ['help'], all).map((m) => m.key), ['parent']);
   const teacher = resolveModules('TEACHER', [], ([s]) => s !== 'salaries').map((m) => m.key);
   assert.ok(teacher.includes('attendance') && teacher.includes('tasks') && !teacher.includes('salary'));

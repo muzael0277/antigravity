@@ -192,7 +192,7 @@ export default function RewardsAdmin({ manage, canAward }: { manage: boolean; ca
               {reds.map((r) => (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
                   <span>{r.studentName} <span className="text-xs text-muted">{r.studentCode}</span> — {r.itemName} ({r.coinPrice} tanga) <span className="rounded bg-surface-2 px-2 py-0.5 text-xs">{REDEMPTION_LABELS[r.status] ?? r.status}</span></span>
-                  <span className="flex gap-1">
+                  <span className="flex flex-wrap gap-1">
                     {r.status === 'PENDING' && <Button size="sm" onClick={() => void run(() => api(`/api/rewards/redemptions/${r.id}`, 'PATCH', { action: 'approve' }), 'Tasdiqlandi', loadReds)}>Tasdiqlash</Button>}
                     {r.status === 'APPROVED' && <Button size="sm" onClick={() => void run(() => api(`/api/rewards/redemptions/${r.id}`, 'PATCH', { action: 'deliver' }), 'Topshirildi', loadReds)}>Topshirildi</Button>}
                     {(r.status === 'PENDING' || r.status === 'APPROVED') && <Button size="sm" variant="ghost" onClick={() => void run(() => api(`/api/rewards/redemptions/${r.id}`, 'PATCH', { action: 'reject' }), "Rad etildi, tangalar qaytarildi", loadReds)}>Rad etish</Button>}

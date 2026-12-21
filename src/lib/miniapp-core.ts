@@ -92,6 +92,8 @@ const TEACHING = ['ADMIN', 'MANAGER', 'TEACHER'] as const;
 export const MINI_MODULES: readonly MiniModule[] = [
   { key: 'portal', label: 'Mening darslarim', description: "Jadval, davomat, baholar, to'lov va balans", href: '/dashboard/student', roles: ['STUDENT'], perm: null },
   { key: 'homework', label: 'Vazifa va testlar', description: 'Uy vazifalari va onlayn testlar', href: '/dashboard/assignments', roles: ['STUDENT'], perm: null },
+  { key: 'rewards', label: "Ball va sovg'alar", description: "Ball, tanga, nishonlar va sovg'alar do'koni", href: '/dashboard/rewards', roles: ['STUDENT'], perm: null },
+  { key: 'library', label: 'Kutubxona', description: 'Kitoblarim, muddatlar va katalog', href: '/dashboard/library', roles: [...STAFF, 'STUDENT'], perm: null },
   { key: 'parent', label: 'Farzandlarim', description: "Davomat, baholar, to'lovlar va qarz", href: '/dashboard/parent', roles: ['PARENT'], perm: null },
   { key: 'tasks', label: 'Vazifalarim', description: 'Xodim vazifalari (Kanban)', href: '/dashboard/tasks', roles: STAFF, perm: null },
   { key: 'lessons', label: 'Darslar jadvali', description: 'Bugungi darslar va haftalik jadval', href: '/dashboard/schedule', roles: TEACHING, perm: ['groups', 'view'] },

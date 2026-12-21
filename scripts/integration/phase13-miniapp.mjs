@@ -159,7 +159,7 @@ try {
   check("auth: o'quvchi kirdi, cookie berildi", okRes.status === 200 && okJson.user.role === 'STUDENT' && studentCookie.startsWith('crm_token='), JSON.stringify(okJson));
   const home = await fetch(`${BASE}/api/miniapp/home`, { headers: { cookie: studentCookie } });
   const hj = await home.json();
-  check("home: o'quvchi modullari (portal, vazifa, yordam)", home.status === 200 && hj.modules.map((m) => m.key).join() === 'portal,homework,help', JSON.stringify(hj.modules));
+  check("home: o'quvchi modullari (portal, vazifa, ball, kutubxona, yordam)", home.status === 200 && hj.modules.map((m) => m.key).join() === 'portal,homework,rewards,library,help', JSON.stringify(hj.modules));
   check("home: o'quvchi faqat o'z balansini ko'radi", hj.cards.length === 1 && hj.user.fullName === student.fullName);
   const parentRes = await post('/api/miniapp/auth', { markaz: slugA, initData: initFor(tgParent) });
   const ph = await (await fetch(`${BASE}/api/miniapp/home`, { headers: { cookie: cookieOf(parentRes) } })).json();

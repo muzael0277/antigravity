@@ -126,6 +126,7 @@ model Center {
   miniAppConfig     Json?     @map("mini_app_config")
   // Phase 14: o'yinlashtirish sozlamasi { pointsPerCoin }
   gamification      Json?     @map("gamification")
+  library           Json?     @map("library")
 
   // O'quvchi ID prefiksi (markaz nomining bosh harflari, birinchi ID berilganda saqlanadi)
   studentCodePrefix String? @map("student_code_prefix")
@@ -192,6 +193,10 @@ model Center {
   scoredExams           ScoredExam[]
   staffTasks            StaffTask[]
   pointEntries          PointEntry[]
+  libraryCategories     LibraryCategory[]
+  libraryBooks          LibraryBook[]
+  libraryCopies         LibraryCopy[]
+  libraryLoans          LibraryLoan[]
   coinEntries           CoinEntry[]
   badgeDefs             BadgeDef[]
   rewardCategories      RewardCategory[]
@@ -324,6 +329,7 @@ model User {
   scoredExamResults ScoredExamResult[]
   assignedTasks     StaffTask[]            @relation("StaffTaskAssignee")
   pointEntries      PointEntry[]           @relation("PointEntryStudent")
+  libraryLoans      LibraryLoan[]          @relation("LibraryLoanStudent")
   coinEntries       CoinEntry[]            @relation("CoinEntryStudent")
   studentBadges     StudentBadge[]         @relation("StudentBadgeStudent")
   rewardRedemptions RewardRedemption[]     @relation("RewardRedemptionStudent")
@@ -2191,4 +2197,91 @@ model RewardRedemption {
   @@index([centerId, status])
   @@index([studentId])
   @@map("reward_redemptions")
+}
+
+// ---------------------------------------------------------------------------
+// Kutubxona (Phase 15). Nusxa (copy) — jismoniy kitob; shtrix/QR kodi = `code`.
+// Bir nusxa ikki marta berilmaydi: status shartli yangilanadi (AVAILABLE -> LOANED).
+// ---------------------------------------------------------------------------
+model LibraryCategory {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  center Center        @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  books  LibraryBook[]
+
+  @@unique([centerId, name])
+  @@map("library_categories")
+}
+
+model LibraryBook {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  title       String
+  author      String?
+  isbn        String? // faqat raqamlar (ISBN-10 yoki ISBN-13), tekshirilgan
+  categoryId  String?  @map("category_id")
+  publisher   String?
+  year        Int?
+  language    String?
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  center   Center           @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  category LibraryCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  copies   LibraryCopy[]
+  loans    LibraryLoan[]
+
+  @@unique([centerId, isbn])
+  @@index([centerId, title])
+  @@map("library_books")
+}
+
+model LibraryCopy {
+  id        String   @id @default(cuid())
+  centerId  String   @map("center_id")
+  bookId    String   @map("book_id")
+  branchId  String?  @map("branch_id")
+  code      String // shtrix/QR matni, markaz ichida noyob
+  status    String   @default("AVAILABLE") // AVAILABLE | LOANED | LOST | RETIRED
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  center Center        @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  book   LibraryBook   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  loans  LibraryLoan[]
+
+  @@unique([centerId, code])
+  @@index([centerId, bookId, status])
+  @@index([centerId, branchId])
+  @@map("library_copies")
+}
+
+model LibraryLoan {
+  id             String    @id @default(cuid())
+  centerId       String    @map("center_id")
+  copyId         String    @map("copy_id")
+  bookId         String    @map("book_id")
+  studentId      String    @map("student_id")
+  issuedAt       DateTime  @default(now()) @map("issued_at")
+  dueDate        String    @map("due_date") // YYYY-MM-DD (Asia/Tashkent)
+  returnedAt     DateTime? @map("returned_at")
+  issuedById     String?   @map("issued_by_id")
+  returnedById   String?   @map("returned_by_id")
+  renewals       Int       @default(0)
+  note           String?
+  lastReminderOn String?   @map("last_reminder_on") // YYYY-MM-DD
+
+  center  Center      @relation(fields: [centerId], references: [id], onDelete: Cascade)
+  copy    LibraryCopy @relation(fields: [copyId], references: [id], onDelete: Cascade)
+  book    LibraryBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  student User        @relation("LibraryLoanStudent", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([centerId, studentId, returnedAt])
+  @@index([centerId, returnedAt, dueDate])
+  @@index([copyId, returnedAt])
+  @@map("library_loans")
 }
