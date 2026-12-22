@@ -90,9 +90,9 @@ export default function OpeningDebtImport({ onDone }: { onDone?: () => void }) {
       >
         <div className="space-y-4 text-sm">
           <p className="text-muted">
-            LXCRM&apos;ga o&apos;tishdan oldingi qarzlarni kiriting. Har bir qatorda o&apos;quvchining telefoni (yoki
+            EXXO CRM&apos;ga o&apos;tishdan oldingi qarzlarni kiriting. Har bir qatorda o&apos;quvchining telefoni (yoki
             to&apos;liq ism-familiyasi), qarz summasi, ixtiyoriy sana va izoh bo&apos;ladi. O&apos;quvchilar avval
-            LXCRM&apos;da bo&apos;lishi kerak. Eski qarz o&apos;quvchi balansiga &quot;Eski qarz&quot; deb yoziladi va
+            EXXO CRM&apos;da bo&apos;lishi kerak. Eski qarz o&apos;quvchi balansiga &quot;Eski qarz&quot; deb yoziladi va
             to&apos;lovlar uni oddiy qarz kabi yopadi.
           </p>
           <a

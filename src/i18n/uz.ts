@@ -1,7 +1,7 @@
 import type { Role } from '@prisma/client';
 
 export const uz = {
-  appName: 'LXCRM',
+  appName: 'EXXO CRM',
   appTagline: "O'quv markazlari uchun zamonaviy boshqaruv tizimi",
   roles: {
     ADMIN: 'Bosh Admin',

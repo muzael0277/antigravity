@@ -797,7 +797,7 @@ export default function StudentProfile({
             type: 'number',
             required: true,
             min: 1,
-            hint: "LXCRM'ga o'tishdan oldingi qarz. To'lovlar uni oddiy qarz kabi yopadi.",
+            hint: "EXXO CRM'ga o'tishdan oldingi qarz. To'lovlar uni oddiy qarz kabi yopadi.",
           },
           { name: 'date', label: 'Qarz sanasi', type: 'date', hint: "Bilmasangiz, bugungi sana qoladi" },
           { name: 'note', label: 'Izoh (ixtiyoriy)', type: 'textarea', placeholder: 'Masalan: sentyabr-oktyabr oylari uchun' },

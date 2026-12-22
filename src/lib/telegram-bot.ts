@@ -16,7 +16,7 @@ import { agentGate, pauseAgentChat } from '@/lib/agent-runtime';
 import { centerBotHint, redirectsToCenterBot } from '@/lib/platform-bot-core';
 import { groupAddressed, isGroupMode, ownerPauseUntil, stripMention } from '@/lib/agent-gate';
 
-/** LXCRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
+/** EXXO CRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
 
 interface TgUser {
   id: number;
@@ -333,7 +333,7 @@ function replyHelp(chat: Chat, user: LinkedUser) {
     : "• Bugungi darslar va buyruqlarni ko'rasiz.\n• Yangi buyruq chiqsa, xabar keladi.\n";
   return say(
     chat,
-    '<b>LXCRM boti</b>\n' +
+    '<b>EXXO CRM boti</b>\n' +
       "• Saytdagi «Telegram» tugmasi botni ochadi — «Start» ni bossangiz, tizimga kirasiz.\n" +
       forRole +
       '\nBuyruqlar: /menu, /profil, /chiqish',
@@ -812,7 +812,7 @@ export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
     if (await replyWithAgent(chat, msg, text, null)) return;
     return say(
       chat,
-      "Assalomu alaykum! Bu <b>LXCRM</b> o'quv markazi boti.\n\n" +
+      "Assalomu alaykum! Bu <b>EXXO CRM</b> o'quv markazi boti.\n\n" +
         'Akkauntingizni ulash uchun pastdagi tugma orqali telefon raqamingizni yuboring ' +
         "(o'quv markazida ro'yxatdan o'tgan raqam).",
       askPhone

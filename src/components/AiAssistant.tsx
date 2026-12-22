@@ -64,7 +64,7 @@ export default function AiAssistant({ role }: { role: Role }) {
   const [messages, setMessages] = useState<AiMessage[]>([
     {
       role: 'model',
-      text: "Assalomu alaykum! Men LXCRM AI yordamchiman. Markazingiz ma'lumotlari asosida tahlil qilaman, testlar va buyruqlar tayyorlab beraman.",
+      text: "Assalomu alaykum! Men EXXO CRM AI yordamchiman. Markazingiz ma'lumotlari asosida tahlil qilaman, testlar va buyruqlar tayyorlab beraman.",
     },
   ]);
 
@@ -153,7 +153,7 @@ export default function AiAssistant({ role }: { role: Role }) {
         className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-bold shadow-lg shadow-primary/30 transition cursor-pointer"
       >
         <Sparkles className="w-4 h-4" />
-        LXCRM AI
+        EXXO CRM AI
       </button>
 
       {/* AI Panel */}
@@ -163,7 +163,7 @@ export default function AiAssistant({ role }: { role: Role }) {
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5" />
               <div>
-                <p className="text-sm font-bold leading-tight">LXCRM AI Agent</p>
+                <p className="text-sm font-bold leading-tight">EXXO CRM AI Agent</p>
                 <p className="text-[11px] text-blue-100">Gemini 2.5 Flash • Aqlli yordamchi</p>
               </div>
             </div>

@@ -14,7 +14,7 @@ export default function SuperadminLogin() {
       <div className="w-full max-w-sm bg-surface border border-border rounded-2xl shadow-card p-6 space-y-5 text-center">
         <ShieldCheck className="w-10 h-10 mx-auto text-primary-ink" aria-hidden />
         <div>
-          <h1 className="text-lg font-bold text-fg">LXCRM Superadmin</h1>
+          <h1 className="text-lg font-bold text-fg">EXXO CRM Superadmin</h1>
           <p className="text-sm text-muted mt-1">Faqat platforma egasi uchun. Telegram orqali raqamingizni tasdiqlang.</p>
         </div>
         <button

@@ -1261,7 +1261,7 @@ export async function listDebtors(
         teacher: e.group.teacher.fullName,
       })),
       debt: -(balances.get(s.id)?.balance ?? 0),
-      // Eski qarz (LXCRM'gacha bo'lgan): kiritilgan jami summa, qarzdan oshmaydi
+      // Eski qarz (EXXO CRM'gacha bo'lgan): kiritilgan jami summa, qarzdan oshmaydi
       openingDebt: Math.min(
         -(balances.get(s.id)?.balance ?? 0),
         (openings.get(s.id) ?? []).reduce((a, b) => a + b, 0)

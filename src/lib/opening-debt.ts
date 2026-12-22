@@ -1,5 +1,5 @@
 /**
- * Eski (boshlang'ich) qarzlar: markaz LXCRM'ga o'tganda o'quvchilarning avvalgi qarzini kiritish.
+ * Eski (boshlang'ich) qarzlar: markaz EXXO CRM'ga o'tganda o'quvchilarning avvalgi qarzini kiritish.
  * Eski qarz oddiy hisob (Charge) bo'lib saqlanadi: kind = OPENING, guruhsiz. To'lovlar uni boshqa
  * hisoblar kabi yopadi. Bu fayl sof (DB'siz) mantiq: summa/sana o'qish, CSV o'qish va Excel
  * qatorlarini o'quvchilarga moslash. DB qismi: src/lib/billing-service.ts (createOpeningDebts).

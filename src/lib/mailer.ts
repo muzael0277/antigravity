@@ -24,15 +24,15 @@ export async function sendPasswordResetEmail(
   params: ResetEmailParams
 ): Promise<{ sent: boolean; provider: 'resend' | 'smtp' | 'none' }> {
   const from =
-    process.env.EMAIL_FROM?.trim() || 'LXCRM <noreply@lxcrm.local>';
-  const subject = 'LXCRM — Parolni tiklash havolasi';
+    process.env.EMAIL_FROM?.trim() || 'EXXO CRM <noreply@lxcrm.local>';
+  const subject = 'EXXO CRM — Parolni tiklash havolasi';
   const safeName = escapeHtml(params.fullName || 'Foydalanuvchi');
   const safeUrl = escapeHtml(params.resetUrl);
 
   const text = [
     `Assalomu alaykum, ${params.fullName || 'Foydalanuvchi'}!`,
     '',
-    "LXCRM hisobingiz parolini tiklash bo'yicha so'rov qabul qilindi.",
+    "EXXO CRM hisobingiz parolini tiklash bo'yicha so'rov qabul qilindi.",
     'Yangi parol o‘rnatish uchun quyidagi bir martalik havolani oching (30 daqiqa amal qiladi):',
     params.resetUrl,
     '',
@@ -41,7 +41,7 @@ export async function sendPasswordResetEmail(
 
   const html = `
   <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; color: #0f172a;">
-    <h2 style="margin: 0 0 12px; font-size: 20px; color: #1e293b;">LXCRM — Parolni tiklash</h2>
+    <h2 style="margin: 0 0 12px; font-size: 20px; color: #1e293b;">EXXO CRM — Parolni tiklash</h2>
     <p style="font-size: 14px; line-height: 1.6; color: #334155;">
       Assalomu alaykum, <strong>${safeName}</strong>!
     </p>
@@ -68,7 +68,7 @@ export async function sendPasswordResetEmail(
   if (resendKey) {
     try {
       const resendFrom =
-        process.env.EMAIL_FROM?.trim() || 'LXCRM <onboarding@resend.dev>';
+        process.env.EMAIL_FROM?.trim() || 'EXXO CRM <onboarding@resend.dev>';
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -86,12 +86,12 @@ export async function sendPasswordResetEmail(
       });
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        console.error('[LXCRM] Resend email error:', res.status, body);
+        console.error('[EXXO CRM] Resend email error:', res.status, body);
         return { sent: false, provider: 'resend' };
       }
       return { sent: true, provider: 'resend' };
     } catch (error) {
-      console.error('[LXCRM] Resend email network error:', error);
+      console.error('[EXXO CRM] Resend email network error:', error);
       return { sent: false, provider: 'resend' };
     }
   }
@@ -124,13 +124,13 @@ export async function sendPasswordResetEmail(
 
       return { sent: true, provider: 'smtp' };
     } catch (error) {
-      console.error('[LXCRM] SMTP email error:', error);
+      console.error('[EXXO CRM] SMTP email error:', error);
       return { sent: false, provider: 'smtp' };
     }
   }
 
   console.warn(
-    "[LXCRM] Email yuborilmadi: RESEND_API_KEY yoki SMTP_HOST sozlanmagan (.env.example ga qarang)."
+    "[EXXO CRM] Email yuborilmadi: RESEND_API_KEY yoki SMTP_HOST sozlanmagan (.env.example ga qarang)."
   );
   return { sent: false, provider: 'none' };
 }

@@ -643,7 +643,7 @@ const TELEGRAM_STEP: TourStep = {
 export const TOURS: Record<Audience, TourStep[]> = {
   owner: [
     {
-      title: 'LXCRM ga xush kelibsiz!',
+      title: 'EXXO CRM ga xush kelibsiz!',
       body: "Markazingizni ishga tushirish uchun 4 ta qadam bor. Har birini hozir yoki keyinroq qilishingiz mumkin.",
     },
     {
@@ -670,7 +670,7 @@ export const TOURS: Record<Audience, TourStep[]> = {
   ],
   staff: [
     {
-      title: 'LXCRM ga xush kelibsiz!',
+      title: 'EXXO CRM ga xush kelibsiz!',
       body: "Chap menyuda faqat sizning ishingizga kerak bo'limlar ko'rinadi. Qisqacha tanishib chiqamiz.",
     },
     TELEGRAM_STEP,

@@ -140,14 +140,14 @@ export async function buildOpeningDebtTemplate(headers: readonly string[]): Prom
   help.columns = [{ header: "Qanday to'ldiriladi", key: 'a', width: 100 }];
   help.getRow(1).font = { bold: true };
   for (const line of [
-    "Har bir qatorga bitta o'quvchi va uning LXCRM'gacha bo'lgan qarzi yoziladi.",
-    "ID (ixtiyoriy): o'quvchining LXCRM'dagi ID raqami (masalan GL4821). Yozilsa, o'quvchi shu bo'yicha topiladi.",
-    "Telefon: ID bo'lmasa, o'quvchi LXCRM'da qaysi raqam bilan kiritilgan bo'lsa, o'sha (masalan +998901234567).",
-    "ID ham, telefon ham bo'lmasa, ism-familiya LXCRM'dagidek to'liq yozilishi kerak.",
+    "Har bir qatorga bitta o'quvchi va uning EXXO CRM'gacha bo'lgan qarzi yoziladi.",
+    "ID (ixtiyoriy): o'quvchining EXXO CRM'dagi ID raqami (masalan GL4821). Yozilsa, o'quvchi shu bo'yicha topiladi.",
+    "Telefon: ID bo'lmasa, o'quvchi EXXO CRM'da qaysi raqam bilan kiritilgan bo'lsa, o'sha (masalan +998901234567).",
+    "ID ham, telefon ham bo'lmasa, ism-familiya EXXO CRM'dagidek to'liq yozilishi kerak.",
     "Qarz summasi: so'mda, masalan 350000 yoki 350 000.",
     "Sana (ixtiyoriy): qarz qachondan beri, masalan 01.09.2026. Bo'sh qolsa, bugungi sana yoziladi.",
     "Izoh (ixtiyoriy): masalan \"Sentyabr-oktyabr oylari uchun\".",
-    "O'quvchilar avval LXCRM'ga kiritilgan bo'lishi kerak. Fayl yuklangach, saqlashdan oldin tekshiruv natijasi ko'rsatiladi.",
+    "O'quvchilar avval EXXO CRM'ga kiritilgan bo'lishi kerak. Fayl yuklangach, saqlashdan oldin tekshiruv natijasi ko'rsatiladi.",
   ]) {
     help.addRow({ a: line });
   }

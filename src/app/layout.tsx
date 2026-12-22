@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LXCRM — O'quv markazlari uchun platforma",
+  title: "EXXO CRM — O'quv markazlari uchun platforma",
   description:
     "O'quv markazlari, filiallar, o'qituvchilar, o'quvchilar va ota-onalar uchun yagona CRM va LMS tizimi.",
 };

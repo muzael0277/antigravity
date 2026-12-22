@@ -1,5 +1,5 @@
 /**
- * LXCRM SaaS tariflari (o'quv markazlari platformaga to'laydigan oylik obuna).
+ * EXXO CRM SaaS tariflari (o'quv markazlari platformaga to'laydigan oylik obuna).
  * Sof funksiyalar: bazaga tegmaydi, testlari `plans.test.ts` da.
  *
  * Narx va cheklovlar shu faylda. Narxni Vercel'da o'zgartirish mumkin:

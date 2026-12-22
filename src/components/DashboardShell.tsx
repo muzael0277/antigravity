@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@prisma/client';
@@ -43,6 +43,9 @@ import {
   Gift,
   Library,
   Archive,
+  ChevronDown,
+  Search,
+  ChevronRight,
 } from 'lucide-react';
 import { allows, type Action, type Matrix, type Section } from '@/lib/access-core';
 import { uz } from '@/i18n/uz';
@@ -68,6 +71,24 @@ interface DashboardShellProps {
   platformAdmin?: boolean;
   children: React.ReactNode;
 }
+
+/** Menyu guruhlari (tartib shu): yo'llar o'zgarmaydi, faqat guruhlanadi */
+const NAV_GROUPS: { id: string; label: string; hrefs: string[] }[] = [
+  { id: 'main', label: 'Bosh sahifa', hrefs: ['/dashboard', '/dashboard/analytics'] },
+  { id: 'sales', label: 'Sotuv va CRM', hrefs: ['/dashboard/leads', '/dashboard/trials', '/dashboard/orders'] },
+  { id: 'students', label: "O'quvchilar", hrefs: ['/dashboard/students', '/dashboard/debtors'] },
+  { id: 'edu', label: "Ta'lim", hrefs: ['/dashboard/groups', '/dashboard/schedule', '/dashboard/courses', '/dashboard/attendance', '/dashboard/assignments', '/dashboard/exam-results', '/dashboard/library', '/dashboard/rewards'] },
+  { id: 'finance', label: 'Moliya', hrefs: ['/dashboard/finance'] },
+  { id: 'hr', label: 'Xodimlar va HR', hrefs: ['/dashboard/users', '/dashboard/salaries', '/dashboard/kpi', '/dashboard/tasks'] },
+  { id: 'comm', label: 'Aloqa', hrefs: ['/dashboard/messages', '/dashboard/chat'] },
+  { id: 'reports', label: 'Hisobotlar', hrefs: ['/dashboard/reports', '/dashboard/documents'] },
+  { id: 'app', label: 'Talaba ilovasi', hrefs: ['/dashboard/student', '/dashboard/parent'] },
+  { id: 'ai', label: 'AI vositalar', hrefs: ['/dashboard/ai-chat', '/dashboard/ai-agent'] },
+  { id: 'settings', label: 'Sozlamalar', hrefs: ['/dashboard/settings', '/dashboard/branches', '/dashboard/archive', '/dashboard/jobs', '/dashboard/audit', '/dashboard/help', '/superadmin'] },
+];
+const COLLAPSED_KEY = 'exxo.navCollapsed';
+
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>; show: boolean; soon?: boolean };
 
 export default function DashboardShell({ user, access, platformAdmin = false, children }: DashboardShellProps) {
   const can = (section: Section, action: Action) => allows(access, section, action);
@@ -345,7 +366,61 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
       show: true,
       soon: false,
     },
-  ].filter((item) => item.show);
+  ].filter((item) => item.show) as NavItem[];
+
+  const groups = useMemo(() => {
+    const used = new Set<string>();
+    const out: { id: string; label: string; hrefs: string[]; items: NavItem[] }[] = NAV_GROUPS.map((g) => {
+      const items = g.hrefs.map((h) => navItems.find((n) => n.href === h)).filter((x): x is NavItem => !!x);
+      items.forEach((i) => used.add(i.href));
+      return { ...g, items };
+    }).filter((g) => g.items.length > 0);
+    const rest = navItems.filter((n) => !used.has(n.href));
+    if (rest.length) out.push({ id: 'other', label: 'Boshqa', hrefs: [], items: rest });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [access, user.role, platformAdmin]);
+
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      try {
+        const v = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]');
+        if (Array.isArray(v)) setCollapsed(v.filter((x) => typeof x === 'string'));
+      } catch {
+        /* buzilgan qiymat e'tiborsiz */
+      }
+    });
+  }, []);
+  function toggleGroup(id: string) {
+    setCollapsed((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try { localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next)); } catch { /* xotira o'chiq */ }
+      return next;
+    });
+  }
+
+  // Ctrl+K / ⌘K: global qidiruv (menyu bo'limlari)
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const crumbs = useMemo(() => {
+    if (pathname === '/dashboard') return [] as { label: string; href?: string }[];
+    const hit = groups.flatMap((g) => g.items.map((i) => ({ g, i }))).filter(({ i }) => pathname === i.href || pathname.startsWith(`${i.href}/`)).sort((a, b) => b.i.href.length - a.i.href.length)[0];
+    if (!hit) return [];
+    const list: { label: string; href?: string }[] = [{ label: hit.g.label }, { label: hit.i.label, href: pathname === hit.i.href ? undefined : hit.i.href }];
+    if (pathname !== hit.i.href) list.push({ label: 'Batafsil' });
+    return list;
+  }, [pathname, groups]);
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-surface border-r border-border w-72 lg:w-64 max-w-[85vw]">
@@ -373,45 +448,60 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
         </button>
       </div>
 
-      <nav aria-label="Asosiy menyu" className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active =
-            pathname === item.href ||
-            (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`));
-
-          if (item.soon) {
-            return (
-              <div
-                key={item.label}
-                className="flex items-center justify-between px-3 py-2.5 rounded-xl text-sm text-muted cursor-not-allowed"
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="w-4 h-4" />
-                  {item.label}
-                </span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-surface-3 text-muted">
-                  Tez orada
-                </span>
-              </div>
-            );
-          }
-
+      <nav aria-label="Asosiy menyu" className="flex-1 p-3 space-y-2 overflow-y-auto">
+        <button
+          type="button"
+          onClick={() => setPaletteOpen(true)}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl border border-border text-sm text-muted hover:bg-surface-3 cursor-pointer"
+        >
+          <Search className="w-4 h-4" aria-hidden />
+          <span className="flex-1 text-left">Qidirish…</span>
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-surface-3 border border-border">Ctrl K</kbd>
+        </button>
+        {groups.map((g) => {
+          const hasActive = g.items.some((i) => pathname === i.href || (i.href !== '/dashboard' && pathname.startsWith(`${i.href}/`)));
+          const isCollapsed = collapsed.includes(g.id) && !hasActive;
+          const single = g.items.length === 1;
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              aria-current={active ? 'page' : undefined}
-              className={`relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition ${
-                active
-                  ? 'bg-primary-soft text-primary-ink before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-primary'
-                  : 'text-fg-2 hover:bg-surface-3 hover:text-fg'
-              }`}
-            >
-              <Icon className="w-4 h-4 shrink-0" aria-hidden />
-              {item.label}
-            </Link>
+            <div key={g.id}>
+              {!single && (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(g.id)}
+                  aria-expanded={!isCollapsed}
+                  className="w-full flex items-center justify-between px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-muted hover:text-fg cursor-pointer"
+                >
+                  {g.label}
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isCollapsed ? '-rotate-90' : ''}`} aria-hidden />
+                </button>
+              )}
+              {!isCollapsed && (
+                <div className="space-y-0.5">
+                  {g.items.map((item) => {
+                    const Icon = item.icon;
+                    const active =
+                      pathname === item.href ||
+                      (item.href !== '/dashboard' && pathname.startsWith(`${item.href}/`));
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        aria-current={active ? 'page' : undefined}
+                        className={`relative flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition ${
+                          active
+                            ? 'bg-primary-soft text-primary-ink before:absolute before:left-0 before:top-2 before:bottom-2 before:w-1 before:rounded-full before:bg-primary'
+                            : 'text-fg-2 hover:bg-surface-3 hover:text-fg'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" aria-hidden />
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>
@@ -495,6 +585,16 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
           <p className="lg:hidden min-w-0 flex-1 text-sm font-semibold text-fg truncate">
             {user.center?.name || uz.appName}
           </p>
+          {crumbs.length > 0 && (
+            <nav aria-label="Joylashuv" className="hidden lg:flex items-center gap-1 text-sm text-muted mr-auto min-w-0">
+              {crumbs.map((c, i) => (
+                <span key={`${c.label}-${i}`} className="flex items-center gap-1 min-w-0">
+                  {i > 0 && <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden />}
+                  {c.href ? <Link href={c.href} className="hover:text-fg truncate">{c.label}</Link> : <span className={i === crumbs.length - 1 ? 'text-fg-2 font-medium truncate' : 'truncate'} aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>}
+                </span>
+              ))}
+            </nav>
+          )}
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden sm:inline text-sm text-fg-2 truncate max-w-48">{user.fullName}</span>
             <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-primary-soft text-primary-ink border border-primary-line whitespace-nowrap">
@@ -509,8 +609,51 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
         </main>
       </div>
 
+      {paletteOpen && <CommandPalette groups={groups} onClose={() => setPaletteOpen(false)} onGo={(h) => { setPaletteOpen(false); setMobileOpen(false); router.push(h); }} />}
       {can('ai', 'view') && <AiAssistant role={user.role} />}
       <WelcomeTour userId={user.id} steps={tourFor(user.role, access)} />
+    </div>
+  );
+}
+
+function CommandPalette({ groups, onClose, onGo }: { groups: { id: string; label: string; items: NavItem[] }[]; onClose: () => void; onGo: (href: string) => void }) {
+  const [q, setQ] = useState('');
+  const [idx, setIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const all = useMemo(() => groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, group: g.label, Icon: i.icon }))), [groups]);
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return t ? all.filter((i) => `${i.label} ${i.group}`.toLowerCase().includes(t)) : all;
+  }, [q, all]);
+  useEffect(() => { inputRef.current?.focus(); }, []);
+  function onKey(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, Math.max(list.length - 1, 0))); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
+    else if (e.key === 'Enter' && list[idx]) { e.preventDefault(); onGo(list[idx].href); }
+  }
+  return (
+    <div className="fixed inset-0 z-[80] flex items-start justify-center pt-[12vh] px-4" role="dialog" aria-modal="true" aria-label="Qidirish" onKeyDown={onKey}>
+      <div className="fixed inset-0 bg-overlay backdrop-blur-xs" onClick={onClose} aria-hidden />
+      <div className="relative w-full max-w-lg rounded-2xl bg-surface border border-border shadow-pop overflow-hidden" data-testid="command-palette">
+        <div className="flex items-center gap-2 px-4 border-b border-border">
+          <Search className="w-4 h-4 text-muted" aria-hidden />
+          <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0); }} placeholder="Bo'lim nomini yozing…" aria-label="Bo'lim qidirish" className="flex-1 bg-transparent py-3 text-sm outline-none text-fg" />
+          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-surface-3 border border-border text-muted">Esc</kbd>
+        </div>
+        <ul className="max-h-80 overflow-y-auto p-2" role="listbox">
+          {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Hech narsa topilmadi</li>}
+          {list.map((i, n) => (
+            <li key={i.href} role="option" aria-selected={n === idx}>
+              <button type="button" onMouseEnter={() => setIdx(n)} onClick={() => onGo(i.href)} className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-left cursor-pointer ${n === idx ? 'bg-primary-soft text-primary-ink' : 'text-fg-2'}`}>
+                <i.Icon className="w-4 h-4 shrink-0" aria-hidden />
+                <span className="flex-1">{i.label}</span>
+                <span className="text-xs text-muted">{i.group}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
       fullName: user.fullName,
       role: user.role,
       centerId: user.centerId,
-      centerName: user.center?.name || 'LXCRM',
+      centerName: user.center?.name || 'EXXO CRM',
     });
 
     // Hech bir AI provayder kaliti ulanmagan bo'lsa, ichki tahlil rejimi
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const systemInstruction = `Sen LXCRM o'quv markazlari platformasining aqlli AI yordamchisisiz.
+    const systemInstruction = `Sen EXXO CRM o'quv markazlari platformasining aqlli AI yordamchisisiz.
 Doim o'zbek tilida, aniq, lo'nda va foydali javob ber.
 Faqat quyidagi real markaz ma'lumotlariga tayanib javob ber (raqamlarni o'ylab topma):
 ---

@@ -108,7 +108,7 @@ export function notifyPasswordReset(opts: {
     const text =
       `🔐 <b>Parolni tiklash so'rovi</b>\n\n` +
       `Assalomu alaykum, <b>${e(opts.fullName)}</b>!\n` +
-      `LXCRM hisobingiz uchun yangi parol o'rnatish havolasi (30 daqiqa amal qiladi, bir martalik):\n\n` +
+      `EXXO CRM hisobingiz uchun yangi parol o'rnatish havolasi (30 daqiqa amal qiladi, bir martalik):\n\n` +
       `${e(opts.resetUrl)}\n\n` +
       `Agar ushbu so'rovni siz yubormagan bo'lsangiz, bu xabarga e'tibor bermang.`;
 

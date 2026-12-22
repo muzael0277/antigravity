@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
       <ThemeToggle className="fixed top-4 right-4 z-10" />
       <div className="w-full max-w-md bg-surface rounded-2xl shadow-xl shadow-black/5 border border-border-subtle p-7 sm:p-8 animate-fade-in-up">
         <div className="flex flex-col items-center text-center mb-7">
-          <Link href="/" aria-label="LXCRM bosh sahifasi" className="flex items-center gap-2 mb-3">
+          <Link href="/" aria-label="EXXO CRM bosh sahifasi" className="flex items-center gap-2 mb-3">
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-primary/20">
               <GraduationCap className="w-6 h-6" />
             </div>

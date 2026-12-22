@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'LXCRM Superadmin',
+  title: 'EXXO CRM Superadmin',
   robots: { index: false, follow: false },
 };
 

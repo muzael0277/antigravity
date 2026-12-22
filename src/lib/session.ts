@@ -14,7 +14,7 @@ function secretSource(): string {
   if (!warned && process.env.NODE_ENV === 'production') {
     warned = true;
     console.error(
-      "[LXCRM] JWT_SECRET o'rnatilmagan yoki juda qisqa. Vercel muhitiga 32+ belgili JWT_SECRET qo'shing."
+      "[EXXO CRM] JWT_SECRET o'rnatilmagan yoki juda qisqa. Vercel muhitiga 32+ belgili JWT_SECRET qo'shing."
     );
   }
   return `lxcrm-jwt::${process.env.DATABASE_URL || 'local-dev-only'}`;

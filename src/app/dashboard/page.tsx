@@ -36,7 +36,7 @@ export default async function DashboardPage() {
   if (!user || !user.centerId) return null;
 
   const centerId = user.centerId;
-  const centerName = user.center?.name || 'LXCRM';
+  const centerName = user.center?.name || 'EXXO CRM';
   const branchName = user.branch?.name || 'Asosiy filial';
   const now = tashkentNow();
   const currentMonth = localMonthString(now);

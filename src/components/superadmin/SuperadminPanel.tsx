@@ -30,7 +30,7 @@ export default function SuperadminPanel({ name, phone }: { name: string; phone: 
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
           <ShieldCheck className="w-6 h-6 text-primary-ink" aria-hidden />
           <div className="min-w-0">
-            <h1 className="text-base font-bold text-fg">LXCRM Superadmin</h1>
+            <h1 className="text-base font-bold text-fg">EXXO CRM Superadmin</h1>
             <p className="text-xs text-muted truncate">
               {name} · {phone}
             </p>
