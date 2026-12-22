@@ -18,4 +18,4 @@ Sxema faqat qo'shimcha bo'lgani uchun eski kod yangi ustunlar bilan ishlaydi. Is
 ## Ma'lum cheklovlar
 
 - SMS (Eskiz) va Telegram yetkazish haqiqiy hisoblarda sinalmagan.
-- Jim soatlar 08:00–10:00 (Toshkent) ni to'liq qamrasa, navbat kunlik cron bilan yuborilmaydi.
+- Jim soatlar 08:00–12:00 (Toshkent) ni to'liq qamrasa, navbat kunlik cron bilan yuborilmaydi (3 kundan keyin eskiradi).

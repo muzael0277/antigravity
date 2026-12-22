@@ -8,4 +8,5 @@
 - Tahlil, hisobotlar, imtihonlar, xodim vazifalari.
 - Telegram Mini App, mukofotlar, kutubxona, hujjat generatori, arxiv.
 - Avtomatik xabarlar: yangi hodisalar, jim soatlar, qayta yuborish.
-- Interfeys: guruhlangan menyu, Ctrl+K, breadcrumb.
+- Interfeys: guruhlangan menyu, Ctrl+K orqali bo'lim, o'quvchi, guruh va lid qidiruvi, breadcrumb.
+- Bekor qilingan dars va sinov darslari bo'yicha ortiqcha xabarlar yuborilmaydi.

@@ -382,7 +382,32 @@ try {
   await api(admin, 'DELETE', `/api/groups/${group.id}/exceptions?exceptionId=${oldExc.id}`);
   await sleep(1000);
   check("o'tgan sanadagi o'zgarish olib tashlansa xabar yo'q", (await changes()).length === 2);
-  void stuB;
+  const nextWeek = addDays(futureLesson, 7);
+  await api(admin, 'PUT', '/api/messages/quiet', { from: '00:00', to: '23:59' });
+  const quietExc = await api(admin, 'POST', `/api/groups/${group.id}/exceptions`, { type: 'CANCELLED', date: nextWeek, reason: 'Sinov' });
+  await sleep(1000);
+  const waiting = (await changes()).at(-1);
+  await api(admin, 'DELETE', `/api/groups/${group.id}/exceptions?exceptionId=${quietExc.json.exception?.id}`);
+  await sleep(1000);
+  await api(admin, 'PUT', '/api/messages/quiet', { from: '', to: '' });
+  const afterQuiet = await changes();
+  check("navbatdagi o'zgarish olib tashlansa hech qanday xabar ketmaydi", waiting.status === 'QUEUED' && afterQuiet.length === 3 && afterQuiet[2].status === 'SKIPPED', JSON.stringify(afterQuiet.map((l) => l.status)));
+
+  // ---------- Bekor qilingan sinovning xato bergan eslatmasi ----------
+  const failedReminder = await prisma.messageLog.create({
+    data: { centerId: cid, channel: 'SMS', kind: 'AUTO', event: 'TRIAL_REMINDER', recipientType: 'LEAD', recipientName: 'N', phone: '998901112233', text: 'Eslatma', parts: 1, status: 'FAILED', error: 'Tarmoq', dedupeKey: `${cid}:TRIAL_REMINDER:trial:${qCancelled.id}/1:lead:x:SMS` },
+  });
+  await cron();
+  check('bekor qilingan sinovning xato eslatmasi qayta yuborilmaydi', (await statusOf(failedReminder)) === 'SKIPPED', await statusOf(failedReminder));
+
+  // ---------- Umumiy qidiruv ----------
+  const find = async (who, q) => (await api(who, 'GET', `/api/search?q=${encodeURIComponent(q)}`)).json.items ?? [];
+  const own = await find(admin, student.fullName);
+  check("qidiruv o'quvchini topadi", own.some((i) => i.href === `/dashboard/students/${student.id}`), JSON.stringify(own));
+  check('qidiruv guruhni topadi', (await find(admin, group.name)).some((i) => i.href === `/dashboard/groups/${group.id}`));
+  check("qidiruvda boshqa markaz o'quvchisi chiqmaydi", !(await find(admin, stuB.fullName)).some((i) => i.href.endsWith(stuB.id)));
+  check('bitta harf bilan qidirilmaydi', (await find(admin, 'a')).length === 0);
+  check('kirmagan foydalanuvchi qidira olmaydi', (await fetch(`${BASE}/api/search?q=test`)).status === 401);
 } finally {
   mock.close();
   await cleanup();

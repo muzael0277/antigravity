@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   agentRules: false,
   cacheComponents: true,
   partialPrefetching: true,
-  serverExternalPackages: ["nodemailer"],
+  serverExternalPackages: ["nodemailer", "exceljs"],
   turbopack: {
     rules: {
       "*.css": {

@@ -342,10 +342,10 @@ export async function isQuietNow(centerId: string, now: Date = new Date()): Prom
 
 const trialRef = (t: { id: string; scheduledAt: Date }) => `trial:${t.id}/${t.scheduledAt.getTime()}`;
 
-/** Navbatda turganida sinov darsi ko'chirilgan yoki bekor qilingan bo'lsa, eski eslatma yuborilmaydi */
+/** Sinov darsi ko'chirilgan yoki bekor qilingan bo'lsa, navbatdagi va xato bergan eslatmalar yuborilmaydi */
 async function skipOutdatedTrialReminders(centerId: string) {
   const rows = await prisma.messageLog.findMany({
-    where: { centerId, status: 'QUEUED', event: 'TRIAL_REMINDER' },
+    where: { centerId, status: { in: ['QUEUED', 'FAILED'] }, event: 'TRIAL_REMINDER' },
     select: { id: true, dedupeKey: true },
   });
   if (rows.length === 0) return;
@@ -359,7 +359,7 @@ async function skipOutdatedTrialReminders(centerId: string) {
   const current = new Set(trials.flatMap((t) => [`${t.id}/${t.scheduledAt.getTime()}`, t.id]));
   const outdated = rows.filter((r) => !current.has(refOf(r.dedupeKey)));
   await prisma.messageLog.updateMany({
-    where: { id: { in: outdated.map((r) => r.id) }, status: 'QUEUED' },
+    where: { id: { in: outdated.map((r) => r.id) }, status: { in: ['QUEUED', 'FAILED'] } },
     data: { status: 'SKIPPED', error: "Sinov darsi ko'chirilgan yoki bekor qilingan" },
   });
 }
@@ -403,6 +403,7 @@ export async function flushAllQueued() {
  * Telegram ulanmagan — qayta urinilmaydi). `ids` berilsa faqat shular, aks holda so'nggi 3 kundagi barcha qayta urinishga loyiqlari.
  */
 export async function retryFailed(centerId: string, ids?: string[]): Promise<{ retried: number; skipped: number }> {
+  await skipOutdatedTrialReminders(centerId);
   const since = new Date(Date.now() - 3 * 86400000);
   const rows = await prisma.messageLog.findMany({
     where: { centerId, status: 'FAILED', ...(ids ? { id: { in: ids.slice(0, 500) } } : { createdAt: { gte: since } }) },
@@ -606,6 +607,22 @@ export async function onScheduleChanged(p: { centerId: string; groupId: string; 
     'SCHEDULE_CHANGE',
     members.map((m) => ({ studentId: m.studentId, ref: `${p.changeId}/${m.studentId}`, vars: { group: p.groupName, title: p.summary } }))
   );
+}
+
+/**
+ * Dars o'zgarishi olib tashlandi. Birinchi xabar hali navbatda bo'lsa u bekor qilinadi va ikkinchisi kerak emas;
+ * kimgadir yetib borgan bo'lsa, guruhga odatdagi jadval qaytgani aytiladi.
+ */
+export async function onScheduleChangeRemoved(p: { centerId: string; groupId: string; groupName: string; changeId: string; summary: string }) {
+  await safely('SCHEDULE_CHANGE', async () => {
+    const own = { centerId: p.centerId, event: 'SCHEDULE_CHANGE', dedupeKey: { contains: `:${p.changeId}/` } };
+    await prisma.messageLog.updateMany({
+      where: { ...own, status: { in: ['QUEUED', 'FAILED'] } },
+      data: { status: 'SKIPPED', error: "Dars o'zgarishi olib tashlandi" },
+    });
+    const told = await prisma.messageLog.count({ where: { ...own, status: { in: ['PENDING', 'SENDING', 'SENT', 'DRY_RUN'] } } });
+    if (told > 0) await onScheduleChanged({ ...p, changeId: `${p.changeId}/bekor` });
+  });
 }
 
 /**

@@ -24,7 +24,7 @@ interface ListResponse extends Meta {
 
 const NO_PERMS: Perms = { create: false, edit: false, archive: false, convert: false, settings: false };
 
-export default function LeadsManager() {
+export default function LeadsManager({ initialLeadId = null }: { initialLeadId?: string | null }) {
   const [data, setData] = useState<ListResponse | null>(null);
   const [archived, setArchived] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -35,7 +35,7 @@ export default function LeadsManager() {
   const [fResp, setFResp] = useState('');
   const [fTag, setFTag] = useState('');
   const [fDue, setFDue] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialLeadId);
   const [showCreate, setShowCreate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showStats, setShowStats] = useState(false);

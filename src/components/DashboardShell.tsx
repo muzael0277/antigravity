@@ -400,7 +400,7 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
     });
   }
 
-  // Ctrl+K / ⌘K: global qidiruv (menyu bo'limlari)
+  // Ctrl+K / ⌘K: bo'lim, o'quvchi, guruh va lid qidiruvi
   const [paletteOpen, setPaletteOpen] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -616,15 +616,52 @@ export default function DashboardShell({ user, access, platformAdmin = false, ch
   );
 }
 
+const FOUND_TYPES = {
+  student: { label: "O'quvchi", Icon: UserRound },
+  group: { label: 'Guruh', Icon: GraduationCap },
+  lead: { label: 'Lid', Icon: Megaphone },
+};
+type FoundItem = { type: keyof typeof FOUND_TYPES; href: string; label: string; hint: string };
+
 function CommandPalette({ groups, onClose, onGo }: { groups: { id: string; label: string; items: NavItem[] }[]; onClose: () => void; onGo: (href: string) => void }) {
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const all = useMemo(() => groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, group: g.label, Icon: i.icon }))), [groups]);
+  const term = q.trim();
+  const [found, setFound] = useState<{ term: string; items: FoundItem[] }>({ term: '', items: [] });
+  useEffect(() => {
+    if (term.length < 2) return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/search?q=${encodeURIComponent(term)}`, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : { items: [] }))
+        .then((d) => setFound({ term, items: d.items ?? [] }))
+        .catch(() => {
+          if (!ctrl.signal.aborted) setFound({ term, items: [] });
+        });
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [term]);
+  const searching = term.length >= 2 && found.term !== term;
   const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return t ? all.filter((i) => `${i.label} ${i.group}`.toLowerCase().includes(t)) : all;
-  }, [q, all]);
+    const t = term.toLowerCase();
+    if (!t) return all;
+    const sections = all.filter((i) => `${i.label} ${i.group}`.toLowerCase().includes(t));
+    const records = found.term === term ? found.items : [];
+    return [
+      ...sections,
+      ...records.map((i) => ({
+        href: i.href,
+        label: i.label,
+        group: [FOUND_TYPES[i.type].label, i.hint].filter(Boolean).join(' · '),
+        Icon: FOUND_TYPES[i.type].Icon,
+      })),
+    ];
+  }, [term, all, found]);
   useEffect(() => { inputRef.current?.focus(); }, []);
   function onKey(e: React.KeyboardEvent) {
     if (e.key === 'Escape') { e.preventDefault(); onClose(); }
@@ -638,17 +675,17 @@ function CommandPalette({ groups, onClose, onGo }: { groups: { id: string; label
       <div className="relative w-full max-w-lg rounded-2xl bg-surface border border-border shadow-pop overflow-hidden" data-testid="command-palette">
         <div className="flex items-center gap-2 px-4 border-b border-border">
           <Search className="w-4 h-4 text-muted" aria-hidden />
-          <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0); }} placeholder="Bo'lim nomini yozing…" aria-label="Bo'lim qidirish" className="flex-1 bg-transparent py-3 text-sm outline-none text-fg" />
+          <input ref={inputRef} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0); }} placeholder="Bo'lim, o'quvchi, guruh yoki telefon…" aria-label="Qidirish" className="flex-1 bg-transparent py-3 text-sm outline-none text-fg" />
           <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-surface-3 border border-border text-muted">Esc</kbd>
         </div>
         <ul className="max-h-80 overflow-y-auto p-2" role="listbox">
-          {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Hech narsa topilmadi</li>}
+          {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">{searching ? 'Qidirilmoqda…' : 'Hech narsa topilmadi'}</li>}
           {list.map((i, n) => (
             <li key={i.href} role="option" aria-selected={n === idx}>
               <button type="button" onMouseEnter={() => setIdx(n)} onClick={() => onGo(i.href)} className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-left cursor-pointer ${n === idx ? 'bg-primary-soft text-primary-ink' : 'text-fg-2'}`}>
                 <i.Icon className="w-4 h-4 shrink-0" aria-hidden />
-                <span className="flex-1">{i.label}</span>
-                <span className="text-xs text-muted">{i.group}</span>
+                <span className="flex-1 min-w-0 truncate">{i.label}</span>
+                <span className="text-xs text-muted shrink-0 max-w-[45%] truncate">{i.group}</span>
               </button>
             </li>
           ))}

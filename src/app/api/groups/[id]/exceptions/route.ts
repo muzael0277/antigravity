@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
-import { displayDate, onScheduleChanged } from '@/lib/messages';
+import { displayDate, onScheduleChanged, onScheduleChangeRemoved } from '@/lib/messages';
 import { roomInCenter, userInCenter } from '@/lib/tenant';
 import { addDays, EXCEPTION_LABELS, isYmd, parseExceptionInput, type ExceptionType } from '@/lib/group-schedule';
 import {
@@ -177,7 +177,7 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ id: 
       const when = `${displayDate(old.date)}${old.newDate ? ` → ${displayDate(old.newDate)}` : ''}`;
       const label = EXCEPTION_LABELS[old.type as ExceptionType] ?? old.type;
       const summary = `${label} (${when}) bekor qilindi, darslar odatdagi jadval bo'yicha`;
-      after(() => onScheduleChanged({ centerId, groupId: id, groupName: old.group.name, changeId: `${old.id}/bekor`, summary }));
+      after(() => onScheduleChangeRemoved({ centerId, groupId: id, groupName: old.group.name, changeId: old.id, summary }));
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
