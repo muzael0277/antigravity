@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
+import { onScheduleChanged } from '@/lib/messages';
 import { roomInCenter, userInCenter } from '@/lib/tenant';
 import { addDays, EXCEPTION_LABELS, isYmd, parseExceptionInput, type ExceptionType } from '@/lib/group-schedule';
 import {
@@ -135,6 +136,9 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       summary: `${EXCEPTION_LABELS[input.type]}: ${row.name}, ${input.date}${input.newDate ? ` → ${input.newDate}` : ''}`,
       after: { groupId: id, ...input },
     });
+    const centerId = user.centerId;
+    const when = `${input.date}${input.newDate ? ` → ${input.newDate}` : ''}${input.start ? ` ${input.start}` : ''}`;
+    after(() => onScheduleChanged({ centerId, groupId: id, groupName: row.name, changeId: created.id, summary: `${EXCEPTION_LABELS[input.type]} (${when})` }));
     return NextResponse.json({ exception: created }, { status: 201 });
   } catch (error) {
     console.error('Lesson exception create error:', error);

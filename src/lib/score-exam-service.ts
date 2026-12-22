@@ -1,3 +1,4 @@
+import { onExamResults } from '@/lib/messages';
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { botForCenter, escapeHtml, notifyUsers, studentAndParentIds } from './telegram';
@@ -224,6 +225,23 @@ export async function notifyResults(exam: LoadedExam, opts: { studentIds?: strin
       (opts.force || !r.notifiedAt)
   );
   const skipped = sheet.rows.filter((r) => r.percent !== null).length - targets.length;
+  // Phase 18: "Imtihon natijasi" qoidasi yoqilgan bo'lsa (SMS/Telegram) natija qoida bo'yicha ketadi. Qoida Telegramni
+  // qamrasa, quyidagi eski Telegram xabari yuborilmaydi. Takror yuborilmaydi (kalit: imtihon + o'quvchi).
+  if (targets.length > 0) {
+    const ruled = await onExamResults({
+      centerId: exam.centerId,
+      examId: exam.id,
+      title: exam.title,
+      items: targets.map((r) => ({ studentId: r.studentId, value: `${r.percent}%` })),
+    });
+    if (ruled.telegram) {
+      await prisma.scoredExamResult.updateMany({
+        where: { examId: exam.id, studentId: { in: targets.map((r) => r.studentId) } },
+        data: { notifiedAt: new Date() },
+      });
+      return { sent: targets.length, noChannel: 0, skipped, noBot: false };
+    }
+  }
   // Bot sozlanmagan bo'lsa hech narsa yuborilmaydi va "yuborildi" deb belgilanmaydi
   if (!(await botForCenter(exam.centerId))) return { sent: 0, noChannel: targets.length, skipped, noBot: true };
   let sent = 0;

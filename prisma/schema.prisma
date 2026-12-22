@@ -1392,6 +1392,9 @@ model MessageSettings {
   eskizFrom           String?   @map("eskiz_from") // jo'natuvchi nomi (nick), standart "4546"
   eskizTokenSealed    String?   @map("eskiz_token_sealed") // sealSecret, keshlangan token
   eskizTokenAt        DateTime? @map("eskiz_token_at")
+  // Phase 18: jim soatlar (Asia/Tashkent, "HH:MM"): avtomatik xabarlar shu oraliqda yuborilmaydi, keyin yuboriladi
+  quietFrom           String?   @map("quiet_from")
+  quietTo             String?   @map("quiet_to")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
@@ -1430,6 +1433,7 @@ model MessageRule {
   parentText   String?  @map("parent_text") @db.Text
   daysOfMonth  String?  @map("days_of_month") // DEBT: "5,20" (bo'sh = har kuni)
   minDebt      Int?     @map("min_debt") // DEBT: shu summadan katta qarz bo'lsa
+  daysBefore   Int?     @map("days_before") // Phase 18: TRIAL_REMINDER / SUBSCRIPTION_EXPIRY: necha kun oldin
   updatedById  String?  @map("updated_by_id")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -1446,7 +1450,7 @@ model MessageLog {
   centerId      String    @map("center_id")
   channel       String // SMS | TELEGRAM
   kind          String // AUTO | BULK
-  event         String? // AUTO: PAYMENT | GROUP_ADD | DEBT | ABSENT | BIRTHDAY
+  event         String? // AUTO: sms-core MESSAGE_EVENTS
   batchId       String?   @map("batch_id") // BULK: bitta yuborish
   recipientType String    @map("recipient_type") // STUDENT | PARENT | LEAD
   userId        String?   @map("user_id") // qabul qiluvchi foydalanuvchi (FK emas: tarix saqlanadi)
@@ -1457,10 +1461,11 @@ model MessageLog {
   telegramId    String?   @map("telegram_id")
   text          String    @db.Text
   parts         Int       @default(1)
-  status        String    @default("PENDING") // PENDING | SENT | DRY_RUN | FAILED | SKIPPED
+  status        String    @default("PENDING") // PENDING | QUEUED (jim soat) | SENT | DRY_RUN | FAILED | SKIPPED
   error         String?
   providerId    String?   @map("provider_id")
   dedupeKey     String?   @unique @map("dedupe_key") // takror yubormaslik (AUTO)
+  attempts      Int       @default(0) // Phase 18: qayta urinishlar soni
   sentById      String?   @map("sent_by_id")
   createdAt     DateTime  @default(now()) @map("created_at")
   sentAt        DateTime? @map("sent_at")

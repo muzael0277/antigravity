@@ -577,6 +577,52 @@ interface Rule {
   parentText: string;
   daysOfMonth: string | null;
   minDebt: number | null;
+  daysBefore: number | null;
+}
+
+interface PreviewPart { text: string; sms: { chars: number; parts: number; encoding: string; perPart: number }; unknown: string[] }
+interface PreviewData { student: PreviewPart; parent: PreviewPart; estimate: { candidates: number; messages: number; smsParts: number } | null }
+function PreviewLine({ label, p }: { label: string; p: PreviewPart }) {
+  return (
+    <div>
+      <p className="text-xs font-semibold text-fg-2">{label} (namuna)</p>
+      <p className="whitespace-pre-wrap break-words">{p.text}</p>
+      <p className="text-xs text-muted">{p.sms.chars} belgi · {p.sms.parts} SMS qism ({p.sms.encoding === 'UCS2' ? 'Unicode' : 'Lotin'}, qismiga {p.sms.perPart})</p>
+      {p.unknown.length > 0 && <p className="text-xs text-danger-ink">Noma&apos;lum o&apos;zgaruvchi: {p.unknown.map((u) => `{${u}}`).join(', ')}</p>}
+    </div>
+  );
+}
+
+function QuietHours({ canEdit }: { canEdit: boolean }) {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [queued, setQueued] = useState(0);
+  const [msg, setMsg] = useState<Msg>(null);
+  useEffect(() => {
+    let ignore = false;
+    fetchJson<{ from: string | null; to: string | null; queued: number }>('/api/messages/quiet').then(({ ok, data }) => {
+      if (ignore || !ok) return;
+      setFrom(data.from ?? ''); setTo(data.to ?? ''); setQueued(data.queued);
+    });
+    return () => { ignore = true; };
+  }, []);
+  async function save() {
+    const { ok, error } = await sendJson('/api/messages/quiet', 'PUT', { from, to });
+    setMsg(ok ? { kind: 'ok', text: 'Saqlandi' } : { kind: 'error', text: error });
+  }
+  return (
+    <section className={`${card} space-y-3`} data-testid="quiet-hours">
+      <h3 className="font-bold text-fg">Jim soatlar</h3>
+      <p className="text-xs text-muted">Shu oraliqda avtomatik xabarlar yuborilmaydi (Toshkent vaqti); soat tugagach avtomatik yuboriladi. Ommaviy yuborishga ta&apos;sir qilmaydi. Bo&apos;sh = cheklov yo&apos;q.</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="space-y-1"><span className="text-xs font-semibold text-fg-2">Boshlanishi</span><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!canEdit} className={inputCls} /></label>
+        <label className="space-y-1"><span className="text-xs font-semibold text-fg-2">Tugashi</span><input type="time" value={to} onChange={(e) => setTo(e.target.value)} disabled={!canEdit} className={inputCls} /></label>
+        {canEdit && <button type="button" onClick={save} className={btnPrimary}>Saqlash</button>}
+      </div>
+      {queued > 0 && <p className="text-xs text-fg-2">Navbatda kutayotgan xabarlar: {queued}</p>}
+      <Notice msg={msg} />
+    </section>
+  );
 }
 
 function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canEdit: boolean; telegramConnected: boolean }) {
@@ -587,6 +633,17 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
     setR((prev) => ({ ...prev, [k]: v }));
     setMsg(null);
   };
+  const [pv, setPv] = useState<PreviewData | null>(null);
+  const [pvBusy, setPvBusy] = useState(false);
+  async function preview() {
+    setPvBusy(true);
+    const { ok, data, error } = await sendJson<PreviewData>('/api/messages/preview', 'POST', {
+      event: r.event, studentText: r.studentText, parentText: r.parentText, sendSms: r.sendSms, sendTelegram: r.sendTelegram,
+      toStudent: r.toStudent, toParent: r.toParent, daysOfMonth: r.daysOfMonth ?? '', minDebt: r.minDebt ?? undefined, daysBefore: r.daysBefore ?? undefined,
+    });
+    setPvBusy(false);
+    if (ok && data) setPv(data); else setMsg({ kind: 'error', text: error });
+  }
 
   async function save() {
     setSaving(true);
@@ -594,6 +651,7 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
     const { ok, error } = await sendJson('/api/messages/rules', 'PATCH', {
       ...r,
       minDebt: r.minDebt ?? '',
+      daysBefore: r.daysBefore ?? '',
     });
     setSaving(false);
     setMsg(ok ? { kind: 'ok', text: 'Saqlandi' } : { kind: 'error', text: error });
@@ -628,6 +686,18 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
         <Check checked={r.toStudent} onChange={(v) => set('toStudent', v)} label="O'quvchiga" disabled={!canEdit} />
         <Check checked={r.toParent} onChange={(v) => set('toParent', v)} label="Ota-onaga" disabled={!canEdit} />
       </div>
+      {(r.event === 'TRIAL_REMINDER' || r.event === 'SUBSCRIPTION_EXPIRY') && (
+        <label className="block space-y-1 max-w-xs">
+          <span className="text-xs font-semibold text-fg-2">Necha kun oldin yuborilsin (0–30)</span>
+          <input type="number" min={0} max={30} value={r.daysBefore ?? ''} onChange={(e) => set('daysBefore', e.target.value === '' ? null : Number(e.target.value))} disabled={!canEdit} className={inputCls} />
+        </label>
+      )}
+      {r.event === 'UPCOMING_PAYMENT' && (
+        <label className="block space-y-1 max-w-xs">
+          <span className="text-xs font-semibold text-fg-2">Oyning qaysi kunlari (masalan: 3, 25)</span>
+          <input value={r.daysOfMonth ?? ''} onChange={(e) => set('daysOfMonth', e.target.value)} disabled={!canEdit} placeholder="Bo'sh = har kuni" className={inputCls} />
+        </label>
+      )}
       {r.event === 'DEBT' && (
         <div className="grid sm:grid-cols-2 gap-3">
           <label className="block space-y-1">
@@ -663,12 +733,29 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
         )}
       </div>
       <Notice msg={msg} />
-      {canEdit && (
-        <button type="button" onClick={save} disabled={saving} className={btnPrimary}>
-          {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-          Saqlash
-        </button>
+      {pv && (
+        <div className="rounded-xl border border-border bg-surface-2 p-3 text-sm space-y-2" data-testid={`preview-${r.event}`}>
+          {r.toStudent && <PreviewLine label="O'quvchiga" p={pv.student} />}
+          {r.toParent && <PreviewLine label="Ota-onaga" p={pv.parent} />}
+          {pv.estimate ? (
+            <p className="text-xs text-fg-2">Bugun yuboriladigan taxminiy xabarlar: <b>{pv.estimate.messages}</b> ta ({pv.estimate.candidates} nomzod), SMS qismlari: <b>{pv.estimate.smsParts}</b>.</p>
+          ) : (
+            <p className="text-xs text-muted">Bu hodisa voqea yuz berganda ishlaydi, shuning uchun oldindan son hisoblanmaydi.</p>
+          )}
+        </div>
       )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={preview} disabled={pvBusy} className={btnGhost}>
+          {pvBusy && <Loader2 className="w-4 h-4 animate-spin" />}
+          Ko&apos;rib chiqish
+        </button>
+        {canEdit && (
+          <button type="button" onClick={save} disabled={saving} className={btnPrimary}>
+            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+            Saqlash
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -699,6 +786,7 @@ function AutoTab({ telegramConnected }: { telegramConnected: boolean }) {
         {' '}
         Tug&apos;ilgan sana o&apos;quvchi profilida (Foydalanuvchilar → tahrirlash) kiritiladi.
       </p>
+      <QuietHours canEdit={canEdit} />
       {rules.map((r) => (
         <RuleCard key={r.event} initial={r} canEdit={canEdit} telegramConnected={telegramConnected} />
       ))}
@@ -725,6 +813,8 @@ interface LogRow {
   error: string | null;
   createdAt: string;
   studentId: string | null;
+  attempts?: number;
+  retryable?: boolean;
 }
 
 function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () => void }) {
@@ -738,6 +828,12 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
   const [kind, setKind] = useState('');
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(true);
+  const [retryMsg, setRetryMsg] = useState<Msg>(null);
+  async function retry(ids?: string[]) {
+    const { ok, data, error } = await sendJson<{ retried: number; skipped: number }>('/api/messages/retry', 'POST', ids ? { ids } : {});
+    setRetryMsg(ok ? { kind: 'ok', text: `Qayta yuborildi: ${data?.retried ?? 0}${data?.skipped ? `, o'tkazib yuborildi: ${data.skipped}` : ''}` } : { kind: 'error', text: error });
+    if (ok) await load(page);
+  }
 
   const url = (p: number) => {
     const sp = new URLSearchParams({ page: String(p) });
@@ -840,6 +936,12 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
         ))}
       </div>
 
+      {(status === 'FAILED' || summary.some((x) => x.status === 'FAILED')) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => retry()} className={btnGhost} data-testid="retry-all">Xatolarni qayta yuborish</button>
+          <Notice msg={retryMsg} />
+        </div>
+      )}
       {loading ? (
         <div className="space-y-2">
           <div className="h-10 rounded-xl skeleton-shimmer" />
@@ -891,6 +993,11 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
                       {STATUS_LABELS[r.status] || r.status}
                     </span>
                     {r.error && <div className="text-xs text-danger-ink mt-1 max-w-[14rem] break-words">{r.error}</div>}
+                    {r.retryable && (
+                      <button type="button" onClick={() => retry([r.id])} className="mt-1 text-xs text-primary-ink hover:underline cursor-pointer">
+                        Qayta yuborish{r.attempts ? ` (${r.attempts})` : ''}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

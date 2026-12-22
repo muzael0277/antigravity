@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import type { AssignmentType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -7,6 +7,7 @@ import { deleteCenterUpload, saveCenterUpload } from '@/lib/uploads';
 import { safeUrl } from '@/lib/validate';
 import { findDuplicateQuestion, normalizeQuizQuestions, type QuizQuestionInput } from '@/lib/quiz';
 import { isDateString } from '@/lib/dates';
+import { onHomeworkAssigned } from '@/lib/messages';
 import { deleteUnreferencedExamMedia } from '@/lib/exam-service';
 
 export async function GET(req: NextRequest) {
@@ -171,7 +172,7 @@ export async function POST(req: NextRequest) {
         centerId: user.centerId,
         ...(user.role === 'TEACHER' ? { teacherId: user.id } : {}),
       },
-      select: { id: true },
+      select: { id: true, name: true },
     });
     if (!group) {
       return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
@@ -288,6 +289,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    const centerId = user.centerId;
+    after(() => onHomeworkAssigned({ centerId, assignmentId: assignment.id, groupId: group.id, groupName: group.name, title, dueDate }));
     return NextResponse.json({ assignment }, { status: 201 });
   } catch (error) {
     console.error('Create assignment error:', error);

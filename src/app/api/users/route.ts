@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
@@ -12,6 +12,7 @@ import { todayYmd } from '@/lib/billing-service';
 import { limitBlock } from '@/lib/plan-service';
 import { ensureStudentCodesSafe } from '@/lib/student-code';
 import { generatePassword } from '@/lib/login-card';
+import { onStudentRegistered } from '@/lib/messages';
 import { validateCustomValues } from '@/lib/custom-fields';
 import { listFieldDefs } from '@/lib/student-service';
 import { parseGuardianInput, parseProfilePatch } from '@/lib/student-profile';
@@ -276,6 +277,11 @@ export async function POST(req: NextRequest) {
       studentCode =
         (await prisma.user.findUnique({ where: { id: newUser.id }, select: { studentCode: true } }))
           ?.studentCode ?? null;
+    }
+
+    if (newUser.role === 'STUDENT') {
+      const cid = currentUser.centerId;
+      after(() => onStudentRegistered(cid, newUser.id));
     }
 
     audit(currentUser, {

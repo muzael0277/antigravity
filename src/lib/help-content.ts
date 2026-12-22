@@ -315,6 +315,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
   },
 
   {
+    id: 'comm-automation',
+    category: 'study',
+    title: 'Xabar avtomatizatsiyasi: hodisalar, jim soatlar, qayta yuborish',
+    summary: "13 ta avtomatik xabar hodisasi, oldindan ko'rish, jim soatlar va xato xabarlarni qayta yuborish.",
+    roles: ['ADMIN', 'MANAGER'],
+    needs: [],
+    steps: [
+      "«Xabarlar» → «Avtomatik»: har hodisa (ro'yxatdan o'tish, to'lov, qarz, yaqinlashayotgan to'lov, guruh tugashi, sinov darsi, kechikish, imtihon natijasi, yangi vazifa, jadval o'zgarishi va h.k.) uchun kanalni (SMS/Telegram), qabul qiluvchini va matnni sozlang.",
+      "«Ko'rib chiqish» namunaviy matn, SMS qismlari soni va bugun yuboriladigan taxminiy xabarlar sonini ko'rsatadi; hech narsa yuborilmaydi.",
+      "«Jim soatlar»: shu oraliqda avtomatik xabarlar navbatga tushadi va soat tugagach yuboriladi (kunlik cron yoki keyingi hodisada).",
+      "«Tarix»: xato xabarni «Qayta yuborish» bilan (eng ko'pi 3 urinish) yoki «Xatolarni qayta yuborish» bilan jamlab yuboring. Telefon yo'q yoki Telegram ulanmagan xatolar qayta yuborilmaydi.",
+    ],
+    link: { href: '/dashboard/messages', label: 'Xabarlar' },
+  },
+  {
     id: 'archive',
     category: 'study',
     title: 'Markaziy arxiv: tiklash, sabablar, tizim holati',

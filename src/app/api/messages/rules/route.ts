@@ -8,8 +8,11 @@ import {
   DEFAULT_TEXTS,
   EVENT_HINTS,
   EVENT_LABELS,
+  DAYS_BEFORE_EVENTS,
+  DAYS_OF_MONTH_EVENTS,
   MESSAGE_EVENTS,
   isMessageEvent,
+  parseDaysBefore,
   parseDaysOfMonth,
 } from '@/lib/sms-core';
 
@@ -31,8 +34,9 @@ export async function GET() {
       toParent: r?.toParent ?? true,
       studentText: r?.studentText || DEFAULT_TEXTS[event].student,
       parentText: r?.parentText || DEFAULT_TEXTS[event].parent,
-      daysOfMonth: r?.daysOfMonth ?? (event === 'DEBT' ? '5' : null),
+      daysOfMonth: r?.daysOfMonth ?? ((DAYS_OF_MONTH_EVENTS as readonly string[]).includes(event) ? '5' : null),
       minDebt: r?.minDebt ?? null,
+      daysBefore: r?.daysBefore ?? ((DAYS_BEFORE_EVENTS as readonly string[]).includes(event) ? (event === 'TRIAL_REMINDER' ? 1 : 3) : null),
       updatedAt: r?.updatedAt ?? null,
     };
   });
@@ -67,7 +71,13 @@ export async function PATCH(req: NextRequest) {
 
   let daysOfMonth: string | null = null;
   let minDebt: number | null = null;
-  if (event === 'DEBT') {
+  let daysBefore: number | null = null;
+  if ((DAYS_BEFORE_EVENTS as readonly string[]).includes(event)) {
+    const n = parseDaysBefore(body.daysBefore);
+    if (n === null || Number.isNaN(n)) return NextResponse.json({ error: "Necha kun oldin yuborilishini kiriting (0–30)" }, { status: 400 });
+    daysBefore = n;
+  }
+  if ((DAYS_OF_MONTH_EVENTS as readonly string[]).includes(event)) {
     const days = parseDaysOfMonth(body.daysOfMonth);
     if (!days) {
       return NextResponse.json(
@@ -76,6 +86,8 @@ export async function PATCH(req: NextRequest) {
       );
     }
     daysOfMonth = days.join(',');
+  }
+  if (event === 'DEBT') {
     const m = Number(body.minDebt);
     minDebt = body.minDebt === '' || body.minDebt == null ? null : Number.isFinite(m) && m >= 0 && m <= 1e9 ? Math.round(m) : NaN;
     if (Number.isNaN(minDebt)) {
@@ -93,6 +105,7 @@ export async function PATCH(req: NextRequest) {
     parentText: pt.ok ? pt.text : null,
     daysOfMonth,
     minDebt,
+    daysBefore,
     updatedById: user.id,
   };
   const old = await prisma.messageRule.findUnique({

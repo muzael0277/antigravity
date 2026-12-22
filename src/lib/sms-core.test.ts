@@ -123,3 +123,71 @@ test('auditoriya tekshiruvi', () => {
   const d = parseAudience({ type: 'debtors', minDebt: '-5' });
   assert.ok(d.ok && d.audience.minDebt === 0);
 });
+
+// ---------------------------------------------------------------------------
+// Phase 18
+// ---------------------------------------------------------------------------
+import {
+  DAILY_EVENTS, DEFAULT_TEXTS as DT18, EVENT_HINTS as EH18, EVENT_LABELS as EL18, MAX_RETRY_ATTEMPTS, MESSAGE_EVENTS as ME18,
+  addDaysYmd, inQuietHours, isRetryable, parseDaysBefore, parseQuiet, previewText, tashkentHm, unknownVars as UV18,
+} from './sms-core.ts';
+
+test('P18: har bir hodisada nom, izoh va ikkala matn bor; matnlarda noma\'lum o\'zgaruvchi yo\'q', () => {
+  assert.ok(ME18.length >= 13);
+  for (const e of ME18) {
+    assert.ok(EL18[e] && EH18[e], e);
+    assert.deepEqual(UV18(DT18[e].student), [], e);
+    assert.deepEqual(UV18(DT18[e].parent), [], e);
+  }
+  assert.ok(DAILY_EVENTS.every((e) => (ME18 as readonly string[]).includes(e)));
+});
+
+test('P18: jim soatlar (yarim tundan o\'tadigan oraliq ham)', () => {
+  assert.equal(inQuietHours('23:30', '22:00', '08:00'), true);
+  assert.equal(inQuietHours('03:00', '22:00', '08:00'), true);
+  assert.equal(inQuietHours('08:00', '22:00', '08:00'), false);
+  assert.equal(inQuietHours('12:00', '22:00', '08:00'), false);
+  assert.equal(inQuietHours('13:00', '13:00', '15:00'), true);
+  assert.equal(inQuietHours('15:00', '13:00', '15:00'), false);
+  assert.equal(inQuietHours('12:00', null, null), false);
+  assert.equal(inQuietHours('12:00', '10:00', '10:00'), false);
+});
+
+test('P18: jim soat kiritishi tekshiriladi', () => {
+  assert.deepEqual(parseQuiet('', ''), { ok: true, from: null, to: null });
+  assert.deepEqual(parseQuiet('22:00', '08:00'), { ok: true, from: '22:00', to: '08:00' });
+  assert.equal(parseQuiet('22:00', '').ok, false);
+  assert.equal(parseQuiet('25:00', '08:00').ok, false);
+  assert.equal(parseQuiet('08:00', '08:00').ok, false);
+});
+
+test('P18: Toshkent vaqti (UTC+5)', () => {
+  assert.equal(tashkentHm(new Date('2026-12-21T19:30:00Z')), '00:30');
+  assert.equal(tashkentHm(new Date('2026-12-21T03:05:00Z')), '08:05');
+});
+
+test('P18: qayta urinish qoidasi', () => {
+  assert.equal(isRetryable({ status: 'FAILED', error: 'Provayder xatosi', attempts: 0 }), true);
+  assert.equal(isRetryable({ status: 'FAILED', error: 'Provayder xatosi', attempts: MAX_RETRY_ATTEMPTS }), false);
+  assert.equal(isRetryable({ status: 'FAILED', error: "Telefon raqami yo'q", attempts: 0 }), false);
+  assert.equal(isRetryable({ status: 'SENT', error: null, attempts: 0 }), false);
+  assert.equal(isRetryable({ status: 'FAILED', error: null, attempts: 1 }), true);
+});
+
+test('P18: necha kun oldin va sana arifmetikasi', () => {
+  assert.equal(parseDaysBefore(''), null);
+  assert.equal(parseDaysBefore('3'), 3);
+  assert.ok(Number.isNaN(parseDaysBefore('31')));
+  assert.ok(Number.isNaN(parseDaysBefore('1.5')));
+  assert.equal(addDaysYmd('2026-12-30', 3), '2027-01-02');
+  assert.equal(addDaysYmd('2026-03-01', -1), '2026-02-28');
+});
+
+test('P18: ko\'rib chiqish va SMS hajmi', () => {
+  const p = previewText(DT18.TRIAL_REMINDER.student);
+  assert.ok(p.text.includes('Ali Valiyev') && p.text.includes('15:00') && !p.text.includes('{'));
+  assert.equal(p.sms.parts, 1);
+  const long = previewText('x'.repeat(200));
+  assert.equal(long.sms.parts, 2);
+  assert.deepEqual(previewText('Salom {ism}').unknown, ['ism']);
+});

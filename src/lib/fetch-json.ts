@@ -18,7 +18,7 @@ export async function fetchJson<T = Record<string, unknown>>(
 /** JSON so'rov yuborish (POST / PATCH / DELETE) va { ok, data, error } qaytarish */
 export async function sendJson<T = Record<string, unknown>>(
   url: string,
-  method: 'POST' | 'PATCH' | 'DELETE',
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
 ): Promise<{ ok: boolean; data: T; error: string }> {
   try {

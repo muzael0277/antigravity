@@ -236,7 +236,7 @@ async function runRule(
   centerId: string,
   rule: Rule,
   items: { studentId: string; ref: string; vars?: S.TemplateVars }[],
-  opts: { includeInactive?: boolean } = {}
+  opts: { includeInactive?: boolean; estimate?: { messages: number; smsParts: number } } = {}
 ): Promise<number> {
   if (items.length === 0) return 0;
   const event = rule.event as S.MessageEvent;
@@ -256,6 +256,7 @@ async function runRule(
   };
   const today = todayYmd();
   const created: string[] = [];
+  const quiet = await isQuietNow(centerId);
 
   for (const item of items) {
     const info = infos.get(item.studentId);
@@ -276,10 +277,16 @@ async function runRule(
         if (!contact) continue;
         const text = finalText(texts[r.recipientType as 'STUDENT' | 'PARENT'], r.vars, channel);
         if (!text) continue;
+        if (opts.estimate) {
+          // Taxmin: yubormaydi va bazaga yozmaydi
+          opts.estimate.messages++;
+          if (channel === 'SMS') opts.estimate.smsParts += Math.max(1, S.smsInfo(text).parts);
+          continue;
+        }
         const key = S.dedupeKey({ centerId, event, ref: item.ref, recipient: r.userId || contact, channel });
         try {
           const row = await prisma.messageLog.create({
-            data: logRow(centerId, r, channel, text, { kind: 'AUTO', event, dedupeKey: key }),
+            data: { ...logRow(centerId, r, channel, text, { kind: 'AUTO', event, dedupeKey: key }), ...(quiet ? { status: 'QUEUED' } : {}) },
             select: { id: true },
           });
           created.push(row.id);
@@ -290,7 +297,139 @@ async function runRule(
       }
     }
   }
-  await deliverLogs(centerId, created);
+  // Jim soatda xabar "QUEUED" bo'lib qoladi; soat tugagach `flushQueued` yuboradi
+  if (!quiet) await deliverLogs(centerId, created);
+  return created.length;
+}
+
+/**
+ * Qoida bo'yicha bugun yuboriladigan xabarlar sonining taxmini (yubormaydi, bazaga yozmaydi).
+ * Kunlik hodisalar uchun — haqiqiy nomzodlar; voqea bo'yicha ishlaydiganlar uchun `null`.
+ */
+export async function estimateRule(centerId: string, rule: Rule, ymd: string = todayYmd()) {
+  const event = rule.event as S.MessageEvent;
+  if (!(S.DAILY_EVENTS as readonly string[]).includes(event)) return null;
+  const c = await dailyCandidates(centerId, rule, ymd);
+  const est = { messages: 0, smsParts: 0 };
+  await runRule(centerId, rule, c.students, { estimate: est });
+  if (rule.sendSms) {
+    for (const l of c.leads) {
+      const phone = S.smsPhone(l.phone);
+      if (!phone) continue;
+      const text = finalText(rule.studentText?.trim() || S.DEFAULT_TEXTS[event].student, { ...l.vars }, 'SMS');
+      est.messages++;
+      est.smsParts += Math.max(1, S.smsInfo(text).parts);
+    }
+  }
+  return { candidates: c.students.length + c.leads.length, ...est };
+}
+
+// ---------------------------------------------------------------------------
+// Jim soatlar, qayta urinish (Phase 18)
+// ---------------------------------------------------------------------------
+
+async function quietWindow(centerId: string) {
+  const s = await prisma.messageSettings.findUnique({ where: { centerId }, select: { quietFrom: true, quietTo: true } });
+  return { from: s?.quietFrom ?? null, to: s?.quietTo ?? null };
+}
+
+export async function isQuietNow(centerId: string, now: Date = new Date()): Promise<boolean> {
+  const w = await quietWindow(centerId);
+  return S.inQuietHours(S.tashkentHm(now), w.from, w.to);
+}
+
+/** Jim soat tugagan bo'lsa, navbatdagi (QUEUED) xabarlarni yuboradi. Qaytadi: yuborishga olinganlar soni */
+export async function flushQueued(centerId: string): Promise<number> {
+  if (await isQuietNow(centerId)) return 0;
+  const rows = await prisma.messageLog.findMany({
+    where: { centerId, status: 'QUEUED' },
+    orderBy: { createdAt: 'asc' },
+    take: 500,
+    select: { id: true },
+  });
+  if (rows.length === 0) return 0;
+  const claimed = await prisma.messageLog.updateMany({
+    where: { centerId, status: 'QUEUED', id: { in: rows.map((r) => r.id) } },
+    data: { status: 'PENDING' },
+  });
+  if (claimed.count > 0) await deliverLogs(centerId, rows.map((r) => r.id));
+  return claimed.count;
+}
+
+/**
+ * Xato bilan tugagan xabarlarni qayta yuboradi (har biri uchun urinishlar soni cheklangan, foydasiz xatolar — telefon yo'q,
+ * Telegram ulanmagan — qayta urinilmaydi). `ids` berilsa faqat shular, aks holda so'nggi 3 kundagi barcha qayta urinishga loyiqlari.
+ */
+export async function retryFailed(centerId: string, ids?: string[]): Promise<{ retried: number; skipped: number }> {
+  const since = new Date(Date.now() - 3 * 86400000);
+  const rows = await prisma.messageLog.findMany({
+    where: { centerId, status: 'FAILED', ...(ids ? { id: { in: ids.slice(0, 500) } } : { createdAt: { gte: since } }) },
+    take: 500,
+    select: { id: true, status: true, error: true, attempts: true },
+  });
+  const ok = rows.filter((r) => S.isRetryable(r));
+  let retried = 0;
+  const go: string[] = [];
+  for (const r of ok) {
+    // Parallel qayta urinishdan himoya: faqat hali FAILED bo'lsa PENDING ga o'tadi
+    const c = await prisma.messageLog.updateMany({
+      where: { id: r.id, centerId, status: 'FAILED', attempts: r.attempts },
+      data: { status: 'PENDING', attempts: { increment: 1 }, error: null },
+    });
+    if (c.count === 1) go.push(r.id);
+  }
+  if (go.length) {
+    await deliverLogs(centerId, go);
+    retried = go.length;
+  }
+  return { retried, skipped: rows.length - retried };
+}
+
+/** Voqea qoidasi yoqilgan bo'lsa, ro'yxatdagi o'quvchilarga xabar (takrorlanmas kalit `ref` bilan) */
+export async function fireEvent(
+  centerId: string,
+  event: S.MessageEvent,
+  items: { studentId: string; ref: string; vars?: S.TemplateVars }[],
+  opts: { includeInactive?: boolean } = {}
+): Promise<{ sent: boolean; telegram: boolean; created: number }> {
+  const rule = await safely(event, () => enabledRule(centerId, event));
+  if (!rule) return { sent: false, telegram: false, created: 0 };
+  await safely(event, () => flushQueued(centerId));
+  const created = (await safely(event, () => runRule(centerId, rule, items, opts))) ?? 0;
+  return { sent: true, telegram: rule.sendTelegram, created };
+}
+
+/** Lidga (hali o'quvchi emas) qoida bo'yicha xabar: faqat SMS (lidda Telegram yo'q) */
+async function runLeadRule(
+  centerId: string,
+  rule: Rule,
+  items: { leadId: string; name: string; phone: string; ref: string; vars: S.TemplateVars }[]
+): Promise<number> {
+  if (items.length === 0 || !rule.sendSms) return 0;
+  const event = rule.event as S.MessageEvent;
+  const school = await centerName(centerId);
+  const template = rule.studentText?.trim() || S.DEFAULT_TEXTS[event].student;
+  const quiet = await isQuietNow(centerId);
+  const created: string[] = [];
+  for (const it of items) {
+    const phone = S.smsPhone(it.phone);
+    if (!phone) continue;
+    const r: Recipient = { recipientType: 'LEAD', userId: null, studentId: null, leadId: it.leadId, name: it.name, phone, telegramId: null, vars: { school, ...it.vars } };
+    const text = finalText(template, r.vars, 'SMS');
+    if (!text) continue;
+    const key = S.dedupeKey({ centerId, event, ref: it.ref, recipient: `lead:${it.leadId}`, channel: 'SMS' });
+    try {
+      const row = await prisma.messageLog.create({
+        data: { ...logRow(centerId, r, 'SMS', text, { kind: 'AUTO', event, dedupeKey: key }), ...(quiet ? { status: 'QUEUED' } : {}) },
+        select: { id: true },
+      });
+      created.push(row.id);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;
+      throw error;
+    }
+  }
+  if (!quiet) await deliverLogs(centerId, created);
   return created.length;
 }
 
@@ -360,7 +499,10 @@ export async function onGroupJoined(p: {
   );
 }
 
-/** Davomat: "Kelmadi" uchun qoida; "Kechikdi" va qoida Telegramni qamramasa — eski Telegram xabari */
+/**
+ * Davomat: "Kelmadi" va "Kechikdi" uchun qoidalar. Qoida Telegramni qamrasa, shu holat uchun eski Telegram xabari
+ * (notify.ts) yuborilmaydi — o'rniga qoida matni ketadi.
+ */
 export async function onAbsences(p: {
   centerId: string;
   groupId: string;
@@ -368,91 +510,202 @@ export async function onAbsences(p: {
   lessonDate: string;
   items: { studentId: string; status: AttendanceStatus }[];
 }) {
-  const rule = await safely('absent', () => enabledRule(p.centerId, 'ABSENT'));
+  const mk = (i: { studentId: string }) => ({
+    studentId: i.studentId,
+    ref: `${p.groupId}/${p.lessonDate}/${i.studentId}`,
+    vars: { group: p.groupName, date: displayDate(p.lessonDate) },
+  });
+  const [absentRule, lateRule] = await Promise.all([
+    safely('absent', () => enabledRule(p.centerId, 'ABSENT')),
+    safely('late', () => enabledRule(p.centerId, 'LATE')),
+  ]);
   const absent = p.items.filter((i) => i.status === 'ABSENT');
-  if (rule && absent.length > 0) {
-    await safely('absent', () =>
-      runRule(
-        p.centerId,
-        rule,
-        absent.map((i) => ({
-          studentId: i.studentId,
-          ref: `${p.groupId}/${p.lessonDate}/${i.studentId}`,
-          vars: { group: p.groupName, date: displayDate(p.lessonDate) },
-        }))
-      )
-    );
-  }
-  const legacy = rule?.sendTelegram ? p.items.filter((i) => i.status !== 'ABSENT') : p.items;
+  const late = p.items.filter((i) => i.status === 'LATE');
+  if (absentRule && absent.length > 0) await safely('absent', () => runRule(p.centerId, absentRule, absent.map(mk)));
+  if (lateRule && late.length > 0) await safely('late', () => runRule(p.centerId, lateRule, late.map(mk)));
+  const legacy = p.items.filter((i) => {
+    if (i.status === 'ABSENT') return !absentRule?.sendTelegram;
+    if (i.status === 'LATE') return !lateRule?.sendTelegram;
+    return true;
+  });
   if (legacy.length > 0) await notifyAbsences(p.groupName, p.lessonDate, legacy);
 }
 
-/** Har kungi xabarlar: qarz eslatmasi va tug'ilgan kun. Idempotent (kun + o'quvchi + qabul qiluvchi). */
+/** Yangi o'quvchi ro'yxatdan o'tdi (qo'lda, import yoki lid konvertatsiyasi) */
+export async function onStudentRegistered(centerId: string, studentId: string) {
+  await fireEvent(centerId, 'REGISTRATION', [{ studentId, ref: studentId }]);
+}
+
+/** Guruhga yangi uy vazifasi berildi: guruhning faol o'quvchilariga */
+export async function onHomeworkAssigned(p: { centerId: string; assignmentId: string; groupId: string; groupName: string; title: string; dueDate: string | null }) {
+  const members = await prisma.groupStudent.findMany({ where: { centerId: p.centerId, groupId: p.groupId }, select: { studentId: true } });
+  await fireEvent(
+    p.centerId,
+    'NEW_HOMEWORK',
+    members.map((m) => ({
+      studentId: m.studentId,
+      ref: `${p.assignmentId}/${m.studentId}`,
+      vars: { group: p.groupName, title: p.title, date: p.dueDate ? displayDate(p.dueDate) : '—' },
+    }))
+  );
+}
+
+/** Dars jadvali o'zgardi (dars ko'chirildi/bekor qilindi/qo'shimcha dars): guruh o'quvchilariga */
+export async function onScheduleChanged(p: { centerId: string; groupId: string; groupName: string; changeId: string; summary: string }) {
+  const members = await prisma.groupStudent.findMany({ where: { centerId: p.centerId, groupId: p.groupId }, select: { studentId: true } });
+  await fireEvent(
+    p.centerId,
+    'SCHEDULE_CHANGE',
+    members.map((m) => ({ studentId: m.studentId, ref: `${p.changeId}/${m.studentId}`, vars: { group: p.groupName, title: p.summary } }))
+  );
+}
+
+/**
+ * Imtihon natijasi. Qoida yoqilgan bo'lsa natija qoida bo'yicha (SMS/Telegram) yuboriladi. `telegram: true` bo'lsa eski
+ * Telegram yuborish kerak emas (qoida Telegramni qamragan).
+ */
+export async function onExamResults(p: { centerId: string; examId: string; title: string; items: { studentId: string; value: string }[] }) {
+  return fireEvent(
+    p.centerId,
+    'EXAM_RESULT',
+    p.items.map((i) => ({ studentId: i.studentId, ref: `${p.examId}/${i.studentId}`, vars: { title: p.title, value: i.value } }))
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Har kungi xabarlar
+// ---------------------------------------------------------------------------
+
+type DailyCandidates = {
+  students: { studentId: string; ref: string; vars?: S.TemplateVars }[];
+  leads: { leadId: string; name: string; phone: string; ref: string; vars: S.TemplateVars }[];
+};
+
+/** Tashkent kuni [ymd] ning UTC chegaralari */
+function tashkentDayRange(ymd: string): { gte: Date; lt: Date } {
+  const gte = new Date(`${ymd}T00:00:00+05:00`);
+  return { gte, lt: new Date(gte.getTime() + 86400000) };
+}
+
+/** Qoida uchun bugun kimga xabar ketishi (yubormasdan): cron ham, "taxminiy son" ham shundan foydalanadi */
+export async function dailyCandidates(centerId: string, rule: Rule, ymd: string): Promise<DailyCandidates> {
+  const out: DailyCandidates = { students: [], leads: [] };
+  const event = rule.event as S.MessageEvent;
+  if (event === 'DEBT') {
+    const days = S.parseDaysOfMonth(rule.daysOfMonth) ?? [];
+    if (!S.isDebtDay(days, ymd)) return out;
+    const balances = await getBalances(centerId);
+    const min = Math.max(0, rule.minDebt ?? 0);
+    out.students = [...balances.entries()]
+      .filter(([, b]) => -b.balance > min && b.balance < 0)
+      .map(([studentId]) => ({ studentId, ref: `${ymd}/${studentId}` }));
+  } else if (event === 'BIRTHDAY') {
+    const md = ymd.slice(5);
+    const students = await prisma.user.findMany({
+      where: {
+        centerId,
+        role: 'STUDENT',
+        isActive: true,
+        // Arxivdagi va bitirgan o'quvchilar tabrik xabarini olmaydi (akademik holat hisob faolligidan alohida)
+        studentStatus: { in: ['ACTIVE', 'TRIAL'] as StudentStatus[] },
+        birthDate: { not: null },
+        ...(md === '02-28' ? {} : { birthDate: { endsWith: `-${md}` } }),
+      },
+      select: { id: true, birthDate: true },
+    });
+    out.students = students.filter((s) => S.isBirthday(s.birthDate, ymd)).map((s) => ({ studentId: s.id, ref: `${ymd}/${s.id}` }));
+  } else if (event === 'UPCOMING_PAYMENT') {
+    const days = S.parseDaysOfMonth(rule.daysOfMonth) ?? [];
+    if (!S.isDebtDay(days, ymd)) return out;
+    // Keyingi oylik to'lov = faol oylik guruhlar narxi yig'indisi (guruh narxi yoki kurs narxi; shaxsiy chegirma hisobga olinmaydi)
+    const enr = await prisma.groupStudent.findMany({
+      where: { centerId, group: { isActive: true }, student: { isActive: true, studentStatus: { in: ['ACTIVE', 'TRIAL'] as StudentStatus[] } } },
+      select: { studentId: true, group: { select: { pricingType: true, price: true, course: { select: { pricingType: true, monthlyFee: true } } } } },
+    });
+    const fee = new Map<string, number>();
+    for (const e of enr) {
+      if ((e.group.pricingType ?? e.group.course.pricingType) !== 'MONTHLY') continue;
+      fee.set(e.studentId, (fee.get(e.studentId) ?? 0) + (e.group.price ?? e.group.course.monthlyFee));
+    }
+    if (fee.size === 0) return out;
+    const balances = await getBalances(centerId, [...fee.keys()]);
+    out.students = [...fee.entries()]
+      .filter(([id, f]) => {
+        const b = balances.get(id)?.balance ?? 0;
+        return f > 0 && b >= 0 && b < f;
+      })
+      .map(([studentId]) => ({ studentId, ref: `${ymd}/${studentId}` }));
+  } else if (event === 'SUBSCRIPTION_EXPIRY') {
+    const target = S.addDaysYmd(ymd, rule.daysBefore ?? 3);
+    const groups = await prisma.group.findMany({
+      where: { centerId, isActive: true, endDate: target },
+      select: { id: true, name: true, endDate: true, students: { where: { student: { isActive: true, studentStatus: { in: ['ACTIVE', 'TRIAL'] as StudentStatus[] } } }, select: { studentId: true } } },
+    });
+    for (const g of groups)
+      for (const m of g.students)
+        out.students.push({ studentId: m.studentId, ref: `${g.id}/${g.endDate}/${m.studentId}`, vars: { group: g.name, date: displayDate(target) } });
+  } else if (event === 'TRIAL_REMINDER') {
+    const target = S.addDaysYmd(ymd, rule.daysBefore ?? 1);
+    const trials = await prisma.trialLesson.findMany({
+      where: { centerId, status: 'SCHEDULED', scheduledAt: tashkentDayRange(target) },
+      select: { id: true, scheduledAt: true, courseName: true, group: { select: { name: true } }, studentId: true, lead: { select: { id: true, fullName: true, phone: true } } },
+    });
+    for (const t of trials) {
+      const vars: S.TemplateVars = { date: displayDate(target), time: S.tashkentHm(t.scheduledAt), title: t.group?.name || t.courseName || 'sinov darsi' };
+      if (t.studentId) out.students.push({ studentId: t.studentId, ref: `trial:${t.id}`, vars });
+      else if (t.lead) out.leads.push({ leadId: t.lead.id, name: t.lead.fullName, phone: t.lead.phone, ref: `trial:${t.id}`, vars: { ...vars, student: t.lead.fullName } });
+    }
+  }
+  return out;
+}
+
+/** Har kungi xabarlar (qarz, tug'ilgan kun, sinov darsi, yaqinlashayotgan to'lov, guruh tugashi). Idempotent. */
 export async function runDailyMessages(centerId: string, ymd: string = todayYmd()) {
-  const result = { centerId, debt: 0, birthday: 0 };
+  const result = { centerId, debt: 0, birthday: 0, other: 0, retried: 0, flushed: 0 };
+  result.flushed = await flushQueued(centerId);
   const rules = await prisma.messageRule.findMany({
-    where: { centerId, enabled: true, event: { in: ['DEBT', 'BIRTHDAY'] } },
+    where: { centerId, enabled: true, event: { in: [...S.DAILY_EVENTS] } },
   });
   for (const rule of rules) {
     if (!(rule.sendSms || rule.sendTelegram) || !(rule.toStudent || rule.toParent)) continue;
-    if (rule.event === 'DEBT') {
-      const days = S.parseDaysOfMonth(rule.daysOfMonth) ?? [];
-      if (!S.isDebtDay(days, ymd)) continue;
-      const balances = await getBalances(centerId);
-      const min = Math.max(0, rule.minDebt ?? 0);
-      const items = [...balances.entries()]
-        .filter(([, b]) => -b.balance > min && b.balance < 0)
-        .map(([studentId]) => ({ studentId, ref: `${ymd}/${studentId}` }));
-      result.debt = await runRule(centerId, rule, items);
-    } else if (rule.event === 'BIRTHDAY') {
-      const md = ymd.slice(5);
-      const students = await prisma.user.findMany({
-        where: {
-          centerId,
-          role: 'STUDENT',
-          isActive: true,
-          // Arxivdagi va bitirgan o'quvchilar tabrik xabarini olmaydi (akademik holat hisob faolligidan alohida)
-          studentStatus: { in: ['ACTIVE', 'TRIAL'] as StudentStatus[] },
-          birthDate: { not: null },
-          ...(md === '02-28' ? {} : { birthDate: { endsWith: `-${md}` } }),
-        },
-        select: { id: true, birthDate: true },
-      });
-      const items = students
-        .filter((s) => S.isBirthday(s.birthDate, ymd))
-        .map((s) => ({ studentId: s.id, ref: `${ymd}/${s.id}` }));
-      result.birthday = await runRule(centerId, rule, items);
-    }
+    const c = await dailyCandidates(centerId, rule, ymd);
+    const n = (await runRule(centerId, rule, c.students)) + (await runLeadRule(centerId, rule, c.leads));
+    if (rule.event === 'DEBT') result.debt = n;
+    else if (rule.event === 'BIRTHDAY') result.birthday = n;
+    else result.other += n;
   }
+  result.retried = (await retryFailed(centerId)).retried;
   return result;
 }
 
 /** Fon ishi tanasi (cron va qayta urinish): idempotent, chunki xabarlar `dedupeKey` bilan takrorlanmaydi */
 export async function messagesJobBody(centerId: string, ymd: string = todayYmd()): Promise<JobOutcome> {
   const r = await runDailyMessages(centerId, ymd);
-  return { processed: r.debt + r.birthday, failed: 0, detail: { debt: r.debt, birthday: r.birthday } };
+  return { processed: r.debt + r.birthday + r.other, failed: 0, detail: { debt: r.debt, birthday: r.birthday, other: r.other, retried: r.retried, flushed: r.flushed } };
 }
 
 export async function runDailyMessagesAllCenters(ymd: string = todayYmd()) {
-  const centers = await prisma.messageRule.findMany({
-    where: { enabled: true, event: { in: ['DEBT', 'BIRTHDAY'] } },
-    select: { centerId: true },
-    distinct: ['centerId'],
-  });
+  // Qoidasi yoqilgan markazlar + navbatda (jim soatdan qolgan) yoki qayta urinishga loyiq xabari borlar
+  const [withRules, withQueue] = await Promise.all([
+    prisma.messageRule.findMany({ where: { enabled: true, event: { in: [...S.DAILY_EVENTS] } }, select: { centerId: true }, distinct: ['centerId'] }),
+    prisma.messageLog.findMany({ where: { status: { in: ['QUEUED', 'FAILED'] }, createdAt: { gte: new Date(Date.now() - 3 * 86400000) } }, select: { centerId: true }, distinct: ['centerId'] }),
+  ]);
+  const centers = [...new Set([...withRules, ...withQueue].map((c) => c.centerId))];
   const results = [];
-  for (const c of centers) {
+  for (const centerId of centers) {
     try {
-      const run = await runJob({ name: JOB_MESSAGES, centerId: c.centerId, trigger: 'CRON' }, () =>
-        messagesJobBody(c.centerId, ymd)
-      );
+      const run = await runJob({ name: JOB_MESSAGES, centerId, trigger: 'CRON' }, () => messagesJobBody(centerId, ymd));
       results.push({
-        centerId: c.centerId,
+        centerId,
         debt: Number(run.detail?.debt ?? 0),
         birthday: Number(run.detail?.birthday ?? 0),
+        other: Number(run.detail?.other ?? 0),
+        retried: Number(run.detail?.retried ?? 0),
+        flushed: Number(run.detail?.flushed ?? 0),
       });
     } catch (error) {
-      console.error('Daily messages error:', c.centerId, error);
-      results.push({ centerId: c.centerId, debt: 0, birthday: 0, error: true });
+      console.error('Daily messages error:', centerId, error);
+      results.push({ centerId, debt: 0, birthday: 0, other: 0, retried: 0, flushed: 0, error: true });
     }
   }
   return results;

@@ -14,7 +14,7 @@ async function run(req: NextRequest) {
   const results = await runDailyMessagesAllCenters();
   return NextResponse.json({
     centers: results.length,
-    created: results.reduce((s, r) => s + r.debt + r.birthday, 0),
+    created: results.reduce((s, r) => s + r.debt + r.birthday + r.other, 0),
     results,
   });
 }

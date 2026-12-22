@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
+import { isRetryable } from '@/lib/sms-core';
 
 const PAGE = 50;
-const STATUSES = ['PENDING', 'SENDING', 'SENT', 'DRY_RUN', 'FAILED', 'SKIPPED'];
+const STATUSES = ['PENDING', 'QUEUED', 'SENDING', 'SENT', 'DRY_RUN', 'FAILED', 'SKIPPED'];
 
 /** Xabarlar tarixi (SMS va Telegram), sahifalab */
 export async function GET(req: NextRequest) {
@@ -53,6 +54,7 @@ export async function GET(req: NextRequest) {
         text: true,
         parts: true,
         status: true,
+        attempts: true,
         error: true,
         createdAt: true,
         sentAt: true,
@@ -70,7 +72,7 @@ export async function GET(req: NextRequest) {
   ]);
 
   return NextResponse.json({
-    rows: rows.map((r) => ({ ...r, phone: r.phone ? `+${r.phone}` : null, telegramId: r.telegramId ? true : null })),
+    rows: rows.map((r) => ({ ...r, retryable: isRetryable(r), phone: r.phone ? `+${r.phone}` : null, telegramId: r.telegramId ? true : null })),
     total,
     page,
     pages: Math.max(1, Math.ceil(total / PAGE)),

@@ -12,7 +12,11 @@ export { formatMoney };
 // Hodisalar (avtomatik qoidalar)
 // ---------------------------------------------------------------------------
 
-export const MESSAGE_EVENTS = ['PAYMENT', 'GROUP_ADD', 'DEBT', 'ABSENT', 'BIRTHDAY'] as const;
+export const MESSAGE_EVENTS = [
+  'PAYMENT', 'GROUP_ADD', 'DEBT', 'ABSENT', 'BIRTHDAY',
+  // Phase 18
+  'REGISTRATION', 'TRIAL_REMINDER', 'LATE', 'UPCOMING_PAYMENT', 'SUBSCRIPTION_EXPIRY', 'EXAM_RESULT', 'NEW_HOMEWORK', 'SCHEDULE_CHANGE',
+] as const;
 export type MessageEvent = (typeof MESSAGE_EVENTS)[number];
 
 export const isMessageEvent = (v: unknown): v is MessageEvent =>
@@ -24,6 +28,14 @@ export const EVENT_LABELS: Record<MessageEvent, string> = {
   DEBT: 'Qarzdorlik eslatmasi',
   ABSENT: 'Darsga kelmadi',
   BIRTHDAY: "Tug'ilgan kun tabrigi",
+  REGISTRATION: "Ro'yxatdan o'tdi",
+  TRIAL_REMINDER: 'Sinov darsi eslatmasi',
+  LATE: 'Darsga kechikdi',
+  UPCOMING_PAYMENT: "Yaqinlashayotgan to'lov",
+  SUBSCRIPTION_EXPIRY: 'Guruh (kurs) tugashi',
+  EXAM_RESULT: 'Imtihon natijasi',
+  NEW_HOMEWORK: 'Yangi uy vazifasi',
+  SCHEDULE_CHANGE: "Dars jadvali o'zgardi",
 };
 
 export const EVENT_HINTS: Record<MessageEvent, string> = {
@@ -32,6 +44,14 @@ export const EVENT_HINTS: Record<MessageEvent, string> = {
   DEBT: "Har kuni ertalab tekshiriladi: tanlangan kunlarda qarzdor o'quvchilarga yuboriladi.",
   ABSENT: 'Davomatda "Kelmadi" belgilanganda yuboriladi.',
   BIRTHDAY: "Har kuni ertalab: tug'ilgan kuni bugun bo'lgan o'quvchilarga.",
+  REGISTRATION: "Yangi o'quvchi qo'shilganda (yoki lid o'quvchiga aylanganda) yuboriladi.",
+  TRIAL_REMINDER: "Har kuni ertalab: sinov darsiga belgilangan kun qolganda lidga (va bog'langan o'quvchiga) yuboriladi.",
+  LATE: 'Davomatda "Kechikdi" belgilanganda yuboriladi.',
+  UPCOMING_PAYMENT: "Tanlangan kunlarda: balansi keyingi oylik to'lovga yetmaydigan (lekin qarzi yo'q) o'quvchilarga.",
+  SUBSCRIPTION_EXPIRY: "Har kuni ertalab: guruhning tugash sanasiga belgilangan kun qolganda guruh o'quvchilariga.",
+  EXAM_RESULT: "Imtihon natijasi e'lon qilinganda (natijani yuborish tugmasi bilan) yuboriladi.",
+  NEW_HOMEWORK: "Dars uchun yangi uy vazifasi berilganda guruh o'quvchilariga yuboriladi.",
+  SCHEDULE_CHANGE: "Dars ko'chirilsa yoki bekor qilinsa, guruh o'quvchilariga yuboriladi.",
 };
 
 /** Qoida ishlatilmaganda (bo'sh matn) standart matnlar */
@@ -56,13 +76,51 @@ export const DEFAULT_TEXTS: Record<MessageEvent, { student: string; parent: stri
     student: "{school}: hurmatli {student}, tug'ilgan kuningiz bilan tabriklaymiz!",
     parent: "{school}: {student}ni tug'ilgan kuni bilan tabriklaymiz!",
   },
+  REGISTRATION: {
+    student: "{school}: {student}, ro'yxatdan o'tganingiz bilan tabriklaymiz!",
+    parent: "{school}: {student} markazimizda ro'yxatdan o'tdi.",
+  },
+  TRIAL_REMINDER: {
+    student: '{school}: {student}, sinov darsingiz {date} kuni {time} da ({title}). Kutib qolamiz!',
+    parent: '{school}: {student} sinov darsi {date} kuni {time} da ({title}).',
+  },
+  LATE: {
+    student: '{school}: {student}, siz bugun ({date}) {group} darsiga kechikdingiz.',
+    parent: '{school}: {student} bugun ({date}) {group} darsiga kechikdi.',
+  },
+  UPCOMING_PAYMENT: {
+    student: "{school}: {student}, keyingi oylik to'lov yaqinlashmoqda. Balansingiz: {balance} so'm.",
+    parent: "{school}: {student} uchun keyingi oylik to'lov yaqinlashmoqda. Balans: {balance} so'm.",
+  },
+  SUBSCRIPTION_EXPIRY: {
+    student: "{school}: {student}, {group} guruhi {date} da tugaydi. Davom etish uchun biz bilan bog'laning.",
+    parent: "{school}: {student}ning {group} guruhi {date} da tugaydi. Davom etish uchun bog'laning.",
+  },
+  EXAM_RESULT: {
+    student: "{school}: {student}, \"{title}\" imtihon natijangiz: {value}.",
+    parent: "{school}: {student}ning \"{title}\" imtihon natijasi: {value}.",
+  },
+  NEW_HOMEWORK: {
+    student: '{school}: {group} guruhiga yangi uy vazifasi: {title}. Muddat: {date}.',
+    parent: '{school}: {student} uchun {group} guruhida yangi uy vazifasi: {title}. Muddat: {date}.',
+  },
+  SCHEDULE_CHANGE: {
+    student: "{school}: {group} guruhi jadvali o'zgardi: {title}.",
+    parent: "{school}: {student}ning {group} guruhi jadvali o'zgardi: {title}.",
+  },
 };
+
+/** Har kuni ertalab cron tekshiradigan hodisalar (qolganlari voqea bo'yicha darhol ishlaydi) */
+export const DAILY_EVENTS = ['DEBT', 'BIRTHDAY', 'TRIAL_REMINDER', 'UPCOMING_PAYMENT', 'SUBSCRIPTION_EXPIRY'] as const;
+export const DAYS_BEFORE_EVENTS = ['TRIAL_REMINDER', 'SUBSCRIPTION_EXPIRY'] as const;
+export const DAYS_OF_MONTH_EVENTS = ['DEBT', 'UPCOMING_PAYMENT'] as const;
 
 export const MESSAGE_CHANNELS = ['SMS', 'TELEGRAM'] as const;
 export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
 export const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Navbatda',
+  QUEUED: 'Jim soat tugashini kutmoqda',
   SENT: 'Yuborildi',
   DRY_RUN: 'Sinov (yuborilmadi)',
   FAILED: 'Xato',
@@ -73,7 +131,7 @@ export const STATUS_LABELS: Record<string, string> = {
 // Shablon
 // ---------------------------------------------------------------------------
 
-export const TEMPLATE_VARS = ['student', 'group', 'date', 'balance', 'debt', 'amount', 'school'] as const;
+export const TEMPLATE_VARS = ['student', 'group', 'date', 'balance', 'debt', 'amount', 'school', 'title', 'time', 'value'] as const;
 export type TemplateVar = (typeof TEMPLATE_VARS)[number];
 export type TemplateVars = Partial<Record<TemplateVar, string | number | null | undefined>>;
 
@@ -85,6 +143,9 @@ export const TEMPLATE_VAR_LABELS: Record<TemplateVar, string> = {
   debt: 'Qarz summasi',
   amount: "To'lov summasi",
   school: 'Markaz nomi',
+  title: 'Nom (imtihon, vazifa, sinov kursi)',
+  time: 'Vaqt',
+  value: 'Natija',
 };
 
 /** {student} kabi o'zgaruvchilarni almashtiradi. Noma'lum yoki bo'sh o'zgaruvchi bo'sh satr bo'ladi. */
@@ -294,4 +355,71 @@ export function parseAudience(raw: unknown): { ok: true; audience: Audience } | 
   if (type === 'groups' && audience.groupIds.length === 0) return { ok: false, error: 'Kamida bitta guruhni tanlang' };
   if (type === 'courses' && audience.courseIds.length === 0) return { ok: false, error: 'Kamida bitta kursni tanlang' };
   return { ok: true, audience };
+}
+
+// ---------------------------------------------------------------------------
+// Jim soatlar (Asia/Tashkent). Avtomatik xabarlar shu oraliqda yuborilmaydi, tugagach yuboriladi.
+// ---------------------------------------------------------------------------
+
+export const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Ikkalasi ham "HH:MM" va farqli bo'lsa yoki ikkalasi ham bo'sh (jim soat yo'q) bo'lsa to'g'ri */
+export function parseQuiet(from: unknown, to: unknown): { ok: true; from: string | null; to: string | null } | { ok: false; error: string } {
+  const f = typeof from === 'string' ? from.trim() : '';
+  const t = typeof to === 'string' ? to.trim() : '';
+  if (!f && !t) return { ok: true, from: null, to: null };
+  if (!HM_RE.test(f) || !HM_RE.test(t)) return { ok: false, error: "Vaqtni SS:DD ko'rinishida kiriting (masalan 22:00)" };
+  if (f === t) return { ok: false, error: "Boshlanish va tugash vaqti bir xil bo'lmasin" };
+  return { ok: true, from: f, to: t };
+}
+
+/** `hm` jim oraliqda (yarim ochiq [from, to); yarim tundan o'tishi mumkin: 22:00–08:00) */
+export function inQuietHours(hm: string, from: string | null | undefined, to: string | null | undefined): boolean {
+  if (!from || !to || !HM_RE.test(from) || !HM_RE.test(to) || !HM_RE.test(hm) || from === to) return false;
+  return from < to ? hm >= from && hm < to : hm >= from || hm < to;
+}
+
+/** Toshkent vaqti bilan "HH:MM" */
+export function tashkentHm(d: Date): string {
+  const t = new Date(d.getTime() + 5 * 3600e3);
+  return `${String(t.getUTCHours()).padStart(2, '0')}:${String(t.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Qayta urinish
+// ---------------------------------------------------------------------------
+
+export const MAX_RETRY_ATTEMPTS = 3;
+/** Qayta urinish foydasiz xatolar: ma'lumot yo'q yoki matn yaroqsiz */
+const PERMANENT = ["Telefon raqami yo'q", 'Telegram ulanmagan', 'Matn juda uzun', 'Telegram bot ulanmagan'];
+
+export function isRetryable(log: { status: string; error?: string | null; attempts: number }): boolean {
+  if (log.status !== 'FAILED' || log.attempts >= MAX_RETRY_ATTEMPTS) return false;
+  return !PERMANENT.some((p) => (log.error ?? '').includes(p));
+}
+
+/** "Necha kun oldin": 0–30 butun son */
+export function parseDaysBefore(v: unknown): number | null {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 30 ? n : NaN;
+}
+
+/** YYYY-MM-DD + n kun */
+export function addDaysYmd(ymd: string, n: number): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** Namunaviy qiymatlar (ko'rib chiqish uchun) */
+export const SAMPLE_VARS: Record<TemplateVar, string | number> = {
+  student: 'Ali Valiyev', group: 'Ingliz tili A1', date: '25.12.2026', balance: 120000, debt: 0, amount: 500000,
+  school: 'EXXO Markaz', title: 'Unit 3 testi', time: '15:00', value: '86%',
+};
+
+/** Matnni namunaviy (yoki berilgan) qiymatlar bilan ko'rsatadi va SMS hajmini hisoblaydi */
+export function previewText(text: string, vars: TemplateVars = SAMPLE_VARS) {
+  const rendered = smsSafeText(renderTemplate(text, vars));
+  return { text: rendered, sms: smsInfo(rendered), unknown: unknownVars(text) };
 }

@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
+import { onStudentRegistered } from '@/lib/messages';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
@@ -15,6 +16,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     const { id } = await params;
     const r = await convertToStudent(user.centerId, id, user.id);
     if (!r.ok) return NextResponse.json({ error: r.error, ...(r.planLimit ? { planLimit: true } : {}) }, { status: r.status });
+    const cid = user.centerId;
+    after(() => onStudentRegistered(cid, r.studentId));
     audit(user, {
       section: 'leads',
       action: 'UPDATE',
