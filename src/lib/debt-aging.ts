@@ -1,9 +1,9 @@
 /**
- * Qarzdorlar CRM (Phase 6) uchun SOF funksiyalar (bazaga murojaat yo'q, `@/` importlari yo'q).
+ * Qarzdorlar CRM uchun SOF funksiyalar (bazaga murojaat yo'q, `@/` importlari yo'q).
  *
  * - Qarz yoshi: to'lanmagan qoldiq eng eski hisobdan boshlab yopiladi (FIFO): to'lovlar avval eng eski hisoblarni qoplaydi,
  *   qolgan (to'lanmagan) qismlar muddatiga qarab qarz yoshi oralig'iga tushadi.
- * - Muddat = hisob davri boshi + markazning imtiyozli kunlari (Phase 5 siyosati).
+ * - Muddat = hisob davri boshi + markazning imtiyozli kunlari (markaz siyosati).
  * - Bog'lanish kiritish va eslatma takrorlanishidan himoya qoidalari.
  *
  * Balans formulasi o'zgarmagan: qoldiq = hisoblar (sof) − kreditlar. Bu yerda faqat qoldiq QAYSI hisoblarga tegishli ekani aniqlanadi.

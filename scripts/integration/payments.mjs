@@ -10,7 +10,7 @@
  * Ishga tushirish (test baza bilan, `npm test` ga kirmaydi):
  *   DATABASE_URL=<test baza> JWT_SECRET=<kamida 16 belgi> npx next build
  *   DATABASE_URL=<test baza> JWT_SECRET=<shu> npx next start -p 3999
- *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/phase2-payments.mjs
+ *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/payments.mjs
  */
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';
@@ -84,7 +84,7 @@ const phone = () => `+998${String((Date.now() * 10 + phoneSeq++) % 1_000_000_000
 async function seed() {
   const mk = async (tag) => {
     const center = await prisma.center.create({
-      data: { name: `ITEST ${tag} ${rand}`, slug: `itest2-${tag}-${rand}`, billingStartedAt: new Date('2026-12-01T00:00:00Z') },
+      data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}`, billingStartedAt: new Date('2026-12-01T00:00:00Z') },
     });
     const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
     const user = (role, n, extra = {}) =>

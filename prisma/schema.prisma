@@ -120,11 +120,11 @@ model Center {
   // Hisob-kitob (balans) sozlamalari
   billAbsentLessons Boolean   @default(true) @map("bill_absent_lessons") // darsbay/paket: kelmagan darslar ham hisoblanadi
   billingStartedAt  DateTime? @map("billing_started_at") // avtomatik hisoblash birinchi marta ishlagan vaqt
-  // Phase 5: hisoblash siyosati { firstPeriod, holidayRule, excusedBilled, graceDays } (bo'sh = standart qiymatlar)
+  // Hisoblash siyosati { firstPeriod, holidayRule, excusedBilled, graceDays } (bo'sh = standart qiymatlar)
   billingPolicy     Json?     @map("billing_policy")
-  // Phase 13: Telegram Mini App brendingi { appName, brandColor, logoUrl, welcomeText, hiddenModules, contact }
+  // Telegram Mini App brendingi { appName, brandColor, logoUrl, welcomeText, hiddenModules, contact }
   miniAppConfig     Json?     @map("mini_app_config")
-  // Phase 14: o'yinlashtirish sozlamasi { pointsPerCoin }
+  // O'yinlashtirish sozlamasi { pointsPerCoin }
   gamification      Json?     @map("gamification")
   library           Json?     @map("library")
   documentSettings  Json?     @map("document_settings") // { logoPath, directorName }
@@ -391,7 +391,7 @@ model Course {
   lessonPrice    Int?        @map("lesson_price") // PER_LESSON: bitta dars narxi
   packagePrice   Int?        @map("package_price") // PACKAGE: paket narxi
   packageLessons Int?        @map("package_lessons") // PACKAGE: paketdagi darslar soni
-  // Phase 5: hisoblash davri (MONTHLY turi uchun; bo'sh = kalendar oy). Narx — bitta davr uchun.
+  // Hisoblash davri (MONTHLY turi uchun; bo'sh = kalendar oy). Narx — bitta davr uchun.
   billingCycle   String?     @map("billing_cycle") // MONTH | MULTI_MONTH | QUARTER | YEAR | DAYS_30 | CUSTOM_DAYS
   cycleLength    Int?        @map("cycle_length") // MULTI_MONTH: oylar, CUSTOM_DAYS: kunlar
   billingDay     Int?        @map("billing_day") // oylik davrlar uchun: oyning 1..28-kuni
@@ -442,11 +442,11 @@ model Group {
   pricingType    PricingType? @map("pricing_type")
   price          Int?         @map("price") // narx turiga qarab: oy / dars / paket narxi
   packageLessons Int?         @map("package_lessons")
-  // Phase 5: guruhda davrni qayta belgilash (bo'sh = kurs sozlamasi)
+  // Guruhda davrni qayta belgilash (bo'sh = kurs sozlamasi)
   billingCycle   String?      @map("billing_cycle")
   cycleLength    Int?         @map("cycle_length")
   billingDay     Int?         @map("billing_day")
-  // Phase 4: har bir hafta kuni uchun alohida vaqt: { "1": {start,end}, ..., "7": {...} }.
+  // Har bir hafta kuni uchun alohida vaqt: { "1": {start,end}, ..., "7": {...} }.
   // daysOfWeek/startTime/endTime ustunlari shundan olingan xulosa sifatida saqlanadi (billing, bot, AI uchun).
   scheduleJson        Json?                @map("schedule_json")
   startDate           String?              @map("start_date") // YYYY-MM-DD
@@ -531,7 +531,7 @@ model Attendance {
   status        AttendanceStatus @default(PRESENT)
   score         Int? // 1 dan 10 ballgacha
   homeworkGrade HomeworkGrade?   @map("homework_grade") // EXCELLENT (A'lo), GOOD (Yaxshi), UNSATISFACTORY (Qoniqarsiz)
-  excused       Boolean          @default(false) // Phase 5: uzrli sabab bilan kelmagan (faqat ABSENT uchun ma'noli)
+  excused       Boolean          @default(false) // uzrli sabab bilan kelmagan (faqat ABSENT uchun ma'noli)
   comment       String?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
@@ -559,7 +559,7 @@ model Lead {
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
 
-  // Phase 7 — kengaytirilgan lid CRM (barchasi ixtiyoriy / default bilan)
+  // Kengaytirilgan lid CRM (barchasi ixtiyoriy / default bilan)
   stageId           String?   @map("stage_id")
   sourceId          String?   @map("source_id")
   responsibleId     String?   @map("responsible_id")
@@ -1392,7 +1392,7 @@ model MessageSettings {
   eskizFrom           String?   @map("eskiz_from") // jo'natuvchi nomi (nick), standart "4546"
   eskizTokenSealed    String?   @map("eskiz_token_sealed") // sealSecret, keshlangan token
   eskizTokenAt        DateTime? @map("eskiz_token_at")
-  // Phase 18: jim soatlar (Asia/Tashkent, "HH:MM"): avtomatik xabarlar shu oraliqda yuborilmaydi, keyin yuboriladi
+  // Jim soatlar (Asia/Tashkent, "HH:MM"): avtomatik xabarlar shu oraliqda yuborilmaydi, keyin yuboriladi
   quietFrom           String?   @map("quiet_from")
   quietTo             String?   @map("quiet_to")
   createdAt           DateTime  @default(now()) @map("created_at")
@@ -1433,7 +1433,7 @@ model MessageRule {
   parentText   String?  @map("parent_text") @db.Text
   daysOfMonth  String?  @map("days_of_month") // DEBT: "5,20" (bo'sh = har kuni)
   minDebt      Int?     @map("min_debt") // DEBT: shu summadan katta qarz bo'lsa
-  daysBefore   Int?     @map("days_before") // Phase 18: TRIAL_REMINDER / SUBSCRIPTION_EXPIRY: necha kun oldin
+  daysBefore   Int?     @map("days_before") // TRIAL_REMINDER / SUBSCRIPTION_EXPIRY: necha kun oldin
   updatedById  String?  @map("updated_by_id")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
@@ -1465,7 +1465,7 @@ model MessageLog {
   error         String?
   providerId    String?   @map("provider_id")
   dedupeKey     String?   @unique @map("dedupe_key") // takror yubormaslik (AUTO)
-  attempts      Int       @default(0) // Phase 18: qayta urinishlar soni
+  attempts      Int       @default(0) // qayta urinishlar soni
   sentById      String?   @map("sent_by_id")
   createdAt     DateTime  @default(now()) @map("created_at")
   sentAt        DateTime? @map("sent_at")
@@ -1793,7 +1793,7 @@ model PlatformLog {
 }
 
 
-// ===== Phase 4: guruh jadvali =====
+// ===== Guruh jadvali =====
 
 // Guruh to'lgan bo'lsa — kutish ro'yxati (o'quvchi bir guruhda faqat bir marta)
 model GroupWaitlist {
@@ -1853,7 +1853,7 @@ model LessonException {
   @@map("lesson_exceptions")
 }
 
-/// Fon ishlari monitoringi (Phase 5): har bir ishga tushirish bitta yozuv. `retryOfId` — qayta urinish bog'lanishi.
+/// Fon ishlari monitoringi: har bir ishga tushirish bitta yozuv. `retryOfId` — qayta urinish bog'lanishi.
 model JobRun {
   id           String    @id @default(cuid())
   centerId     String?   @map("center_id")
@@ -1877,7 +1877,7 @@ model JobRun {
   @@map("job_runs")
 }
 
-// ===== Phase 8: sinov darslari =====
+// ===== Sinov darslari =====
 
 /// Sinov darslari: bitta lidga bir nechta sinov yozilishi mumkin (tarix saqlanadi).
 /// `Lead.trialAt` va `Lead.trialGroupId` eski kod va mijozlar uchun shu jadvaldagi asosiy sinov bilan sinxron yuritiladi.
@@ -1919,7 +1919,7 @@ model TrialLesson {
   @@map("trial_lessons")
 }
 
-// Phase 11 — ko'p mezonli (oflayn) imtihonlar. Mavjud onlayn testlar (Assignment/QuizAttempt) dan alohida.
+// Ko'p mezonli (oflayn) imtihonlar. Mavjud onlayn testlar (Assignment/QuizAttempt) dan alohida.
 model ScoredExam {
   id             String   @id @default(cuid())
   centerId       String   @map("center_id")
@@ -1975,7 +1975,7 @@ model ScoredExamResult {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 12 — xodim vazifalari (o'quvchi uy vazifalaridan alohida)
+// Xodim vazifalari (o'quvchi uy vazifalaridan alohida)
 // ---------------------------------------------------------------------------
 model StaffTask {
   id             String    @id @default(cuid())
@@ -2073,7 +2073,7 @@ model StaffTaskEvent {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 14 — o'yinlashtirish: ball, tanga, nishon, sovg'alar do'koni
+// O'yinlashtirish: ball, tanga, nishon, sovg'alar do'koni
 // Ball va tanga balansi yozuvlar yig'indisidan hisoblanadi (o'zgarmas jurnal); har o'zgarish tranzaksiyada.
 // ---------------------------------------------------------------------------
 model PointEntry {
@@ -2210,7 +2210,7 @@ model RewardRedemption {
 }
 
 // ---------------------------------------------------------------------------
-// Kutubxona (Phase 15). Nusxa (copy) — jismoniy kitob; shtrix/QR kodi = `code`.
+// Kutubxona. Nusxa (copy) — jismoniy kitob; shtrix/QR kodi = `code`.
 // Bir nusxa ikki marta berilmaydi: status shartli yangilanadi (AVAILABLE -> LOANED).
 // ---------------------------------------------------------------------------
 model LibraryCategory {
@@ -2297,7 +2297,7 @@ model LibraryLoan {
 }
 
 // ---------------------------------------------------------------------------
-// Hujjat generatori (Phase 16). Shablon — markaz tahrirlagan matn va parametrlar (bo'lmasa standart).
+// Hujjat generatori. Shablon — markaz tahrirlagan matn va parametrlar (bo'lmasa standart).
 // Berilgan hujjat — ketma-ket raqam + QR tekshiruv tokeni (token tasodifiy: shaxsiy ma'lumot yo'q).
 // ---------------------------------------------------------------------------
 model DocumentTemplate {
@@ -2341,7 +2341,7 @@ model IssuedDocument {
   @@map("issued_documents")
 }
 
-/// Phase 17: markaziy arxiv. Qattiq o'chirilgan (kurs, filial, SMS shablon) yozuvning nusxasi — tiklash uchun.
+/// Markaziy arxiv. Qattiq o'chirilgan (kurs, filial, SMS shablon) yozuvning nusxasi — tiklash uchun.
 /// Moliyaviy yozuvlar bu yerga tushmaydi: ular bekor qilish/qaytarish (audit bilan) orqali yuritiladi.
 model ArchiveEntry {
   id           String    @id @default(cuid())
@@ -2363,7 +2363,7 @@ model ArchiveEntry {
   @@map("archive_entries")
 }
 
-/// Phase 17: sabablar katalogi (ketish, guruhdan chiqarish). Lid rad etish sabablari — `lead_lost_reasons`.
+/// Sabablar katalogi (ketish, guruhdan chiqarish). Lid rad etish sabablari — `lead_lost_reasons`.
 model ReasonDef {
   id        String   @id @default(cuid())
   centerId  String   @map("center_id")

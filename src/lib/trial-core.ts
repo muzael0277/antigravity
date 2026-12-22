@@ -1,5 +1,5 @@
 /**
- * Phase 8 — "Sinov darslari" (Trial Lessons) uchun SOF mantiq.
+ * "Sinov darslari" (Trial Lessons) uchun SOF mantiq.
  * Bazaga va `@/` aliaslariga murojaat yo'q: serverda, klient komponentlarida va `node --test` da ishlaydi.
  *
  * Biznes sanalar: `Asia/Tashkent` (UTC+5, yozgi vaqt yo'q).
@@ -406,7 +406,7 @@ export function parseRejectTrialInput(
 }
 
 // ---------------------------------------------------------------------------
-// Ogohlantirishlar (Phase 4 guruh sig'imi va jadval to'qnashuvi mantig'i asosida)
+// Ogohlantirishlar (guruh sig'imi va jadval to'qnashuvi mantig'i asosida)
 // ---------------------------------------------------------------------------
 
 export interface WarningGroupContext {

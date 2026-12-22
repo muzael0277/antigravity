@@ -73,13 +73,13 @@ const at = (ymd, hhmm = '12:00') => new Date(`${ymd}T${hhmm}:00+05:00`);
 
 const mkCenter = async (tag) => {
   const center = await prisma.center.create({
-    data: { name: `ITEST10 ${tag} ${rand}`, slug: `itest10-${tag}-${rand}`, billingStartedAt: new Date('2020-01-01T00:00:00Z') },
+    data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}`, billingStartedAt: new Date('2020-01-01T00:00:00Z') },
   });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const branch2 = await prisma.branch.create({ data: { centerId: center.id, name: 'Filial 2', isMain: false } });
   const mkUser = (role, n, extra = {}) =>
     prisma.user.create({
-      data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest10.local`, role, ...extra },
+      data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`, role, ...extra },
     });
   return { center, branch, branch2, mkUser };
 };
@@ -132,7 +132,7 @@ try {
   const G2 = await mkGroup('G2', A.branch2, teacher2);
   const mkStudent = (n, extra = {}) =>
     prisma.user.create({
-      data: { centerId: cid, branchId: A.branch.id, fullName: `Talaba ${n} ${rand}`, email: `s${n}.${rand}@itest10.local`, phone: `+9989010${String(1000 + n)}`, role: 'STUDENT', studentStatus: 'ACTIVE', registeredOn: dayOf(-200), ...extra },
+      data: { centerId: cid, branchId: A.branch.id, fullName: `Talaba ${n} ${rand}`, email: `s${n}.${rand}@itest.local`, phone: `+9989010${String(1000 + n)}`, role: 'STUDENT', studentStatus: 'ACTIVE', registeredOn: dayOf(-200), ...extra },
     });
   const S1 = await mkStudent(1);
   const S3 = await mkStudent(3, { branchId: A.branch2.id });
@@ -196,7 +196,7 @@ try {
   const bCourse = await prisma.course.create({ data: { centerId: B.center.id, name: 'Kurs B', monthlyFee: 1 } });
   const bTeacher = await B.mkUser('TEACHER', 1);
   const bGroup = await prisma.group.create({ data: { centerId: B.center.id, branchId: B.branch.id, courseId: bCourse.id, teacherId: bTeacher.id, name: 'GB', daysOfWeek: '1', startTime: '10:00', endTime: '11:00', isActive: true } });
-  const bStudent = await prisma.user.create({ data: { centerId: B.center.id, branchId: B.branch.id, fullName: `B talaba ${rand}`, email: `bs.${rand}@itest10.local`, role: 'STUDENT' } });
+  const bStudent = await prisma.user.create({ data: { centerId: B.center.id, branchId: B.branch.id, fullName: `B talaba ${rand}`, email: `bs.${rand}@itest.local`, role: 'STUDENT' } });
   await prisma.payment.create({ data: { centerId: B.center.id, studentId: bStudent.id, amount: 9_000_000, paidAt: at(dayOf(-2)), forMonth: today.slice(0, 7) } });
 
   const before = await counts();

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 /**
- * Phase 13 — Telegram Mini App (sof mantiq: `@/` va DB yo'q).
+ * Telegram Mini App (sof mantiq: `@/` va DB yo'q).
  * 1) `initData` imzosini Telegram qoidasi bo'yicha tekshirish (bot tokeni bilan HMAC-SHA256);
  * 2) markaz brendingi (nom, rang, logo, salomlashuv, ko'rinadigan modullar, aloqa);
  * 3) rolga qarab modullar ro'yxati.

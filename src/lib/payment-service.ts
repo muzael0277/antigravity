@@ -15,7 +15,7 @@ import {
 /**
  * To'lov amallari: yaratish (bo'lingan to'lov bilan), qaytarish, bekor qilish, o'quvchi qidirish.
  *
- * Qoidalar (docs/EXXO_FINANCE_RULES.md):
+ * Qoidalar (docs/FINANCE_RULES.md):
  * - Hamma yozuv tranzaksiyada; takror yuborish kaliti (payment_request_keys) ikki marta saqlashni oldini oladi.
  * - Qaytarish alohida yozuv (payment_refunds); asl to'lov o'zgarmaydi va o'chirilmaydi. Yig'indi
  *   payments.refunded_amount da shartli UPDATE bilan yuritiladi, shuning uchun bir vaqtdagi ikki qaytarish

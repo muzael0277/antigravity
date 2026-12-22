@@ -63,10 +63,10 @@ async function api(user, method, path, body) {
 }
 
 const mkCenter = async (tag) => {
-  const center = await prisma.center.create({ data: { name: `ITEST16 ${tag} ${rand}`, slug: `itest16-${tag}-${rand}`, phone: '+998901112233', address: 'Toshkent, Test 1' } });
+  const center = await prisma.center.create({ data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}`, phone: '+998901112233', address: 'Toshkent, Test 1' } });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const mkUser = (role, n, extra = {}) =>
-    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest16.local`, role, ...extra } });
+    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`, role, ...extra } });
   return { center, branch, mkUser };
 };
 const A = await mkCenter('a');
@@ -167,7 +167,7 @@ try {
   const idc = await issue(reception, { kind: 'STUDENT_ID_CARD', studentId: s1.id, params: { validUntil: '2027-06-30' } });
   check("ID karta: ID, raqam, QR, 'Amal qiladi'", idc.status === 201 && idc.json.documents[0].html.includes(s1.studentCode) && idc.json.documents[0].html.includes('class="qr"') && idc.json.documents[0].html.includes('2027-06-30') && num(idc, 0) === `ID-${year}-000001`);
   const off = await issue(reception, { kind: 'OFFER', params: {} });
-  check("oferta: markaz nomi va manzili o'rinbosarlari to'ldirildi", off.status === 201 && off.json.documents[0].html.includes(`ITEST16 a ${rand}`) && off.json.documents[0].html.includes('Toshkent, Test 1') && !off.json.documents[0].html.includes('{{') && num(off, 0) === `OFR-${year}-000001`);
+  check("oferta: markaz nomi va manzili o'rinbosarlari to'ldirildi", off.status === 201 && off.json.documents[0].html.includes(`ITEST a ${rand}`) && off.json.documents[0].html.includes('Toshkent, Test 1') && !off.json.documents[0].html.includes('{{') && num(off, 0) === `OFR-${year}-000001`);
   const sheet = await issue(teacher, { kind: 'ATTENDANCE_SHEET', groupId: G1.id, params: { month: '2026-12' } });
   check("davomat varag'i: o'qituvchi o'z guruhi, 31 kun, ikkala o'quvchi", sheet.status === 201 && (sheet.json.documents[0].html.match(/<th class="d">/g) ?? []).length === 31 && sheet.json.documents[0].html.includes('Valiyev Olim Karim') && num(sheet, 0) === `ATT-${year}-000001`, JSON.stringify(sheet.json).slice(0, 150));
   check("davomat varag'i: o'qituvchi boshqa guruhga 404", (await issue(teacher, { kind: 'ATTENDANCE_SHEET', groupId: G2.id, params: {} })).status === 404);

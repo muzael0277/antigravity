@@ -1,7 +1,7 @@
 import { addDays, isYmd } from './group-schedule.ts';
 
 /**
- * Phase 12 — xodim vazifalari (sof mantiq, DB va `@/` yo'q). O'quvchi uy vazifalaridan (Assignment) alohida.
+ * Xodim vazifalari (sof mantiq, DB va `@/` yo'q). O'quvchi uy vazifalaridan (Assignment) alohida.
  * Sanalar Asia/Tashkent bo'yicha YYYY-MM-DD qatori.
  */
 

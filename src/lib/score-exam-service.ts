@@ -12,7 +12,7 @@ import {
 } from './score-exam-core';
 
 /**
- * Phase 11 — ko'p mezonli imtihonlar servisi. Mavjud onlayn testlarga (Assignment/QuizAttempt) tegmaydi.
+ * Ko'p mezonli imtihonlar servisi. Mavjud onlayn testlarga (Assignment/QuizAttempt) tegmaydi.
  * Markaz doim sessiyadan; o'qituvchi faqat o'z guruhlarining imtihonlarini ko'radi va yozadi.
  */
 

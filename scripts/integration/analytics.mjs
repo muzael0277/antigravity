@@ -77,7 +77,7 @@ const tashkentAt = (ymd, hhmm) => new Date(`${ymd}T${hhmm}:00+05:00`).toISOStrin
 
 const mkCenter = async (tag) => {
   const center = await prisma.center.create({
-    data: { name: `ITEST9 ${tag} ${rand}`, slug: `itest9-${tag}-${rand}`, billingStartedAt: new Date('2020-01-01T00:00:00Z') },
+    data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}`, billingStartedAt: new Date('2020-01-01T00:00:00Z') },
   });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const branch2 = await prisma.branch.create({ data: { centerId: center.id, name: 'Filial 2', isMain: false } });
@@ -87,7 +87,7 @@ const mkCenter = async (tag) => {
         centerId: center.id,
         branchId: branch.id,
         fullName: `${role} ${tag} ${n}`,
-        email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest9.local`,
+        email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`,
         role,
         ...extra,
       },
@@ -150,7 +150,7 @@ try {
 
   const mkStudent = (n, extra = {}) =>
     prisma.user.create({
-      data: { centerId: cid, branchId: A.branch.id, fullName: `Talaba ${n} ${rand}`, email: `s${n}.${rand}@itest9.local`, phone: `+99890${String(7000000 + n * 7 + Math.floor(Math.random() * 5)).slice(0, 7)}`, role: 'STUDENT', studentStatus: 'ACTIVE', registeredOn: addDaysYmd(today, -200), ...extra },
+      data: { centerId: cid, branchId: A.branch.id, fullName: `Talaba ${n} ${rand}`, email: `s${n}.${rand}@itest.local`, phone: `+99890${String(7000000 + n * 7 + Math.floor(Math.random() * 5)).slice(0, 7)}`, role: 'STUDENT', studentStatus: 'ACTIVE', registeredOn: addDaysYmd(today, -200), ...extra },
     });
   const S1 = await mkStudent(1); // G1
   await mkStudent(2); // guruhsiz
@@ -180,7 +180,7 @@ try {
   await prisma.charge.create({ data: { centerId: cid, studentId: S1.id, groupId: G1.id, kind: 'MANUAL', periodStart: dayOf(-4), amount: 999_000, status: 'CANCELLED' } });
 
   // Markaz B: katta ma'lumot (A ga kirmasligi kerak)
-  const SB = await prisma.user.create({ data: { centerId: B.center.id, branchId: B.branch.id, fullName: `B talaba ${rand}`, email: `sb.${rand}@itest9.local`, role: 'STUDENT' } });
+  const SB = await prisma.user.create({ data: { centerId: B.center.id, branchId: B.branch.id, fullName: `B talaba ${rand}`, email: `sb.${rand}@itest.local`, role: 'STUDENT' } });
   await prisma.payment.create({ data: { centerId: B.center.id, branchId: B.branch.id, studentId: SB.id, amount: 9_000_000, paidAt: at(dayOf(-2)), forMonth: today.slice(0, 7) } });
   await prisma.lead.create({ data: { centerId: B.center.id, fullName: 'B lid', phone: '+998900000001', status: 'ENROLLED' } });
 

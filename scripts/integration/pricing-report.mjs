@@ -9,7 +9,7 @@
  * Ishga tushirish (test baza bilan, `npm test` ga kirmaydi):
  *   DATABASE_URL=<test baza> JWT_SECRET=<kamida 16 belgi> npx next build
  *   DATABASE_URL=<test baza> JWT_SECRET=<shu> npx next start -p 3999
- *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/phase1-pricing-report.mjs
+ *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/pricing-report.mjs
  */
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';

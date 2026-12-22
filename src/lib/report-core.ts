@@ -1,5 +1,5 @@
 /**
- * Phase 10 — Hisobotlar markazi: sof (bazasiz) qism. `node --test` da ishlaydi.
+ * Hisobotlar markazi: sof (bazasiz) qism. `node --test` da ishlaydi.
  * Hisobotlar ro'yxati, ruxsatlar, filtrlar tahlili, ustun turlari va qator limiti.
  */
 import { resolveRange, type DateRange } from './analytics-core.ts';

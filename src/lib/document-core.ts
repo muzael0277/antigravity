@@ -1,4 +1,4 @@
-// Hujjat generatori — sof qoidalar va HTML quruvchilar (Phase 16). Bazaga/tarmoqqa bog'liq emas.
+// Hujjat generatori — sof qoidalar va HTML quruvchilar. Bazaga/tarmoqqa bog'liq emas.
 // Barcha dinamik qiymatlar `escapeHtml` dan o'tadi. Mavjud chek/kirish kartasi/shartnoma kodiga tegmaydi.
 import { escapeHtml, receiptPaperCss } from './receipt-core.ts';
 import { renderTemplate } from './contract-template.ts';

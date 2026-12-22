@@ -20,7 +20,7 @@ import {
 } from '@/lib/debt-aging';
 
 /**
- * Qarzdorlar CRM (Phase 6): bog'lanish holati, mas'ul menejer, sanalar, to'liq tarix, qarz yoshi va eski qarz tafsiloti.
+ * Qarzdorlar CRM: bog'lanish holati, mas'ul menejer, sanalar, to'liq tarix, qarz yoshi va eski qarz tafsiloti.
  * Balans formulasi o'zgarmagan (`getBalances`); bu yerda faqat qoldiq qaysi hisoblarga tegishli ekani va bog'lanish ma'lumoti.
  */
 

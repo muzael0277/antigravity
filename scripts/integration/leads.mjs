@@ -9,7 +9,7 @@
  * Ishga tushirish (`npm test` ga kirmaydi):
  *   DATABASE_URL=<test baza> JWT_SECRET=<kamida 16 belgi> npx next build
  *   DATABASE_URL=<test baza> JWT_SECRET=<shu> npx next start -p 3999
- *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/phase7-leads.mjs
+ *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/leads.mjs
  */
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';
@@ -77,7 +77,7 @@ const phone = () => `+99893${String((Date.now() % 10_000_000) + phoneSeq++).padS
 
 
 const mk = async (tag) => {
-  const center = await prisma.center.create({ data: { name: `ITEST7 ${tag} ${rand}`, slug: `itest7-${tag}-${rand}` } });
+  const center = await prisma.center.create({ data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}` } });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const user = (role, n) =>
     prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`, role } });

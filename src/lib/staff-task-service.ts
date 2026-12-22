@@ -13,7 +13,7 @@ import {
 } from './staff-task-core';
 
 /**
- * Phase 12 — xodim vazifalari servisi. Markaz doim sessiyadan. Ko'rinish:
+ * Xodim vazifalari servisi. Markaz doim sessiyadan. Ko'rinish:
  * `manage` (kpi:manage) — markazdagi hamma vazifa; boshqalar — o'ziga tayinlangan, o'zi yaratgan yoki ishtirokchi bo'lgani.
  */
 export interface TaskActor {

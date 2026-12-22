@@ -8,7 +8,7 @@ import {
 } from './gamify-core';
 
 /**
- * Phase 14 — ball, tanga, nishon va sovg'alar servisi.
+ * Ball, tanga, nishon va sovg'alar servisi.
  * Balans = yozuvlar yig'indisi. Har o'zgarish bitta tranzaksiyada va o'quvchi bo'yicha advisory-lock ostida:
  * manfiy balans va ikki marta sarflash (parallel so'rov) yo'q.
  */

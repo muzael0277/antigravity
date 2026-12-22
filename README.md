@@ -1,4 +1,4 @@
-# LXCRM — o'quv markazlari uchun CRM + LMS platformasi
+# EXXO CRM — o'quv markazlari uchun CRM + LMS platformasi
 
 Bir nechta o'quv markazi bitta platformada ishlaydi (multi-tenant). Har bir markaz
 ma'lumotlari `center_id` bo'yicha to'liq ajratilgan.
@@ -15,7 +15,7 @@ ma'lumotlari `center_id` bo'yicha to'liq ajratilgan.
 - **Uy vazifalari va onlayn testlar** (Excel'dan savol import, avtomatik tekshirish)
 - **O'quvchi va ota-ona kabineti**
 - **Excel** — eksport va ommaviy import (o'quvchilar, o'qituvchilar, ota-onalar, lidlar)
-- **LXCRM AI** — Gemini asosidagi yordamchi (test va buyruq tayyorlaydi)
+- **EXXO CRM AI** — Gemini asosidagi yordamchi (test va buyruq tayyorlaydi)
 - **Google va Telegram orqali kirish / ro'yxatdan o'tish**
 - **Telegram bot** — davomat, to'lov va vazifalarni ko'rish; darsga kelmaganlik, to'lov,
   parolni tiklash va yangi buyruq haqida avtomatik xabarlar
@@ -63,7 +63,7 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `APP_URL` | yo'q | Saytning to'liq manzili (masalan `https://lxcrm.vercel.app`) |
 | `RESEND_API_KEY` | yo'q | Parolni tiklash xatlarini Resend orqali yuborish |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` | yo'q | Parolni tiklash xatlarini standart SMTP orqali yuborish |
-| `EMAIL_FROM` | yo'q | Yuboruvchi manzil (masalan `LXCRM <noreply@markaz.uz>`) |
+| `EMAIL_FROM` | yo'q | Yuboruvchi manzil (masalan `EXXO CRM <noreply@markaz.uz>`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yo'q | Google orqali kirish (hozircha o'chiq) |
 | `GOOGLE_SIGNIN_ENABLED`, `NEXT_PUBLIC_GOOGLE_SIGNIN` | yo'q | `1` bo'lsa Google orqali kirish qayta yoqiladi |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | ha (kirish uchun) | Platforma boti — Telegram orqali kirish va ro'yxatdan o'tish (asosiy usul) |

@@ -51,4 +51,4 @@ Majburiy: `fullName` (yoki `name`), `phone`. Qolgani ixtiyoriy. `customFields`: 
 `/f/<manzil>` — kirish talab qilinmaydi. Sozlanadi: sarlavha, tavsif, standart maydonlar (kurs, filial, qulay vaqt, izoh: ko'rsatilmaydi/ixtiyoriy/majburiy), 8 tagacha maxsus maydon (matn/son/ro'yxat), manba, filial, rahmat matni. UTM va referrer havoladan avtomatik olinadi: `https://crm.exxo.uz/f/<manzil>?utm_source=instagram&utm_campaign=yoz2026`. Himoya: IP + forma bo'yicha 10 daqiqada 8 yuborish, ko'rinmas bot tuzog'i maydoni, takror yuborilganda bir xil javob (telefon mavjudligi oshkor qilinmaydi).
 
 ## Ijtimoiy tarmoqlar
-Telegram/Instagram/Facebook AI agenti (mavjud) lid yaratmaydi va bu bosqichda o'zgartirilmagan. Ulardan lid olish uchun manba sifatida shu API'ni (masalan, bot yoki Zapier orqali) ishlating.
+Telegram/Instagram/Facebook AI agenti (mavjud) lid yaratmaydi. Ulardan lid olish uchun manba sifatida shu API'ni (masalan, bot yoki Zapier orqali) ishlating.

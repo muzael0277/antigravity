@@ -1,5 +1,5 @@
 /**
- * Phase 9 — Tahlil markazi: sof qoidalar (bazaga murojaat yo'q, `@/` importlari yo'q).
+ * Tahlil markazi: sof qoidalar (bazaga murojaat yo'q, `@/` importlari yo'q).
  *
  * - Davr tanlash va taqqoslash davri (Asia/Tashkent kunlari, YYYY-MM-DD).
  * - Metrikalar reyestri: har bir ko'rsatkichning aniq ta'rifi (o'zbekcha), turi va yo'nalishi.

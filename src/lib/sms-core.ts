@@ -14,7 +14,6 @@ export { formatMoney };
 
 export const MESSAGE_EVENTS = [
   'PAYMENT', 'GROUP_ADD', 'DEBT', 'ABSENT', 'BIRTHDAY',
-  // Phase 18
   'REGISTRATION', 'TRIAL_REMINDER', 'LATE', 'UPCOMING_PAYMENT', 'SUBSCRIPTION_EXPIRY', 'EXAM_RESULT', 'NEW_HOMEWORK', 'SCHEDULE_CHANGE',
 ] as const;
 export type MessageEvent = (typeof MESSAGE_EVENTS)[number];

@@ -15,7 +15,7 @@ import {
 } from './report-core';
 
 /**
- * Phase 10 — Hisobotlar markazi servisi. Faqat O'QIYDI (jadval, hisob, yozuv yo'q).
+ * Hisobotlar markazi servisi. Faqat O'QIYDI (jadval, hisob, yozuv yo'q).
  * Markaz doim sessiyadan; filial/kurs/guruh/o'qituvchi/menejer id'lari chaqiruvchi tomonidan
  * markazga tegishliligi tekshirilgan bo'ladi (route.ts), shunga qaramay har so'rovda `centerId` bilan cheklanadi.
  */

@@ -327,7 +327,7 @@ export async function estimateRule(centerId: string, rule: Rule, ymd: string = t
 }
 
 // ---------------------------------------------------------------------------
-// Jim soatlar, qayta urinish (Phase 18)
+// Jim soatlar, qayta urinish
 // ---------------------------------------------------------------------------
 
 async function quietWindow(centerId: string) {
@@ -985,7 +985,7 @@ export async function deliverBatch(centerId: string, batchId: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Qarz eslatmalari (Qarzdorlar CRM, Phase 6)
+// Qarz eslatmalari (Qarzdorlar CRM)
 // ---------------------------------------------------------------------------
 
 export interface DebtReminderResult {

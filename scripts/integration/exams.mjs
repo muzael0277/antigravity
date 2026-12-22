@@ -64,10 +64,10 @@ async function api(user, method, path, body) {
 
 const today = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 10);
 const mkCenter = async (tag) => {
-  const center = await prisma.center.create({ data: { name: `ITEST11 ${tag} ${rand}`, slug: `itest11-${tag}-${rand}` } });
+  const center = await prisma.center.create({ data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}` } });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const mkUser = (role, n, extra = {}) =>
-    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest11.local`, role, ...extra } });
+    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`, role, ...extra } });
   return { center, branch, mkUser };
 };
 const A = await mkCenter('a');
@@ -102,14 +102,14 @@ try {
   const G1 = await mkGroup('G1', teacher1);
   const G2 = await mkGroup('G2', teacher2);
   const mkStudent = (n, extra = {}) =>
-    prisma.user.create({ data: { centerId: cid, branchId: A.branch.id, fullName: `Talaba ${n} ${rand}`, email: `s${n}.${rand}@itest11.local`, role: 'STUDENT', studentStatus: 'ACTIVE', studentCode: `X${rand}${n}`, ...extra } });
+    prisma.user.create({ data: { centerId: cid, branchId: A.branch.id, fullName: `Talaba ${n} ${rand}`, email: `s${n}.${rand}@itest.local`, role: 'STUDENT', studentStatus: 'ACTIVE', studentCode: `X${rand}${n}`, ...extra } });
   const S1 = await mkStudent(1);
   const S2 = await mkStudent(2);
   const S3 = await mkStudent(3);
   const S4 = await mkStudent(4); // G2
   await prisma.groupStudent.createMany({ data: [S1, S2, S3].map((s) => ({ centerId: cid, groupId: G1.id, studentId: s.id })).concat([{ centerId: cid, groupId: G2.id, studentId: S4.id }]) });
   const studentUser = S1;
-  const bStudent = await prisma.user.create({ data: { centerId: B.center.id, branchId: B.branch.id, fullName: `B talaba ${rand}`, email: `bs.${rand}@itest11.local`, role: 'STUDENT' } });
+  const bStudent = await prisma.user.create({ data: { centerId: B.center.id, branchId: B.branch.id, fullName: `B talaba ${rand}`, email: `bs.${rand}@itest.local`, role: 'STUDENT' } });
 
   const before = await counts();
   const criteria = [

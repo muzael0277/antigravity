@@ -62,10 +62,10 @@ async function api(user, method, path, body) {
 }
 
 const mkCenter = async (tag) => {
-  const center = await prisma.center.create({ data: { name: `ITEST12 ${tag} ${rand}`, slug: `itest12-${tag}-${rand}` } });
+  const center = await prisma.center.create({ data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}` } });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const mkUser = (role, n, extra = {}) =>
-    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest12.local`, role, ...extra } });
+    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`, role, ...extra } });
   return { center, branch, mkUser };
 };
 const A = await mkCenter('a');

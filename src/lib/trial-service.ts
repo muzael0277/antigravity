@@ -1,5 +1,5 @@
 /**
- * Phase 8 — "Sinov darslari" (Trial Lessons) Prisma servisi.
+ * "Sinov darslari" (Trial Lessons) Prisma servisi.
  *
  * Arxitektura qarori (yagona haqiqat manbai va orqaga moslik):
  * - `trial_lessons` — sinov darslarining asosiy haqiqat manbai (bir lidga bir nechta sinov, davomat natijasi,
@@ -380,7 +380,7 @@ export async function syncTrialsFromLegacyLeadPatch(params: {
 }
 
 // ---------------------------------------------------------------------------
-// Phase 4 jadval/sig'im ogohlantirishlari
+// Jadval/sig'im ogohlantirishlari
 // ---------------------------------------------------------------------------
 
 export async function computeTrialWarnings(params: {
@@ -1286,7 +1286,7 @@ async function enrollIntoGroupWithoutBillingTx(tx: Tx, centerId: string, groupId
     const cnt = await tx.groupStudent.count({ where: { groupId } });
     if (cnt >= g.capacity) throw new Error('GROUP_FULL');
   }
-  // Ataylab Charge/Payment yozilmaydi (Phase 1–6 moliya qoidalari buzilmaydi)
+  // Ataylab Charge/Payment yozilmaydi (moliya qoidalari buzilmaydi)
   await tx.groupStudent.create({
     data: { centerId, groupId, studentId },
   });

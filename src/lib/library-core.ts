@@ -1,4 +1,4 @@
-// Kutubxona — sof qoidalar (Phase 15). Bazaga/tarmoqqa bog'liq emas.
+// Kutubxona — sof qoidalar. Bazaga/tarmoqqa bog'liq emas.
 
 export interface LibraryConfig { loanDays: number; maxLoansPerStudent: number }
 export const DEFAULT_LIBRARY: LibraryConfig = { loanDays: 14, maxLoansPerStudent: 3 };

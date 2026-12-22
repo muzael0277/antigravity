@@ -1,5 +1,5 @@
 /**
- * Kengaytirilgan hisoblash (Phase 5) uchun SOF funksiyalar (bazaga murojaat yo'q, `@/` importlari yo'q).
+ * Kengaytirilgan hisoblash uchun SOF funksiyalar (bazaga murojaat yo'q, `@/` importlari yo'q).
  *
  * - Hisoblash davrlari: kalendar oy (mavjud, o'zgarmagan), bir necha oy, chorak, yil, har 30 kun, maxsus oraliq (kun).
  * - Davr oynalari (window) o'quvchining guruhga qo'shilgan sanasidan boshlanadi; oylik davrlarda "hisoblash kuni"

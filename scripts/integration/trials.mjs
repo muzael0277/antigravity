@@ -4,7 +4,7 @@
  * Qamrov:
  * - 401/403/404 va rol huquqlari (ADMIN, MANAGER, MARKETER, TEACHER, ACCOUNTANT + o'qituvchi doirasi);
  * - markazlararo izolyatsiya (sinov, guruh, o'qituvchi, lid, filial, mas'ul);
- * - yozish, o'tmish sanasi cheklovi (+ admin allowPast istisnosi), Phase 4 sig'im/jadval ogohlantirishlari, tahrirlash, bekor qilish;
+ * - yozish, o'tmish sanasi cheklovi (+ admin allowPast istisnosi), sig'im/jadval ogohlantirishlari, tahrirlash, bekor qilish;
  * - davomat natijasi (ATTENDED / ABSENT + izoh), LessonSession bog'lanishi, konversiyagacha User/Attendance yaratilmasligi, tarix (TRIAL_RESULT);
  * - 7 ta tab (Kelgusi, Bugun, Tugagan, Qatnashgan, Kelmagan, O'quvchiga aylangan, Rad etilgan) va hisoblagichlar mosligi;
  * - Asia/Tashkent (UTC+5) kun chegarasi (18:55Z = bugun 23:55 vs 19:10Z = ertaga 00:10);
@@ -88,7 +88,7 @@ const phone = () => `+99894${String(((Date.now() + 300_000) % 8_000_000) + phone
 
 const mkCenter = async (tag) => {
   const center = await prisma.center.create({
-    data: { name: `ITEST8 ${tag} ${rand}`, slug: `itest8-${tag}-${rand}` },
+    data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}` },
   });
   const branch = await prisma.branch.create({
     data: { centerId: center.id, name: 'Asosiy', isMain: true },
@@ -102,7 +102,7 @@ const mkCenter = async (tag) => {
         centerId: center.id,
         branchId: branch.id,
         fullName: `${role} ${tag} ${n}`,
-        email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest8.local`,
+        email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`,
         phone: ph,
         role,
       },
@@ -263,7 +263,7 @@ try {
   check("mavjud bo'lmagan sinov PATCH — 404", (await api(admin, 'PATCH', '/api/trials/yoq-sinov-id', { resultNote: 'x' })).status === 404);
   check("mavjud bo'lmagan sinov convert — 404", (await api(admin, 'POST', '/api/trials/yoq-sinov-id/convert')).status === 404);
 
-  // ------------------------------------------------------------ 2. Yozish, o'tmish cheklovi va Phase 4 ogohlantirishlari
+  // ------------------------------------------------------------ 2. Yozish, o'tmish cheklovi va ogohlantirishlar
   const today = tashkentYmd();
   const tomorrow = addDaysYmd(today, 1);
   const afterTomorrow = addDaysYmd(today, 2);
@@ -325,14 +325,14 @@ try {
     JSON.stringify(lead1After)
   );
 
-  // Phase 4 ogohlantirishlari: to'lgan guruh (1/1) va band o'qituvchi (14:00 da IELTS-Open darsi bor!)
+  // Ogohlantirishlar: to'lgan guruh (1/1) va band o'qituvchi (14:00 da IELTS-Open darsi bor!)
   const warnPreview = await api(
     manager,
     'GET',
     `/api/trials/warnings?scheduledAt=${encodeURIComponent(tashkentAt(tomorrow, '14:30'))}&groupId=${groupFull.id}&teacherId=${teacher1.id}`
   );
   check(
-    "Phase 4 ogohlantirishi: to'lgan guruh (1/1) va band o'qituvchi aniqlandi",
+    "Ogohlantirish: to'lgan guruh (1/1) va band o'qituvchi aniqlandi",
     warnPreview.status === 200 &&
       warnPreview.json.warnings.some((w) => w.includes("to'lgan (1/1)")) &&
       warnPreview.json.warnings.some((w) => w.includes('IELTS-Open')),

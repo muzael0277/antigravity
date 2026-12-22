@@ -125,7 +125,6 @@ test('auditoriya tekshiruvi', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Phase 18
 // ---------------------------------------------------------------------------
 import {
   DAILY_EVENTS, DEFAULT_TEXTS as DT18, EVENT_HINTS as EH18, EVENT_LABELS as EL18, MAX_RETRY_ATTEMPTS, MESSAGE_EVENTS as ME18,

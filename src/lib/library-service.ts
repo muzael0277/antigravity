@@ -8,7 +8,7 @@ import {
 } from './library-core';
 
 /**
- * Phase 15 — kutubxona servisi. Nusxa ikki marta berilmaydi: berish nusxa bo'yicha advisory-lock ostida
+ * Kutubxona servisi. Nusxa ikki marta berilmaydi: berish nusxa bo'yicha advisory-lock ostida
  * tranzaksiyada, `updateMany where status = AVAILABLE` bilan (count=1 bo'lsagina qarz yoziladi).
  */
 type Tx = Prisma.TransactionClient;

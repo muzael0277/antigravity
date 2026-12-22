@@ -1,5 +1,5 @@
 /**
- * Phase 11 — Ko'p mezonli (oflayn) imtihonlar: sof mantiq, bazasiz. Testlar: score-exam-core.test.ts.
+ * Ko'p mezonli (oflayn) imtihonlar: sof mantiq, bazasiz. Testlar: score-exam-core.test.ts.
  *
  * Mavjud onlayn avto-baholanadigan testlar (`exam.ts`, `quiz.ts`) va uy vazifalari bu modulga bog'liq emas.
  * Imtihon mezonlardan iborat (masalan IELTS: Listening/Reading/Writing/Speaking), har mezonda maksimal ball va vazn bor.

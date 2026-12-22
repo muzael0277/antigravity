@@ -1,5 +1,5 @@
 /**
- * Phase 14 — o'yinlashtirish (sof mantiq, DB va `@/` yo'q): ball → tanga almashtirish, reyting,
+ * O'yinlashtirish (sof mantiq, DB va `@/` yo'q): ball → tanga almashtirish, reyting,
  * nishonlar, sovg'a validatsiyasi va so'rov holatlari. Barcha pul-o'xshash qiymatlar butun son.
  */
 

@@ -11,7 +11,7 @@
  * Ishga tushirish (`npm test` ga kirmaydi):
  *   DATABASE_URL=<test baza> JWT_SECRET=<kamida 16 belgi> npx next build
  *   DATABASE_URL=<test baza> JWT_SECRET=<shu> CRON_SECRET=itest-cron npx next start -p 3999
- *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/phase5-billing.mjs
+ *   DATABASE_URL=<test baza> JWT_SECRET=<shu> NO_PROXY=127.0.0.1 node scripts/integration/billing.mjs
  */
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';
@@ -88,7 +88,7 @@ async function seed() {
   await prisma.rateLimitBucket.deleteMany({ where: { key: { startsWith: 'login:ip:' } } });
   const mk = async (tag) => {
     const center = await prisma.center.create({
-      data: { name: `ITEST5 ${tag} ${rand}`, slug: `itest5-${tag}-${rand}`, billingStartedAt: dayStart(addDays(TODAY, -100)) },
+      data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}`, billingStartedAt: dayStart(addDays(TODAY, -100)) },
     });
     const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
     const user = (role, n, extra = {}) =>
@@ -387,7 +387,7 @@ try {
   // ---------------------------------------------------------------- 8. Bayram qoidasi
   const holDate = addDays(TODAY, 40);
   const hol = await api(admin, 'POST', '/api/holidays', { date: holDate, name: 'Test bayram' });
-  check('bayram yaratildi (Phase 4 API)', hol.status === 201, JSON.stringify(hol.json));
+  check('bayram yaratildi (API)', hol.status === 201, JSON.stringify(hol.json));
   const cH = await course({ tag: 'H', cols: { billingCycle: 'MULTI_MONTH', cycleLength: 1, billingDay } });
   const gH = await group(cH, 'Bayram');
   await enroll(gH, S.s[3], joinB);

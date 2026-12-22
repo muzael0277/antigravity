@@ -1,6 +1,6 @@
 # EXXO CRM — moliya qoidalari
 
-Bu hujjat mavjud, ishlayotgan moliya modelini (kodga ko'ra) va yangi bosqichlarda saqlanishi shart bo'lgan invariantlarni belgilaydi.
+Bu hujjat mavjud, ishlayotgan moliya modelini (kodga ko'ra) va o'zgarishlarda saqlanishi shart bo'lgan invariantlarni belgilaydi.
 Manba kod: `src/lib/billing.ts` (sof), `src/lib/billing-service.ts` (DB), `src/app/api/finance/route.ts`.
 
 ## 1. Asosiy invariantlar
@@ -39,7 +39,7 @@ manfiy balans = qarzdor
 - Narx o'zgarishi faqat **keyingi** hisoblarga ta'sir qiladi; mavjud `Charge` surati (`unitPrice`, `unitCount`, `amount`) o'zgarmaydi.
 - Guruh narxi kurs narxidan keskin farq qilsa (ayniqsa 1000 marta kichik), tizim **ogohlantiradi**, lekin narxni o'zi o'zgartirmaydi.
 
-### 3a. Narx xavfsizligi va tarixi (Phase 1)
+### 3a. Narx xavfsizligi va tarixi
 
 Manba kod: `src/lib/pricing-rules.ts` (sof, testlangan), `src/lib/price-guard.ts`, `src/lib/price-history.ts`.
 Forma va server **bir xil funksiyalarni** chaqiradi (`checkPrice`, `groupPriceWarnings`, `coursePriceWarnings`, `personalPriceWarning`).
@@ -80,9 +80,9 @@ Avtomatik hisoblash faqat `BILLING_AUTO_CHARGE=1` da; qo'lda "Muddati kelganlarn
 ## 5. Qaytarishlar
 
 - **Hisobdan qaytarish** (`ChargeRefund`): muzlatish yoki guruhdan chiqish. "Reconcile" usuli: kerakli jami hisoblanadi, farqi yangi yozuv sifatida qo'shiladi (manfiy yozuv = oldingi qaytarishni bekor qilish). Qator `FOR UPDATE` bilan qulflanadi.
-- **To'lovni qaytarish**: pul talabaga qaytariladi. Phase 2 dan har bir qaytarish alohida `PaymentRefund` yozuvi va alohida chek; `Payment.refundedAmount` yig'indi sifatida saqlanadi, shu sababli balans formulasi o'zgarmaydi. Batafsil: §5a.
+- **To'lovni qaytarish**: pul talabaga qaytariladi. Har bir qaytarish alohida `PaymentRefund` yozuvi va alohida chek; `Payment.refundedAmount` yig'indi sifatida saqlanadi, shu sababli balans formulasi o'zgarmaydi. Batafsil: §5a.
 
-### 5a. To'lovlar: usul, maqsad, bo'lib to'lash, takrordan himoya, qaytarish, bekor qilish (Phase 2)
+### 5a. To'lovlar: usul, maqsad, bo'lib to'lash, takrordan himoya, qaytarish, bekor qilish
 
 Manba kod: `src/lib/payment-methods.ts` (katalog), `src/lib/payment-rules.ts` (sof qoidalar, testlangan), `src/lib/payment-service.ts` (DB va tranzaksiyalar), `src/lib/receipts.ts` (cheklar). To'lov oynasi va server bir xil qoidalarni chaqiradi (`normalizeLines`, `discountReasonFor`, `checkRefund`, `cleanReason`).
 
@@ -117,7 +117,7 @@ UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_l
 ```
 (ma'no yo'qoladi: "Uzum"/maxsus usul o'rniga `TRANSFER`, nom `method_label` da qoladi). Eski commit'ni qayta build qilish (`prisma db push`) yangi ustun va jadvallarni tashlashga urinadi va ma'lumot bo'lsa rad etadi, shuning uchun tez qaytarishda Vercel'ning oldingi deploy'iga qaytish ishlatiladi (qayta build yo'q).
 
-### 5b. A'zolikni davom ettirish va o'quvchi amallari (Phase 3)
+### 5b. A'zolikni davom ettirish va o'quvchi amallari
 
 **Davom ettirish (`resumeFreeze`).** `POST /api/students/{id}/billing`, `action: "resumeFreeze"`, `freezeId`, `date?` (standart bugun; ruxsat `finance: tahrirlash`). Muzlatish `date` dan oldingi kunda tugaydi (`toDate = date − 1`), o'tgan muzlatilgan kunlar muzlatilgan holda qoladi. `date <= fromDate` bo'lsa muzlatish butunlay bekor qilinadi (`cancelFreeze` bilan bir xil natija). `date > toDate` bo'lsa 409 (allaqachon tugagan), bekor qilingan muzlatish 404. Hisoblar mavjud deklarativ `reconcileCharge` bilan qayta hisoblanadi: joriy faol muzlatishlardan kerakli qaytarish chiqariladi va faqat farq yoziladi (idempotent), shuning uchun muzlatish yaratib bekor qilsangiz balans avvalgi holatiga teng bo'ladi (integratsiya testida tekshirilgan). Tarix qayta yozilmaydi: tuzatishlar yangi `ChargeRefund` yozuvlari.
 
@@ -127,21 +127,21 @@ UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_l
 
 **Qidiruv.** `searchPaymentStudents`: telefon bo'yicha qidiruv faqat so'rovda kamida 3 ta raqam bo'lsa yoki so'rov butunlay raqamdan iborat bo'lsa ishlaydi (ismdagi bitta raqam telefon raqamlariga tasodifan mos kelmasin).
 
-### 5c. Guruh jadvali, bitirish va hisoblash (Phase 4)
+### 5c. Guruh jadvali, bitirish va hisoblash
 
 - Hisoblash dars kunlarini `Group.daysOfWeek` (hosila xulosa) dan oladi; yangi `scheduleJson` o'zgarganda xulosa avtomatik yangilanadi, shuning uchun hisoblash mantig'i o'zgarmagan.
 - **Bitirilgan guruh** (`academicStatus = GRADUATED`) `isActive = false` bo'ladi: yangi hisob-kitob yozilmaydi. Mavjud hisoblar, to'lovlar va balans o'zgarmaydi; o'quvchilar guruhda qoladi (tarix saqlanadi). Qayta faollashtirish hisoblashni yana yoqadi.
 - Dars istisnolari (bekor, ko'chirish, bayram) hisoblashga ta'sir qilmaydi: hisob-kitob kalendar oy/dars soni qoidalari bilan, istisnolar faqat jadval va to'qnashuvlar uchun.
 - Guruhga qo'shish va ko'chirishdagi yangi tekshiruvlar (sig'im, yakunlangan guruh, o'quvchi to'qnashuvi) hisob-kitobdan oldin ishlaydi va rad etilsa hech qanday moliyaviy yozuv yaratilmaydi.
 
-### 5d. Hisoblash davrlari, siyosat va fon ishlari (Phase 5)
+### 5d. Hisoblash davrlari, siyosat va fon ishlari
 
 - **Davr turlari** (`billing-cycles.ts`): `MONTH` (kalendar oy, standart: eski mantiq o'zgarmagan), `MULTI_MONTH` (1–24 oy), `QUARTER` (3 oy), `YEAR` (12 oy), `DAYS_30`, `CUSTOM_DAYS` (1–366 kun). Davr kursda yoki guruhda belgilanadi; guruhdagisi kursnikini bosadi; bo'sh = meros (kursda: kalendar oy). **Narx — bitta hisoblash davri uchun** (chorak tanlansa, kurs narxi 3 oy uchun). Davrlar faqat oylik narxli (`MONTHLY`) kurslar uchun; darsbay va paket turlari o'z qoidalari bilan ishlaydi.
 - **Oynalar:** davr o'quvchining guruhga qo'shilgan kunidan boshlanadi (`joinedAt`), keyingisi oldingisining ertasidan. Oylik davrlarda ixtiyoriy **hisoblash kuni** (1–28) berilsa, qo'shilgan kundan birinchi hisoblash kunigacha qisqa "birinchi davr" (stub) hosil bo'ladi, keyin oynalar hisoblash kunidan boshlanadi.
 - **Birinchi (to'liq bo'lmagan) davr** — markaz siyosati `firstPeriod`: `PRORATE` (dars kunlariga mutanosib, 1000 so'mga yaxlitlanadi — standart, avvalgi xatti-harakat), `FULL` (to'liq narx), `FREE` (hisoblanmaydi). Kalendar oyning birinchi qisman oyiga ham shu qoida qo'llanadi.
 - **Bayram qoidasi** `holidayRule`: `BILL` (standart) — bayram kuni ham dars kuni; `SKIP` — bayram kunlari dars kunlaridan chiqariladi (mutanosib hisob va muzlatish/chiqish qaytarishida).
 - **Uzrli kelmaslik:** `Attendance.excused` (faqat "Kelmadi" holatida). Siyosat `excusedBilled = false` (standart): uzrli kelmagan dars darsbay/paketda hisoblanmaydi va paket darsi sifatida sarflanmaydi (markaz "kelmaganlar ham hisoblansin" ni yoqqan bo'lsa ham). `true` bo'lsa uzrsiz kelmaslik kabi.
-- **Imtiyozli kunlar** `graceDays` (0–60): to'lov muddati = davr boshi + imtiyozli kunlar. Phase 6 dan boshlab qarz yoshida ham hisobga olinadi (§5e); balans formulasi o'zgarmagan.
+- **Imtiyozli kunlar** `graceDays` (0–60): to'lov muddati = davr boshi + imtiyozli kunlar. Keyinchalik qarz yoshida ham hisobga olinadi (§5e); balans formulasi o'zgarmagan.
 - **Siyosat o'zgarsa:** yangi qiymat faqat keyin yoziladigan hisoblarga (va keyingi muzlatish/chiqish qaytarishlarini qayta hisoblashga) ta'sir qiladi; yozilgan hisoblar o'zgarmaydi. O'zgarish jurnalga yoziladi.
 - **Hisob turi `PERIOD`:** `period` = oyna boshi (YYYY-MM-DD), `uniqueKey = C:<enrollmentId>:<boshlanish>`; qaytarish (muzlatish, guruhdan chiqish) `MONTHLY` bilan bir xil qoidalar bilan ishlaydi. Orqaga qarab ko'pi bilan 62 kunlik davrlar yoziladi.
 - **Ikki marta hisoblamaslik (davr turini almashtirganda):** yangi davr oynasi mavjud FAOL `MONTHLY`/`PERIOD` hisob bilan kesishsa, o'sha oyna/oy yozilmaydi. Natijada almashtirish chegarasida kichik hisoblanmagan oraliq qolishi mumkin (qo'lda hisob qo'shish mumkin), lekin hech qachon ikki marta hisoblanmaydi.
@@ -150,7 +150,7 @@ UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_l
 - **Fon ishlari** (`job_runs`, `runJob`): ish nomi, boshlanish/tugash, davomiylik, holat (`RUNNING`/`SUCCESS`/`PARTIAL`/`FAILED`), qayta ishlangan va xato yozuvlar soni, xato tafsiloti (ko'pi bilan 20), ishga tushirgan (`CRON`/`MANUAL`/`RETRY`), `retryOfId`. Kunlik cron (`billing.charges`, `messages.auto`, `content.publish`) va qo'lda ishga tushirish yoziladi. Qayta urinish: hisoblash va avtomatik xabarlar uchun (idempotent bo'lgani uchun xavfsiz), faqat `FAILED`/`PARTIAL` ishlarda, markaz doirasida, tegishli huquq bilan (`finance create` / `messages create`). Yozuvlar faqat qo'shiladi.
 - **Avtomatik hisoblash** (cron, guruhga qo'shilish, davomat) avvalgidek faqat `BILLING_AUTO_CHARGE=1` bo'lganda; qo'lda tugma har doim ishlaydi.
 
-### 5e. Qarzdorlar CRM: qarz yoshi, bog'lanish tarixi, eslatmalar (Phase 6)
+### 5e. Qarzdorlar CRM: qarz yoshi, bog'lanish tarixi, eslatmalar
 
 - **Balans va qarz o'zgarmagan:** qarz = −balans (§2). CRM balansni, hisoblarni va to'lovlarni **hech qachon** o'zgartirmaydi: bog'lanish, mas'ul, va'da va eslatma faqat `debtor_notes`, `debtor_contacts` va `message_logs` ga yozadi. Qisman to'lov yoki "hal qilindi" holatni avtomatik o'zgartirmaydi (faqat "qisman to'langan" belgisi ko'rinadi: bog'lanishdan keyin kelgan TUITION to'lovi bo'lsa).
 - **Qarz yoshi:** qoldiq (−balans) FAOL hisoblarning **eng eskisidan boshlab** to'langan deb yopiladi (FIFO): to'lov avval eng eski hisobni yopadi, oxirgi hisobning bir qismi qolishi mumkin. Hisob qiymati = summa − qaytarishlar. Hisobning to'lov muddati = davr boshi (`periodStart`; bo'lmasa `period`, bo'lmasa yaratilgan sana) + `graceDays` (§5d). Qarz yoshi = eng eski to'lanmagan qismning muddatidan o'tgan kunlar; muddati kelmagan qism 0 kun ("Muddati kelmagan").
@@ -160,7 +160,7 @@ UPDATE payment_refunds SET method = 'TRANSFER', method_label = COALESCE(method_l
 - **Ommaviy eslatma:** `POST /api/finance/debtors/remind` ikki bosqichli (`dryRun` hisob-kitob → `confirm` + `expectedCount`; son o'zgargan bo'lsa 409). Faqat haqiqiy qarzdorlarga; aloqa ma'lumoti (telefon/Telegram) yo'qlar o'tkazib yuboriladi. Huquq: qarzdorlarni tahrirlash VA xabar yuborish. **Takror himoyasi (ikki qatlam):** (1) "yaqinda yuborilgan" muddati (`cooldownDays`, 0–30, standart 3): shu muddatda DEBT xabari yaratilgan o'quvchi o'tkazib yuboriladi (avtomatik DEBT qoidasi bilan umumiy); (2) kun + o'quvchi + qabul qiluvchi + kanal bo'yicha takrorlanmas kalit (`dedupeKey`): cooldown 0 bo'lsa ham shu kuni ikkinchi xabar yaratilmaydi. Yuborish mavjud infratuzilma orqali (`deliverLogs`, SMS sinov rejimi saqlanadi). Natijada har o'quvchiga "eslatma" yozuvi bog'lanish tarixiga tushadi.
 - **Cheklov:** takror kaliti kunlik bo'lgani uchun muvaffaqiyatsiz (`FAILED`) xabarni shu kuni qayta yuborib bo'lmaydi (cooldown ham FAILED ni hisobga olmaydi, lekin kalit bandligicha qoladi): ertasi kuni yoki qo'lda xabar yuboring.
 
-## 6. Hisobotlar: kassa va hisoblangan foyda (Phase 1)
+## 6. Hisobotlar: kassa va hisoblangan foyda
 
 Ikkalasi alohida ko'rsatiladi va hech qachon aralashtirilmaydi.
 
@@ -200,11 +200,11 @@ Tenglik buzilsa, hisobot FAIL beradi (dasturiy xato belgisi).
 - hisob boshlanishidan oldingi to'lov kassada ko'rinadi, balansga kirmaydi (alohida tekshiruvda sanaladi);
 - oylik ish haqi hisoblangan xarajatda `salaryMonth` oyi bo'yicha, kassada to'langan kuni bo'yicha.
 
-**Qaytarishlar haqida cheklov.** Phase 2 dan keyingi qaytarishlar `PaymentRefund` sifatida aniq sanasi bilan hisobga olinadi. Phase 2 dan oldingi qaytarishlar to'lov darajasida yig'indi sifatida va oxirgi qaytarish sanasi bilan saqlangan, shuning uchun bir to'lovdan bir necha oyda qaytarilgan bo'lsa, eski qismning kassadagi sanasi taxminiy qoladi (`refundEvents`: aniq yozuvlar + eski qoldiq).
+**Qaytarishlar haqida cheklov.** Undan keyingi qaytarishlar `PaymentRefund` sifatida aniq sanasi bilan hisobga olinadi. To'lov qaytarish jurnali paydo bo'lgunga qadargi qaytarishlar to'lov darajasida yig'indi sifatida va oxirgi qaytarish sanasi bilan saqlangan, shuning uchun bir to'lovdan bir necha oyda qaytarilgan bo'lsa, eski qismning kassadagi sanasi taxminiy qoladi (`refundEvents`: aniq yozuvlar + eski qoldiq).
 
 Hisobot: `GET /api/finance/report?month=YYYY-MM` (ruxsat `finance: ko'rish`; noto'g'ri oy joriy Toshkent oyiga tushadi), interfeysda Moliya → "Hisobot". Faqat o'qiydi.
 
-## 7. Reconciliation tekshiruvlari (Phase 1 hisobotida, sakkizta)
+## 7. Reconciliation tekshiruvlari (hisobotda, sakkizta)
 
 | ID | Jiddiylik | Tekshiradi |
 | --- | --- | --- |
@@ -219,6 +219,6 @@ Hisobot: `GET /api/finance/report?month=YYYY-MM` (ruxsat `finance: ko'rish`; not
 
 Umumiy holat: birorta FAIL bo'lsa FAIL, aks holda birorta WARN bo'lsa WARN, aks holda OK.
 
-Hisobotga kiritilmagan (keyingi bosqichlarga):
+Hisobotga kiritilmagan (keyinga):
 1. `Σ o'quvchi balanslari = Σ to'lov kreditlari − Σ faol hisoblar + Σ qaytarishlar` o'zaro tekshiruvi (hisobot faqat joriy qarz va oldindan to'lovni `getBalances` dan oladi; mustaqil qayta hisoblash bilan taqqoslanmaydi, REQUIRES VERIFICATION).
 2. `uniqueKey` takrori tekshiruvi: DB UNIQUE cheklovi kafolatlagani uchun hisobotda ma'nosiz; parallel hisoblash testi alohida (REQUIRES VERIFICATION).

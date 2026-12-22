@@ -86,7 +86,7 @@ interface Ctx {
   freezes: Map<string, B.DateRange[]>;
   existingKeys: Set<string>;
   created: number;
-  /** Phase 5: markaz siyosati va bayram kunlari (faqat qoida SKIP bo'lganda yuklanadi) */
+  /** Markaz siyosati va bayram kunlari (faqat qoida SKIP bo'lganda yuklanadi) */
   policy: C.BillingPolicy;
   holidayRows: { branchId: string | null; date: string }[];
   /** Oldindan ko'rish: hech narsa yozilmaydi, rejalashtirilgan hisoblar `planned` ga tushadi */

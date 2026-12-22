@@ -1,5 +1,5 @@
 /**
- * Markaziy arxiv (Phase 17) — sof funksiyalar (bazaga murojaat yo'q).
+ * Markaziy arxiv — sof funksiyalar (bazaga murojaat yo'q).
  *
  * Ikki xil arxiv bor:
  *  - "bayroq": yozuv o'chirilmaydi, faqat arxiv holatida (o'quvchi, guruh, xodim, lid, rol, vazifa) — tiklash holatni qaytaradi;

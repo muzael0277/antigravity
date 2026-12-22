@@ -28,7 +28,7 @@ import {
 } from './analytics-core';
 
 /**
- * Phase 9 — Tahlil markazi servisi. Faqat O'QIYDI.
+ * Tahlil markazi servisi. Faqat O'QIYDI.
  *
  * Har bir metrika bitta "qatorlar ishlab chiqaruvchisi" (`PRODUCERS`) orqali aniqlanadi. KPI qiymati ham,
  * drill-down ro'yxati ham aynan shu qatorlardan olinadi (`reduceRows`), shuning uchun ular farq qila olmaydi.

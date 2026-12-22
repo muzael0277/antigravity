@@ -19,7 +19,7 @@ import { coursePriceWarnings, groupPriceIssue } from './pricing-rules';
 /**
  * Oylik moliyaviy hisobot: pul oqimi, hisob-kitob, ular orasidagi ko'prik va tekshiruvlar.
  * Faqat O'QIYDI (hech narsa yozmaydi). Markaz doim sessiyadan: boshqa markaz yozuvlari kirmaydi.
- * Qoidalar: docs/EXXO_FINANCE_RULES.md §6–7. Sof hisoblar: finance-report.ts.
+ * Qoidalar: docs/FINANCE_RULES.md §6–7. Sof hisoblar: finance-report.ts.
  */
 
 export async function getFinanceReport(centerId: string, month: string) {

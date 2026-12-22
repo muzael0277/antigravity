@@ -81,10 +81,10 @@ const mock = http.createServer((req, res) => {
 
 const CRON = process.env.CRON_SECRET || '';
 const mkCenter = async (tag) => {
-  const center = await prisma.center.create({ data: { name: `ITEST18 ${tag} ${rand}`, slug: `itest18-${tag}-${rand}` } });
+  const center = await prisma.center.create({ data: { name: `ITEST ${tag} ${rand}`, slug: `itest-${tag}-${rand}` } });
   const branch = await prisma.branch.create({ data: { centerId: center.id, name: 'Asosiy', isMain: true } });
   const mkUser = (role, n, extra = {}) =>
-    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest18.local`, role, ...extra } });
+    prisma.user.create({ data: { centerId: center.id, branchId: branch.id, fullName: `${role} ${tag} ${n} ${rand}`, email: `${role.toLowerCase()}${n}.${tag}.${rand}@itest.local`, role, ...extra } });
   return { center, branch, mkUser };
 };
 let phoneSeq = Math.floor(1000000 + Math.random() * 8000000);
