@@ -44,7 +44,7 @@ export const EVENT_HINTS: Record<MessageEvent, string> = {
   DEBT: "Har kuni ertalab tekshiriladi: tanlangan kunlarda qarzdor o'quvchilarga yuboriladi.",
   ABSENT: 'Davomatda "Kelmadi" belgilanganda yuboriladi.',
   BIRTHDAY: "Har kuni ertalab: tug'ilgan kuni bugun bo'lgan o'quvchilarga.",
-  REGISTRATION: "Yangi o'quvchi qo'shilganda (yoki lid o'quvchiga aylanganda) yuboriladi.",
+  REGISTRATION: "Yangi o'quvchi qo'shilganda (yoki lid o'quvchiga aylanganda) yuboriladi. Excel orqali import qilinganda yuborilmaydi.",
   TRIAL_REMINDER: "Har kuni ertalab: sinov darsiga belgilangan kun qolganda lidga (va bog'langan o'quvchiga) yuboriladi.",
   LATE: 'Davomatda "Kechikdi" belgilanganda yuboriladi.',
   UPCOMING_PAYMENT: "Tanlangan kunlarda: balansi keyingi oylik to'lovga yetmaydigan (lekin qarzi yo'q) o'quvchilarga.",
@@ -120,7 +120,7 @@ export type MessageChannel = (typeof MESSAGE_CHANNELS)[number];
 
 export const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Navbatda',
-  QUEUED: 'Jim soat tugashini kutmoqda',
+  QUEUED: 'Navbatda (jim soat)',
   SENT: 'Yuborildi',
   DRY_RUN: 'Sinov (yuborilmadi)',
   FAILED: 'Xato',
@@ -358,7 +358,8 @@ export function parseAudience(raw: unknown): { ok: true; audience: Audience } | 
 }
 
 // ---------------------------------------------------------------------------
-// Jim soatlar (Asia/Tashkent). Avtomatik xabarlar shu oraliqda yuborilmaydi, tugagach yuboriladi.
+// Jim soatlar (Asia/Tashkent). Avtomatik xabarlar shu oraliqda yuborilmaydi, navbatda kutadi va keyingi
+// cron yoki hodisada yuboriladi (soat tugashi bilan emas).
 // ---------------------------------------------------------------------------
 
 export const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;

@@ -1,14 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
 import { audit } from '@/lib/audit';
 import { flushQueued, isQuietNow } from '@/lib/messages';
 import { parseQuiet } from '@/lib/sms-core';
 
-/** Jim soatlar (Asia/Tashkent): avtomatik xabarlar shu oraliqda yuborilmaydi, soat tugagach yuboriladi */
+/** Jim soatlar (Asia/Tashkent): avtomatik xabarlar shu oraliqda yuborilmaydi, navbatda kutadi */
 export async function GET() {
   const { user, error } = await requireMessagesUser();
   if (error) return error;
+  after(() => flushQueued(user.centerId));
   const [s, queued, quietNow] = await Promise.all([
     prisma.messageSettings.findUnique({ where: { centerId: user.centerId }, select: { quietFrom: true, quietTo: true } }),
     prisma.messageLog.count({ where: { centerId: user.centerId, status: 'QUEUED' } }),

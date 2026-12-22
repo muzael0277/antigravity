@@ -3,7 +3,7 @@ import { audit } from '@/lib/audit';
 import { notifyResults } from '@/lib/score-exam-service';
 import { requireExam } from '@/lib/score-exam-http';
 
-/** To'liq natijali o'quvchi va ota-onalarga Telegram xabari. Har natijaga bir marta (`force: true` bilan qayta). */
+/** To'liq natijali o'quvchi va ota-onalarga natija xabari. Har natijaga bir marta (`force: true` bilan qayta). */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const r = await requireExam(id, 'edit');

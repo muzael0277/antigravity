@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runTaskReminders } from '@/lib/staff-task-service';
+import { flushAllQueued } from '@/lib/messages';
 
 /** Har kuni: muddati yaqin/o'tgan vazifalar eslatmasi (Telegram). Idempotent: bir vazifaga kuniga bitta eslatma. CRON_SECRET bilan himoyalangan. */
 async function run(req: NextRequest) {
@@ -7,7 +8,10 @@ async function run(req: NextRequest) {
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Ruxsat yo'q" }, { status: 401 });
   }
-  return NextResponse.json(await runTaskReminders());
+  const result = await runTaskReminders();
+  // Jim soatda qolgan xabarlar: Vercel'da cron kuniga bir martadan, shuning uchun bu yerda ham yuboriladi
+  await flushAllQueued();
+  return NextResponse.json(result);
 }
 
 export const GET = run;

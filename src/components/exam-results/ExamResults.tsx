@@ -150,10 +150,11 @@ export default function ExamResults({ perms }: { perms: Perms }) {
     if (!detail) return;
     setBusy(true);
     const res = await fetch(`/api/scored-exams/${detail.exam.id}/notify`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
-    const j = (await res.json().catch(() => ({}))) as { sent?: number; noChannel?: number; skipped?: number; error?: string };
+    const j = (await res.json().catch(() => ({}))) as { sent?: number; noChannel?: number; failed?: number; skipped?: number; error?: string };
     setBusy(false);
     if (!res.ok) return setError(j.error ?? 'Yuborib bo\'lmadi');
-    setMsg(`Yuborildi: ${j.sent}; Telegram ulanmagan: ${j.noChannel}; avval yuborilgan: ${j.skipped}`);
+    const failed = j.failed ? `; yetkazilmadi: ${j.failed} (qayta bosib urinib ko'ring)` : '';
+    setMsg(`Yuborildi: ${j.sent}; aloqa ma'lumoti yo'q: ${j.noChannel}; avval yuborilgan: ${j.skipped}${failed}`);
     await loadDetail(detail.exam.id);
   }
 

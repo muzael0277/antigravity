@@ -80,10 +80,10 @@ export async function PATCH(req: NextRequest) {
   if ((DAYS_OF_MONTH_EVENTS as readonly string[]).includes(event)) {
     const days = parseDaysOfMonth(body.daysOfMonth);
     if (!days) {
-      return NextResponse.json(
-        { error: "Kunlarni vergul bilan kiriting (1–31), masalan: 5, 20. Bo'sh = har kuni" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Kunlarni vergul bilan kiriting (1–31), masalan: 5, 20' }, { status: 400 });
+    }
+    if (event === 'UPCOMING_PAYMENT' && days.length === 0) {
+      return NextResponse.json({ error: 'Oyning qaysi kunlari yuborilishini kiriting (masalan: 3, 25)' }, { status: 400 });
     }
     daysOfMonth = days.join(',');
   }

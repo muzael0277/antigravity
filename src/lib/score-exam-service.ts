@@ -214,7 +214,7 @@ async function buildSheetStudents(exam: LoadedExam) {
   return s.rows.map((r) => ({ id: r.studentId, fullName: r.fullName, studentCode: r.studentCode }));
 }
 
-/** To'liq natijali o'quvchi va ota-onalariga Telegram xabari (bir marta; `force` bilan qayta) */
+/** To'liq natijali o'quvchi va ota-onalariga natija xabari (bir marta; `force` bilan qayta) */
 export async function notifyResults(exam: LoadedExam, opts: { studentIds?: string[]; force?: boolean }) {
   const sheet = await buildSheet(exam);
   const participants = sheet.stats.complete;
@@ -225,50 +225,48 @@ export async function notifyResults(exam: LoadedExam, opts: { studentIds?: strin
       (opts.force || !r.notifiedAt)
   );
   const skipped = sheet.rows.filter((r) => r.percent !== null).length - targets.length;
-  // Phase 18: "Imtihon natijasi" qoidasi yoqilgan bo'lsa (SMS/Telegram) natija qoida bo'yicha ketadi. Qoida Telegramni
-  // qamrasa, quyidagi eski Telegram xabari yuborilmaydi. Takror yuborilmaydi (kalit: imtihon + o'quvchi).
-  if (targets.length > 0) {
-    const ruled = await onExamResults({
-      centerId: exam.centerId,
-      examId: exam.id,
-      title: exam.title,
-      items: targets.map((r) => ({ studentId: r.studentId, value: `${r.percent}%` })),
-    });
-    if (ruled.telegram) {
-      await prisma.scoredExamResult.updateMany({
-        where: { examId: exam.id, studentId: { in: targets.map((r) => r.studentId) } },
-        data: { notifiedAt: new Date() },
-      });
-      return { sent: targets.length, noChannel: 0, skipped, noBot: false };
-    }
-  }
-  // Bot sozlanmagan bo'lsa hech narsa yuborilmaydi va "yuborildi" deb belgilanmaydi
-  if (!(await botForCenter(exam.centerId))) return { sent: 0, noChannel: targets.length, skipped, noBot: true };
+  // "Imtihon natijasi" qoidasi yoqilgan bo'lsa natija qoida bo'yicha ketadi. Qoida Telegramni qamrasa,
+  // quyidagi eski Telegram xabari yuborilmaydi.
+  const ruled = targets.length
+    ? await onExamResults({
+        centerId: exam.centerId,
+        examId: exam.id,
+        title: exam.title,
+        force: opts.force,
+        items: targets.map((r) => ({ studentId: r.studentId, value: `${r.percent}%` })),
+      })
+    : { telegram: false, sent: new Set<string>(), failed: new Set<string>() };
+  const bot = !ruled.telegram && !!(await botForCenter(exam.centerId));
   let sent = 0;
   let noChannel = 0;
+  let failed = 0;
   for (const r of targets) {
-    const ids = await studentAndParentIds(r.studentId);
-    const reachable = await prisma.user.count({ where: { id: { in: ids }, telegramId: { not: null }, isActive: true } });
-    if (reachable === 0) {
-      noChannel++;
-      continue;
+    let delivered = ruled.sent.has(r.studentId);
+    let error = ruled.failed.has(r.studentId);
+    const ids = bot ? await studentAndParentIds(r.studentId) : [];
+    const reachable = bot ? await prisma.user.count({ where: { id: { in: ids }, telegramId: { not: null }, isActive: true } }) : 0;
+    if (reachable > 0) {
+      const text = resultMessage({
+        studentName: r.fullName,
+        examTitle: exam.title,
+        examDate: exam.examDate,
+        percent: r.percent as number,
+        status: r.status,
+        passingPercent: exam.passingPercent,
+        rank: r.rank,
+        participants,
+      });
+      if ((await notifyUsers(ids, escapeHtml(text))) > 0) delivered = true;
+      else error = true;
     }
-    const text = resultMessage({
-      studentName: r.fullName,
-      examTitle: exam.title,
-      examDate: exam.examDate,
-      percent: r.percent as number,
-      status: r.status,
-      passingPercent: exam.passingPercent,
-      rank: r.rank,
-      participants,
-    });
-    await notifyUsers(ids, escapeHtml(text));
-    await prisma.scoredExamResult.update({
-      where: { examId_studentId: { examId: exam.id, studentId: r.studentId } },
-      data: { notifiedAt: new Date() },
-    });
-    sent++;
+    if (delivered) {
+      await prisma.scoredExamResult.update({
+        where: { examId_studentId: { examId: exam.id, studentId: r.studentId } },
+        data: { notifiedAt: new Date() },
+      });
+      sent++;
+    } else if (error) failed++;
+    else noChannel++;
   }
-  return { sent, noChannel, skipped, noBot: false };
+  return { sent, noChannel, failed, skipped, noBot: !ruled.telegram && !bot && sent === 0 };
 }

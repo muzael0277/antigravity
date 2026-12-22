@@ -613,7 +613,7 @@ function QuietHours({ canEdit }: { canEdit: boolean }) {
   return (
     <section className={`${card} space-y-3`} data-testid="quiet-hours">
       <h3 className="font-bold text-fg">Jim soatlar</h3>
-      <p className="text-xs text-muted">Shu oraliqda avtomatik xabarlar yuborilmaydi (Toshkent vaqti); soat tugagach avtomatik yuboriladi. Ommaviy yuborishga ta&apos;sir qilmaydi. Bo&apos;sh = cheklov yo&apos;q.</p>
+      <p className="text-xs text-muted">Shu oraliqda avtomatik xabarlar yuborilmaydi (Toshkent vaqti), navbatda kutadi. Navbat jim soatdan keyin darhol emas: keyingi avtomatik xabar, kunlik tekshiruv (taxminan 08:00–10:00) yoki shu sahifa ochilganda yuboriladi. 3 kundan ortiq kutgan xabar yuborilmaydi. Ommaviy yuborishga ta&apos;sir qilmaydi. Bo&apos;sh = cheklov yo&apos;q.</p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="space-y-1"><span className="text-xs font-semibold text-fg-2">Boshlanishi</span><input type="time" value={from} onChange={(e) => setFrom(e.target.value)} disabled={!canEdit} className={inputCls} /></label>
         <label className="space-y-1"><span className="text-xs font-semibold text-fg-2">Tugashi</span><input type="time" value={to} onChange={(e) => setTo(e.target.value)} disabled={!canEdit} className={inputCls} /></label>
@@ -695,7 +695,7 @@ function RuleCard({ initial, canEdit, telegramConnected }: { initial: Rule; canE
       {r.event === 'UPCOMING_PAYMENT' && (
         <label className="block space-y-1 max-w-xs">
           <span className="text-xs font-semibold text-fg-2">Oyning qaysi kunlari (masalan: 3, 25)</span>
-          <input value={r.daysOfMonth ?? ''} onChange={(e) => set('daysOfMonth', e.target.value)} disabled={!canEdit} placeholder="Bo'sh = har kuni" className={inputCls} />
+          <input value={r.daysOfMonth ?? ''} onChange={(e) => set('daysOfMonth', e.target.value)} disabled={!canEdit} placeholder="3, 25" className={inputCls} />
         </label>
       )}
       {r.event === 'DEBT' && (

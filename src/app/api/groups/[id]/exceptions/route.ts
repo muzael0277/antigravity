@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
-import { onScheduleChanged } from '@/lib/messages';
+import { displayDate, onScheduleChanged } from '@/lib/messages';
 import { roomInCenter, userInCenter } from '@/lib/tenant';
 import { addDays, EXCEPTION_LABELS, isYmd, parseExceptionInput, type ExceptionType } from '@/lib/group-schedule';
 import {
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       after: { groupId: id, ...input },
     });
     const centerId = user.centerId;
-    const when = `${input.date}${input.newDate ? ` → ${input.newDate}` : ''}${input.start ? ` ${input.start}` : ''}`;
+    const when = `${displayDate(input.date)}${input.newDate ? ` → ${displayDate(input.newDate)}` : ''}${input.start ? ` ${input.start}` : ''}`;
     after(() => onScheduleChanged({ centerId, groupId: id, groupName: row.name, changeId: created.id, summary: `${EXCEPTION_LABELS[input.type]} (${when})` }));
     return NextResponse.json({ exception: created }, { status: 201 });
   } catch (error) {
@@ -158,6 +158,7 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ id: 
 
     const old = await prisma.lessonException.findFirst({
       where: { id: exceptionId, groupId: id, centerId: user.centerId },
+      include: { group: { select: { name: true } } },
     });
     if (!old) return NextResponse.json({ error: "O'zgarish topilmadi" }, { status: 404 });
     await prisma.lessonException.deleteMany({ where: { id: exceptionId, centerId: user.centerId } });
@@ -168,8 +169,16 @@ export async function DELETE(req: NextRequest, context: { params: Promise<{ id: 
       entityId: exceptionId,
       summary: `Dars o'zgarishi olib tashlandi: ${EXCEPTION_LABELS[old.type as ExceptionType] ?? old.type}, ${old.date}`,
       before: old,
-      ignore: ['id', 'centerId'],
+      ignore: ['id', 'centerId', 'group'],
     });
+    const today = todayYmd();
+    if (old.date >= today || (old.newDate && old.newDate >= today)) {
+      const centerId = user.centerId;
+      const when = `${displayDate(old.date)}${old.newDate ? ` → ${displayDate(old.newDate)}` : ''}`;
+      const label = EXCEPTION_LABELS[old.type as ExceptionType] ?? old.type;
+      const summary = `${label} (${when}) bekor qilindi, darslar odatdagi jadval bo'yicha`;
+      after(() => onScheduleChanged({ centerId, groupId: id, groupName: old.group.name, changeId: `${old.id}/bekor`, summary }));
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('Lesson exception delete error:', error);

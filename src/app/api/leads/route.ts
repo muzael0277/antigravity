@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import type { LeadSource, LeadStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
@@ -9,6 +9,7 @@ import { branchInCenter } from '@/lib/tenant';
 import { LEGACY_SOURCES, LEGACY_STATUSES, STATUS_LABELS, normalizeTags, parseFollowUp, parseUtm, phoneTail, samePhone, type LegacySource } from '@/lib/lead-core';
 import { LEAD_INCLUDE, createLeadCore, ensureLeadConfig, leadMeta, logActivity, moveStage, stageForStatus } from '@/lib/lead-service';
 import { ensureLegacyTrials, syncTrialsFromLegacyLeadPatch } from '@/lib/trial-service';
+import { onTrialRescheduled } from '@/lib/messages';
 
 const clean = (v: unknown, max: number): string | null => {
   const s = typeof v === 'string' ? v.trim() : '';
@@ -296,6 +297,7 @@ export async function PATCH(req: NextRequest) {
         trialGroupId: nextGrp,
         actorId: user.id,
       });
+      after(() => onTrialRescheduled(centerId, id));
     }
     if (data.responsibleId !== undefined || data.followUpAt !== undefined || data.followUpNote !== undefined) {
       await prisma.trialLesson.updateMany({

@@ -117,25 +117,26 @@ export async function ensurePlatformWebhook(origin: string) {
   }
 }
 
-/** Berilgan foydalanuvchilarga (Telegram ulangan bo'lsa) o'z markazi boti orqali xabar yuborish */
+/** Berilgan foydalanuvchilarga (Telegram ulangan bo'lsa) o'z markazi boti orqali xabar yuborish. Qaytadi: yetkazilganlar soni */
 export async function notifyUsers(userIds: string[], text: string) {
-  if (userIds.length === 0) return;
+  if (userIds.length === 0) return 0;
   const users = await prisma.user.findMany({
     where: { id: { in: [...new Set(userIds)] }, telegramId: { not: null }, isActive: true },
     select: { telegramId: true, centerId: true },
   });
-  if (users.length === 0) return;
+  if (users.length === 0) return 0;
   const bots = new Map<string, Bot | null>();
   for (const u of users) {
     const key = u.centerId || '';
     if (!bots.has(key)) bots.set(key, await botForCenter(u.centerId));
   }
-  await Promise.all(
+  const results = await Promise.all(
     users.map((u) => {
       const bot = bots.get(u.centerId || '');
       return bot ? sendMessage(bot, u.telegramId!, text) : null;
     })
   );
+  return results.filter((r) => r?.ok).length;
 }
 
 /** O'quvchi va uning ota-onalari ID lari */

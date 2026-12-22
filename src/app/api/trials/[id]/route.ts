@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { audit } from '@/lib/audit';
+import { onTrialRescheduled } from '@/lib/messages';
 import {
   TRIAL_STATUS_LABELS,
   parseRejectTrialInput,
@@ -153,6 +154,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
           followUpAt: res.trial.followUpAt,
         },
       });
+      if (parsed.data.scheduledAt) {
+        const centerId = user.centerId;
+        after(() => onTrialRescheduled(centerId, res.trial.leadId));
+      }
       return NextResponse.json({ ok: true, trial: res.trial, warnings: res.warnings });
     }
 

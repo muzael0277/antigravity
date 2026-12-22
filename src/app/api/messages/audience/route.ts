@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireMessagesUser } from '@/lib/messages-auth';
-import { audienceRecipients, countByChannel } from '@/lib/messages';
+import { audienceRecipients, countByChannel, flushQueued } from '@/lib/messages';
 import { parseAudience } from '@/lib/sms-core';
 import { smsMode } from '@/lib/sms';
 import { botForCenter } from '@/lib/telegram';
@@ -11,6 +11,8 @@ export async function GET() {
   const { user, error } = await requireMessagesUser();
   if (error) return error;
   const centerId = user.centerId;
+  // Sahifa ochilganda jim soatdan qolgan navbat ham yuboriladi
+  after(() => flushQueued(centerId));
   const [groups, courses, templates, mode, bot] = await Promise.all([
     prisma.group.findMany({
       where: { centerId },

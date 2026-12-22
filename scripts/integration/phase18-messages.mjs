@@ -4,10 +4,13 @@
  * Qamrov: yangi hodisalar (ro'yxatdan o'tish, kechikish, uy vazifasi, jadval o'zgarishi, sinov darsi eslatmasi,
  * yaqinlashayotgan to'lov, guruh tugashi); qoida tekshiruvi; ko'rib chiqish va SMS qismlari; taxminiy son; takror yubormaslik
  * (cron ikki marta); jim soatlar (navbat → tugagach yuborish); qayta urinish (urinishlar chegarasi, foydasiz xatolar, parallel);
- * ruxsatlar va markazlararo izolyatsiya. HAQIQIY XABAR YUBORILMAYDI: SMS kalitlari yo'q (sinov rejimi), Telegram bot ulanmagan.
+ * ruxsatlar va markazlararo izolyatsiya; imtihon natijasi, ko'chirilgan sinov darsi, eskirgan navbat, bekor qilingan jadval o'zgarishi.
+ * HAQIQIY XABAR YUBORILMAYDI: SMS kalitlari yo'q (sinov rejimi), Telegram so'rovlari mahalliy soxta serverga boradi.
+ * Talab: Next serveri TELEGRAM_BOT_TOKEN, TELEGRAM_BOT_USERNAME, TELEGRAM_API_BASE=http://127.0.0.1:3998 bilan ishga tushirilgan.
  *
  * XAVFSIZLIK: faqat ajratilgan TEST bazada ishlaydi (`exxo_upgrade`, `*_test`, `*_itest`). Ulanish satri chop etilmaydi.
  */
+import http from 'node:http';
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';
 
@@ -62,6 +65,19 @@ async function api(user, method, path, body) {
 }
 
 
+
+// Soxta Telegram: chat_id "fail-..." bo'lsa xato qaytaradi
+const tgCalls = [];
+const mock = http.createServer((req, res) => {
+  let b = '';
+  req.on('data', (c) => (b += c));
+  req.on('end', () => {
+    const body = JSON.parse(b || '{}');
+    tgCalls.push(body);
+    res.setHeader('content-type', 'application/json');
+    res.end(String(body.chat_id).startsWith('fail') ? '{"ok":false,"description":"Forbidden: bot was blocked by the user"}' : '{"ok":true,"result":true}');
+  });
+}).listen(3998, '127.0.0.1');
 
 const CRON = process.env.CRON_SECRET || '';
 const mkCenter = async (tag) => {
@@ -166,16 +182,16 @@ try {
   const exc = await api(admin, 'POST', `/api/groups/${group.id}/exceptions`, { type: 'CANCELLED', date: futureLesson, reason: 'Bayram' });
   check('dars bekor qilindi', exc.status === 201, JSON.stringify(exc.json));
   const scLogs = await waitLogs({ event: 'SCHEDULE_CHANGE' });
-  check("jadval o'zgarishi xabari", scLogs.length === 1 && scLogs[0].text.includes(futureLesson), JSON.stringify(scLogs.map((l) => l.text)));
+  check("jadval o'zgarishi xabari", scLogs.length === 1 && scLogs[0].text.includes(futureLesson.split('-').reverse().join('.')), JSON.stringify(scLogs.map((l) => l.text)));
 
   // ---------- Kunlik hodisalar ----------
   await putRule(admin, 'SUBSCRIPTION_EXPIRY', { daysBefore: 3 });
-  await putRule(admin, 'UPCOMING_PAYMENT', { daysOfMonth: '' });
+  await putRule(admin, 'UPCOMING_PAYMENT', { daysOfMonth: String(Number(TODAY.slice(8))) });
   await putRule(admin, 'TRIAL_REMINDER', { daysBefore: 1, toStudent: true });
   const lead = await prisma.lead.create({ data: { centerId: cid, fullName: `Lid ${rand}`, phone: phone() } });
   const tomorrow = addDays(TODAY, 1);
   await prisma.trialLesson.create({ data: { centerId: cid, leadId: lead.id, groupId: group.id, courseName: 'Ingliz', scheduledAt: new Date(`${tomorrow}T15:00:00+05:00`), status: 'SCHEDULED' } });
-  const upcomingEst = await api(admin, 'POST', '/api/messages/preview', { event: 'UPCOMING_PAYMENT', daysOfMonth: '' });
+  const upcomingEst = await api(admin, 'POST', '/api/messages/preview', { event: 'UPCOMING_PAYMENT', daysOfMonth: String(Number(TODAY.slice(8))) });
   check("yaqinlashayotgan to'lov taxmini: faol oylik guruh a'zosi (balans 0 < 300 000)", upcomingEst.json.estimate?.candidates >= 1, JSON.stringify(upcomingEst.json.estimate));
   const c1 = await cron();
   const daily1 = await prisma.messageLog.findMany({ where: { centerId: cid, event: { in: ['SUBSCRIPTION_EXPIRY', 'UPCOMING_PAYMENT', 'TRIAL_REMINDER'] } } });
@@ -231,8 +247,144 @@ try {
   const pvB = await api(adminB, 'POST', '/api/messages/preview', { event: 'SUBSCRIPTION_EXPIRY', daysBefore: 3 });
   check("boshqa markaz taxmini bizning guruhimizni sanamaydi", pvB.json.estimate?.candidates === 0, JSON.stringify(pvB.json.estimate));
   check("boshqa markaz xabarlari ro'yxatida bizniki yo'q", ((await api(adminB, 'GET', '/api/messages/logs')).json.rows ?? []).length === 0);
+
+  // ---------- Imtihon natijasi ----------
+  const logsOf = (studentId, event) => prisma.messageLog.findMany({ where: { centerId: cid, studentId, event }, orderBy: { createdAt: 'asc' } });
+  const mkExam = async (tag, telegramId, extra = {}) => {
+    const s = await A.mkUser('STUDENT', tag, extra.phone ? { phone: extra.phone, telegramId } : { telegramId });
+    const exam = await prisma.scoredExam.create({ data: { centerId: cid, title: `Imtihon ${tag}`, examDate: TODAY, criteria: { create: [{ name: 'Test', maxPoints: 100 }] } }, include: { criteria: true } });
+    const setScore = (v) => prisma.scoredExamResult.upsert({ where: { examId_studentId: { examId: exam.id, studentId: s.id } }, create: { examId: exam.id, studentId: s.id, scores: { [exam.criteria[0].id]: v } }, update: { scores: { [exam.criteria[0].id]: v } } });
+    await setScore(60);
+    const notify = async (body = {}) => (await api(admin, 'POST', `/api/scored-exams/${exam.id}/notify`, body)).json;
+    const marked = async () => !!(await prisma.scoredExamResult.findFirst({ where: { examId: exam.id } })).notifiedAt;
+    return { s, exam, setScore, notify, marked };
+  };
+  const callsTo = (chatId) => tgCalls.filter((c) => String(c.chat_id) === chatId);
+  await putRule(admin, 'EXAM_RESULT', { sendSms: false, sendTelegram: true });
+
+  const e1 = await mkExam(11, null);
+  const r1 = await e1.notify();
+  check("natija: Telegram yo'q → yuborildi 0, aloqasiz 1, belgilanmaydi", r1.sent === 0 && r1.noChannel === 1 && !(await e1.marked()), JSON.stringify(r1));
+
+  const e2 = await mkExam(12, `ok-${rand}`);
+  const r2 = await e2.notify();
+  check('natija: Telegram bor → 1 ta yuborildi va belgilandi', r2.sent === 1 && r2.noChannel === 0 && (await e2.marked()) && callsTo(`ok-${rand}`).length === 1, JSON.stringify(r2));
+  await e2.setScore(90);
+  const r2b = await e2.notify({ force: true });
+  check('natija: ball o\'zgargach majburiy qayta yuborish yangi natijani yuboradi', r2b.sent === 1 && callsTo(`ok-${rand}`).length === 2 && callsTo(`ok-${rand}`)[1].text.includes('90%'), JSON.stringify([r2b, callsTo(`ok-${rand}`).map((c) => c.text)]));
+
+  const e3 = await mkExam(13, `par-${rand}`);
+  await Promise.all([e3.notify(), e3.notify(), e3.notify()]);
+  check('natija: parallel bosishda bitta xabar', callsTo(`par-${rand}`).length === 1 && (await logsOf(e3.s.id, 'EXAM_RESULT')).length === 1, callsTo(`par-${rand}`).length);
+
+  const e4 = await mkExam(14, `fail-${rand}`);
+  const r4 = await e4.notify();
+  check('natija: yetkazilmasa yuborildi 0, xato 1, belgilanmaydi', r4.sent === 0 && r4.failed === 1 && r4.noChannel === 0 && !(await e4.marked()), JSON.stringify(r4));
+  await prisma.user.update({ where: { id: e4.s.id }, data: { telegramId: `fixed-${rand}` } });
+  const r4b = await e4.notify();
+  check('natija: xatodan keyin qayta bosilsa yuboriladi', r4b.sent === 1 && (await e4.marked()) && callsTo(`fixed-${rand}`).length === 1, JSON.stringify(r4b));
+
+  await putRule(admin, 'EXAM_RESULT', { sendSms: true, sendTelegram: false });
+  const e5 = await mkExam(15, null, { phone: phone() });
+  const r5 = await e5.notify();
+  check("natija: SMS qoidasi, Telegram yo'q → yuborildi 1, belgilandi", r5.sent === 1 && r5.noChannel === 0 && (await e5.marked()) && (await logsOf(e5.s.id, 'EXAM_RESULT'))[0]?.status === 'DRY_RUN', JSON.stringify(r5));
+  const e6 = await mkExam(16, `both-${rand}`, { phone: phone() });
+  const r6 = await e6.notify();
+  check("natija: SMS qoidasi + eski Telegram → o'quvchi bir marta sanaladi", r6.sent === 1 && callsTo(`both-${rand}`).length === 1 && (await logsOf(e6.s.id, 'EXAM_RESULT')).length === 1 && (await e6.marked()), JSON.stringify(r6));
+
+  // ---------- Ko'chirilgan sinov darsi ----------
+  const at = (hhmm, day = tomorrow) => new Date(`${day}T${hhmm}:00+05:00`);
+  const mkTrial = async (hhmm, extra = {}) => {
+    const l = await prisma.lead.create({ data: { centerId: cid, fullName: `Lid ${hhmm} ${rand}`, phone: phone() } });
+    return prisma.trialLesson.create({ data: { centerId: cid, leadId: l.id, scheduledAt: at(hhmm), status: 'SCHEDULED', ...extra } });
+  };
+  const reminders = (t) => prisma.messageLog.findMany({ where: { centerId: cid, event: 'TRIAL_REMINDER', dedupeKey: { contains: `trial:${t.id}` } }, orderBy: { createdAt: 'asc' } });
+  const move = (t, hhmm) => api(admin, 'PATCH', `/api/trials/${t.id}`, { action: 'update', scheduledAt: at(hhmm).toISOString() });
+  const moved = await mkTrial('15:00');
+  const linked = await mkTrial('15:30', { studentId: e5.s.id });
+  await cron();
+  check('sinov eslatmasi (lid va bog\'langan o\'quvchi)', (await reminders(moved)).length === 1 && (await reminders(linked)).length === 1);
+  const mv = await move(moved, '18:00');
+  await move(linked, '19:00');
+  await sleep(1500);
+  const movedLogs = await reminders(moved);
+  check("eslatmadan keyin ko'chirilsa yangi vaqt darhol ketadi (lid)", mv.status === 200 && movedLogs.length === 2 && movedLogs[1].text.includes('18:00'), JSON.stringify([mv.status, movedLogs.map((l) => l.text)]));
+  const linkedLogs = await reminders(linked);
+  check("ko'chirilgan sinov: bog'langan o'quvchiga ham", linkedLogs.length === 2 && linkedLogs[1].userId === e5.s.id && linkedLogs[1].text.includes('19:00'), JSON.stringify(linkedLogs.map((l) => l.text)));
+  await move(moved, '15:00');
+  await sleep(1500);
+  const back = await reminders(moved);
+  check('avvalgi vaqtga qaytarilsa yana xabar ketadi', back.length === 3 && back[2].text.includes('15:00'), JSON.stringify(back.map((l) => l.text)));
+  await cron();
+  check('cron ko\'chirilgan sinovni takrorlamaydi', (await reminders(moved)).length === 3);
+  await prisma.trialLesson.update({ where: { id: moved.id }, data: { scheduledAt: at('20:00') } });
+  await cron();
+  check('cron: yangi vaqtli sinovga yangi eslatma', (await reminders(moved)).length === 4);
+  const legacy = await prisma.lead.create({ data: { centerId: cid, fullName: `Eski yo'l ${rand}`, phone: phone(), trialAt: at('12:00') } });
+  const legacyTrial = await prisma.trialLesson.create({ data: { centerId: cid, leadId: legacy.id, scheduledAt: at('12:00'), status: 'SCHEDULED' } });
+  await cron();
+  await api(admin, 'PATCH', '/api/leads', { id: legacy.id, trialAt: at('13:00').toISOString() });
+  await sleep(1500);
+  const legacyLogs = await reminders(legacyTrial);
+  check("lid oynasidan ko'chirilsa ham yangi vaqt ketadi", legacyLogs.length === 2 && legacyLogs[1].text.includes('13:00'), JSON.stringify(legacyLogs.map((l) => l.text)));
+
+  const quietNowRange = { from: hm(new Date(Date.now() - 3600e3)), to: hm(new Date(Date.now() + 3600e3)) };
+  await api(admin, 'PUT', '/api/messages/quiet', quietNowRange);
+  const qMoved = await mkTrial('09:00');
+  const qCancelled = await mkTrial('09:30');
+  await cron();
+  await move(qMoved, '11:00');
+  await api(admin, 'PATCH', `/api/trials/${qCancelled.id}`, { action: 'cancel' });
+  await sleep(1500);
+  await api(admin, 'PUT', '/api/messages/quiet', { from: '', to: '' });
+  const qm = await reminders(qMoved);
+  check('navbatdagi eski vaqtli eslatma yuborilmaydi', qm.length === 2 && qm[0].status === 'SKIPPED' && qm[1].status === 'DRY_RUN' && qm[1].text.includes('11:00'), JSON.stringify(qm.map((l) => [l.status, l.text])));
+  const qc = await reminders(qCancelled);
+  check('bekor qilingan sinovning navbatdagi eslatmasi yuborilmaydi', qc.length === 1 && qc[0].status === 'SKIPPED', JSON.stringify(qc.map((l) => l.status)));
+
+  // ---------- Navbat ----------
+  const mkQueued = (centerId, ageDays = 0) => prisma.messageLog.create({ data: { centerId, channel: 'SMS', kind: 'AUTO', event: 'PAYMENT', recipientType: 'STUDENT', recipientName: 'N', phone: '998901112233', text: 'Navbat', parts: 1, status: 'QUEUED', createdAt: new Date(Date.now() - ageDays * 86400000) } });
+  const statusOf = async (row) => (await prisma.messageLog.findUnique({ where: { id: row.id } })).status;
+  const stale = await mkQueued(B.center.id, 4);
+  const fresh = await mkQueued(B.center.id);
+  await fetch(`${BASE}/api/cron/tasks`, { method: 'POST', headers: { authorization: `Bearer ${CRON}` } });
+  const staleRow = await prisma.messageLog.findUnique({ where: { id: stale.id } });
+  check('vazifalar croni navbatni yuboradi (kunlik qoidasi yo\'q markaz)', (await statusOf(fresh)) === 'DRY_RUN', await statusOf(fresh));
+  check("3 kundan eski navbat yuborilmaydi, sababi yoziladi", staleRow.status === 'SKIPPED' && /3 kun/.test(staleRow.error ?? ''), JSON.stringify([staleRow.status, staleRow.error]));
+  const stale2 = await mkQueued(B.center.id, 5);
+  await cron();
+  check('xabar croni faqat eski navbati bor markazni ham oladi', (await statusOf(stale2)) === 'SKIPPED', await statusOf(stale2));
+  const lib = await mkQueued(B.center.id);
+  await fetch(`${BASE}/api/cron/library`, { method: 'POST', headers: { authorization: `Bearer ${CRON}` } });
+  check('kutubxona croni navbatni yuboradi', (await statusOf(lib)) === 'DRY_RUN', await statusOf(lib));
+  const onPage = await mkQueued(cid);
+  await api(admin, 'GET', '/api/messages/quiet');
+  await sleep(1000);
+  check('xabarlar sahifasi ochilganda navbat yuboriladi', (await statusOf(onPage)) === 'DRY_RUN', await statusOf(onPage));
+  const onEvent = await mkQueued(cid);
+  await api(admin, 'POST', '/api/attendance', { groupId: group.id, lessonDate: addDays(lessonDay, -7), records: [{ studentId: student.id, status: 'LATE' }] });
+  await sleep(1500);
+  check('avtomatik qoida ishlaganda (davomat) navbat yuboriladi', (await statusOf(onEvent)) === 'DRY_RUN', await statusOf(onEvent));
+
+  // ---------- Yaqinlashayotgan to'lov kunlari ----------
+  const emptyDays = await putRule(admin, 'UPCOMING_PAYMENT', { daysOfMonth: '' });
+  check("UPCOMING_PAYMENT kunlari bo'sh → 400", emptyDays.status === 400 && !!emptyDays.json.error, JSON.stringify(emptyDays.json));
+  const emptyEst = await api(admin, 'POST', '/api/messages/preview', { event: 'UPCOMING_PAYMENT', daysOfMonth: '' });
+  check("bo'sh kunlarda nomzod yo'q", emptyEst.json.estimate?.candidates === 0, JSON.stringify(emptyEst.json.estimate));
+
+  // ---------- Jadval o'zgarishini olib tashlash ----------
+  const changes = () => prisma.messageLog.findMany({ where: { centerId: cid, event: 'SCHEDULE_CHANGE', studentId: student.id }, orderBy: { createdAt: 'asc' } });
+  const del = await api(admin, 'DELETE', `/api/groups/${group.id}/exceptions?exceptionId=${exc.json.exception.id}`);
+  await sleep(1500);
+  const afterDel = await changes();
+  check("o'zgarish olib tashlansa guruhga xabar (sana KK.OO.YYYY)", del.status === 200 && afterDel.length === 2 && afterDel[1].text.includes(futureLesson.split('-').reverse().join('.')) && afterDel[1].text.includes('odatdagi jadval'), JSON.stringify(afterDel.map((l) => l.text)));
+  const oldExc = await prisma.lessonException.create({ data: { centerId: cid, groupId: group.id, date: addDays(TODAY, -5), type: 'CANCELLED' } });
+  await api(admin, 'DELETE', `/api/groups/${group.id}/exceptions?exceptionId=${oldExc.id}`);
+  await sleep(1000);
+  check("o'tgan sanadagi o'zgarish olib tashlansa xabar yo'q", (await changes()).length === 2);
   void stuB;
 } finally {
+  mock.close();
   await cleanup();
   await prisma.$disconnect();
 }

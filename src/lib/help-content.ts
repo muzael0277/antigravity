@@ -324,7 +324,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     steps: [
       "«Xabarlar» → «Avtomatik»: har hodisa (ro'yxatdan o'tish, to'lov, qarz, yaqinlashayotgan to'lov, guruh tugashi, sinov darsi, kechikish, imtihon natijasi, yangi vazifa, jadval o'zgarishi va h.k.) uchun kanalni (SMS/Telegram), qabul qiluvchini va matnni sozlang.",
       "«Ko'rib chiqish» namunaviy matn, SMS qismlari soni va bugun yuboriladigan taxminiy xabarlar sonini ko'rsatadi; hech narsa yuborilmaydi.",
-      "«Jim soatlar»: shu oraliqda avtomatik xabarlar navbatga tushadi va soat tugagach yuboriladi (kunlik cron yoki keyingi hodisada).",
+      "«Jim soatlar»: shu oraliqda avtomatik xabarlar navbatga tushadi. Ular jim soat tugashi bilan emas, keyingi avtomatik xabarda, kunlik tekshiruvda (taxminan 08:00–10:00) yoki «Xabarlar» sahifasi ochilganda yuboriladi. 3 kundan ortiq kutgan xabar yuborilmaydi.",
       "«Tarix»: xato xabarni «Qayta yuborish» bilan (eng ko'pi 3 urinish) yoki «Xatolarni qayta yuborish» bilan jamlab yuboring. Telefon yo'q yoki Telegram ulanmagan xatolar qayta yuborilmaydi.",
     ],
     link: { href: '/dashboard/messages', label: 'Xabarlar' },
