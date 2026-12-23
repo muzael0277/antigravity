@@ -327,13 +327,20 @@ function replyProfile(chat: Chat, user: LinkedUser) {
   );
 }
 
-function replyHelp(chat: Chat, user: LinkedUser) {
+/** Markaz botida o'sha markazning nomi, umumiy platforma botida platforma nomi */
+async function botName(bot: Bot): Promise<string> {
+  if (!bot.centerId) return 'EXXO CRM';
+  const center = await prisma.center.findUnique({ where: { id: bot.centerId }, select: { name: true } });
+  return center?.name || 'EXXO CRM';
+}
+
+async function replyHelp(chat: Chat, user: LinkedUser) {
   const forRole = isLearnerRole(user.role)
     ? "• Davomat, to'lovlar va vazifalarni shu yerdan ko'rasiz.\n• Darsga kelinmasa yoki to'lov qabul qilinsa, xabar keladi.\n"
     : "• Bugungi darslar va buyruqlarni ko'rasiz.\n• Yangi buyruq chiqsa, xabar keladi.\n";
   return say(
     chat,
-    '<b>EXXO CRM boti</b>\n' +
+    `<b>${e(await botName(chat.bot))} boti</b>\n` +
       "• Saytdagi «Telegram» tugmasi botni ochadi — «Start» ni bossangiz, tizimga kirasiz.\n" +
       forRole +
       '\nBuyruqlar: /menu, /profil, /chiqish',
@@ -812,7 +819,7 @@ export async function handleTelegramUpdate(bot: Bot, update: TgUpdate) {
     if (await replyWithAgent(chat, msg, text, null)) return;
     return say(
       chat,
-      "Assalomu alaykum! Bu <b>EXXO CRM</b> o'quv markazi boti.\n\n" +
+      `Assalomu alaykum! Bu <b>${e(await botName(chat.bot))}</b> ${chat.bot.centerId ? "o'quv markazi" : 'platformasi'} boti.\n\n` +
         'Akkauntingizni ulash uchun pastdagi tugma orqali telefon raqamingizni yuboring ' +
         "(o'quv markazida ro'yxatdan o'tgan raqam).",
       askPhone

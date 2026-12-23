@@ -11,6 +11,7 @@
  * XAVFSIZLIK: faqat ajratilgan TEST bazada ishlaydi (`exxo_upgrade`, `*_test`, `*_itest`). Ulanish satri chop etilmaydi.
  */
 import http from 'node:http';
+import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { SignJWT } from 'jose';
 
@@ -43,6 +44,13 @@ const prisma = new PrismaClient();
 const secret = new TextEncoder().encode(secretText);
 const rand = Math.random().toString(36).slice(2, 8);
 const results = [];
+const sealSecret = (plain) => {
+  const key = createHash('sha256').update(`lxcrm-box::${process.env.ENCRYPTION_KEY || process.env.DATABASE_URL}`).digest();
+  const iv = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, iv);
+  const data = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
+  return ['v1', iv.toString('base64url'), c.getAuthTag().toString('base64url'), data.toString('base64url')].join('.');
+};
 function check(name, ok, detail = '') {
   results.push({ name, ok });
   console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok || !detail ? '' : `  -> ${String(detail).slice(0, 600)}`}`);
@@ -399,6 +407,13 @@ try {
   });
   await cron();
   check('bekor qilingan sinovning xato eslatmasi qayta yuborilmaydi', (await statusOf(failedReminder)) === 'SKIPPED', await statusOf(failedReminder));
+
+  // ---------- Markaz botining salomlashuvi ----------
+  await prisma.center.update({ where: { id: B.center.id }, data: { telegramBotToken: sealSecret('222:CENTER-TEST-TOKEN'), telegramBotUsername: `salom_${rand}_bot`, telegramWebhookSecret: `s_${rand}` } });
+  tgCalls.length = 0;
+  await fetch(`${BASE}/api/telegram/webhook/${B.center.id}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': `s_${rand}` }, body: JSON.stringify({ update_id: 1, message: { message_id: 1, chat: { id: 555, type: 'private' }, from: { id: 555 }, text: '/start' } }) });
+  const hello = tgCalls.find((c) => c.chat_id === 555)?.text ?? '';
+  check('markaz boti salomida markaz nomi chiqadi', hello.includes(B.center.name) && !hello.includes('EXXO'), hello);
 
   // ---------- Umumiy qidiruv ----------
   const find = async (who, q) => (await api(who, 'GET', `/api/search?q=${encodeURIComponent(q)}`)).json.items ?? [];
