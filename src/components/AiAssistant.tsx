@@ -177,7 +177,7 @@ export default function AiAssistant({ role }: { role: Role }) {
           </div>
 
           {/* Tezkor savollar */}
-          <div className="px-3 py-2 border-b border-border-subtle flex gap-1.5 overflow-x-auto bg-surface-2">
+          <div className="px-3 py-2 border-b border-border-subtle flex gap-1.5 relative overflow-x-auto bg-surface-2">
             {prompts.map((p) => (
               <button
                 key={p}

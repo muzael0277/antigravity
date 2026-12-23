@@ -281,7 +281,7 @@ export default function ScheduleCalendar({ canManage, initialDate }: { canManage
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <div className={`grid gap-px bg-border rounded-2xl overflow-hidden border border-border ${view === 'week' ? 'min-w-[56rem]' : 'min-w-[44rem]'}`} style={{ gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
             {[1, 2, 3, 4, 5, 6, 7].map((d) => (
               <div key={d} className="bg-surface-2 px-2 py-1.5 text-xs font-semibold text-fg-2 text-center">

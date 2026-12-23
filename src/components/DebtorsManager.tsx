@@ -310,7 +310,7 @@ export default function DebtorsManager({
         ) : rows.length === 0 ? (
           <EmptyState compact title={<>Qarzdor o&apos;quvchilar yo&apos;q.</>} />
         ) : (
-          <div className="overflow-x-auto relative">
+          <div className="relative overflow-x-auto relative">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>

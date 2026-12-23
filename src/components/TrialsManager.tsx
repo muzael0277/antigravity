@@ -337,7 +337,7 @@ export default function TrialsManager() {
             description="Yangi sinov darsiga yozish uchun yuqoridagi tugmani bosing yoki boshqa bo'limni tanlang."
           />
         ) : (
-          <div className="overflow-x-auto relative">
+          <div className="relative overflow-x-auto relative">
             <table className="w-full text-left text-sm min-w-[980px]">
               <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>

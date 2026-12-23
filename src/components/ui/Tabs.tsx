@@ -50,7 +50,7 @@ export default function Tabs<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className={cn('flex gap-1 p-1 bg-surface-3 rounded-xl overflow-x-auto max-w-full w-fit', className)}
+      className={cn('flex gap-1 p-1 bg-surface-3 rounded-xl relative overflow-x-auto max-w-full w-fit', className)}
     >
       {items.map((it, i) => {
         const active = it.value === value;

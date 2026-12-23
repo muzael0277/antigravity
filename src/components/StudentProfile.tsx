@@ -460,7 +460,7 @@ export default function StudentProfile({
             {receiptError}
           </div>
         )}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
@@ -607,7 +607,7 @@ export default function StudentProfile({
         <h2 className="px-5 py-3.5 border-b border-border-subtle font-bold text-fg text-sm">
           Hisoblangan qarzdorliklar
         </h2>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>

@@ -950,7 +950,7 @@ function HistoryTab({ batchId, clearBatch }: { batchId: string; clearBatch: () =
       ) : rows.length === 0 ? (
         <EmptyState compact title={<>Xabarlar yo&apos;q.</>} />
       ) : (
-        <div className="overflow-x-auto -mx-5 sm:-mx-6">
+        <div className="relative overflow-x-auto -mx-5 sm:-mx-6">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>

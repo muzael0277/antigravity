@@ -430,7 +430,7 @@ export default function UsersManager({
               ? "Hozircha foydalanuvchilar yo'q."
               : "Qidiruv bo'yicha hech narsa topilmadi."} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>

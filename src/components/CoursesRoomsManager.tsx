@@ -372,15 +372,15 @@ export default function CoursesRoomsManager() {
           ) : (
             <div className="divide-y divide-border-subtle">
               {courses.map((c) => (
-                <div key={c.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
+                <div key={c.id} className="py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                     <p className="font-semibold text-fg text-sm truncate">{c.name}</p>
                     <p className="text-xs text-muted">
                       {c.durationMonths} oy &bull; {c._count.groups} ta guruh
                       {cycleSummary(c, null) ? ` • ${cycleSummary(c, null)}` : ''}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center justify-between gap-2 shrink-0 basis-full sm:basis-auto">
                     <span className="text-sm font-bold text-primary-ink whitespace-nowrap text-right">
                       {coursePriceLabel(c)}
                       <span className="block text-[11px] font-medium text-muted">

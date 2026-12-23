@@ -187,7 +187,7 @@ export default function AnalyticsCenter({ initial }: { initial: Initial }) {
       </Card>
 
       {tabItems.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <Tabs items={tabItems} value={tab} onChange={(v) => change(setTab, v)} label="Tahlil bo'limlari" />
         </div>
       )}
@@ -307,7 +307,7 @@ function SimpleTable({
       {rows.length === 0 ? (
         <EmptyState compact title="Ma'lumot yo'q" />
       ) : (
-        <div className="overflow-x-auto relative">
+        <div className="relative overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted">
@@ -348,7 +348,7 @@ function Bars({ title, data, unit }: { title: string; data: { key: string; value
       {data.length === 0 ? (
         <EmptyState compact title="Ma'lumot yo'q" />
       ) : (
-        <div className="overflow-x-auto relative">
+        <div className="relative overflow-x-auto relative">
           <div className="flex items-end gap-2 h-36 min-w-max" role="img" aria-label={title}>
             {data.map((d) => (
               <div key={d.key} className="flex flex-col items-center justify-end gap-1 w-14 h-full" title={`${d.key}: ${fmt(d.value, unit)}`}>
@@ -568,7 +568,7 @@ function DrillModal({ target, query, onClose }: { target: DrillTarget; query: st
           {res.rows.length === 0 ? (
             <EmptyState compact title="Ro'yxat bo'sh" />
           ) : (
-            <div className="overflow-x-auto relative max-h-[50vh] overflow-y-auto">
+            <div className="relative overflow-x-auto relative max-h-[50vh] overflow-y-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs text-muted sticky top-0 bg-surface">

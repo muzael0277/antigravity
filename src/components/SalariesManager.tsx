@@ -706,7 +706,7 @@ function PayrollTable({
       ) : rows.length === 0 ? (
         <EmptyState compact title={empty} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
@@ -808,7 +808,7 @@ function RatesTable({
       ) : rates.length === 0 ? (
         <EmptyState compact title={<>Stavkalar yo&apos;q.</>} />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
               <tr>
@@ -902,7 +902,7 @@ function DetailBody({
           {row.groups.length === 0 ? (
             <p className="text-sm text-muted">Bu oyda guruhlar yo&apos;q.</p>
           ) : (
-            <div className="overflow-x-auto border border-border rounded-xl">
+            <div className="relative overflow-x-auto border border-border rounded-xl">
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                   <tr>

@@ -697,7 +697,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                 g.isActive ? '' : 'opacity-70'
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div className="min-w-0">
                   <span className="text-xs font-semibold text-primary-ink bg-primary-soft px-2.5 py-0.5 rounded-full">
                     {g.course.name}
@@ -729,8 +729,8 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                     {g.branch.name} {g.room ? `• ${g.room.name}` : ''}
                   </p>
                 </div>
-                <div className="text-right text-xs text-fg-2 shrink-0">
-                  <p className="font-semibold flex items-start justify-end gap-1 text-right">
+                <div className="text-xs text-fg-2 min-w-0 sm:text-right sm:max-w-[55%]">
+                  <p className="font-semibold flex items-start gap-1 sm:justify-end">
                     <Clock className="w-3.5 h-3.5 text-primary-ink mt-px shrink-0" />
                     <span>{formatSchedule(effectiveSchedule(g))}</span>
                   </p>
@@ -767,7 +767,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                           )}
                         </p>
                         {issue && (
-                          <p className="mt-1 flex items-start justify-end gap-1 text-[11px] font-medium text-warning-ink text-right">
+                          <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-warning-ink sm:justify-end">
                             <TriangleAlert className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
                             <span>{issue.message}</span>
                           </p>
@@ -776,7 +776,7 @@ export default function GroupsManager({ canManage }: { canManage: boolean }) {
                     );
                   })()}
                   {canManage && (
-                    <div className="mt-1 -mr-2">
+                    <div className="mt-1 -ml-2 sm:ml-0 sm:-mr-2">
                       <RowActions onEdit={() => setEditing(g)} onDelete={() => setRemoving(g)}>
                         <IconButton label="Jadval va sig'im" onClick={() => setScheduleFor(g)}>
                           <CalendarDays className="w-4 h-4" />

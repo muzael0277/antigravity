@@ -205,7 +205,7 @@ export default function ExamResults({ perms }: { perms: Perms }) {
           ) : exams.length === 0 ? (
             <EmptyState title="Imtihonlar yo'q" description="«Yangi imtihon» tugmasi bilan birinchisini yarating." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="min-w-full text-sm" data-testid="exam-list">
                 <thead>
                   <tr className="text-left text-xs text-muted border-b border-border">
@@ -299,7 +299,7 @@ export default function ExamResults({ perms }: { perms: Perms }) {
           {detail.rows.length === 0 ? (
             <EmptyState title="O'quvchilar yo'q" description="Guruhda o'quvchi yo'q. Guruhga o'quvchi qo'shing yoki guruhsiz imtihonga Excel orqali natija yuklang." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="min-w-full text-sm" data-testid="exam-table">
                 <thead>
                   <tr className="text-left text-xs text-muted border-b border-border">

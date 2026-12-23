@@ -80,7 +80,7 @@ export default function HelpCenter({ articles }: { articles: HelpArticle[] }) {
           onChange={(e) => setQuery(e.target.value)}
         />
         {!searching && categories.length > 1 && (
-          <div className="overflow-x-auto -mx-1 px-1">
+          <div className="relative overflow-x-auto -mx-1 px-1">
             <Tabs items={tabs} value={filter} onChange={setFilter} label="Yordam bo'limlari" idPrefix="help" />
           </div>
         )}

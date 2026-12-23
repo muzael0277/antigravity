@@ -76,7 +76,7 @@ function Changes({ item }: { item: AuditItem }) {
   const hasBefore = item.before !== null && item.before !== undefined;
   const hasAfter = item.after !== null && item.after !== undefined;
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-xs">
         <thead className="text-muted">
           <tr>
@@ -286,7 +286,7 @@ export default function AuditLogViewer() {
           </span>
           {loading && <Loader2 className="w-4 h-4 animate-spin text-muted" />}
         </div>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-muted text-xs">
               <tr>

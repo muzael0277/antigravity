@@ -304,7 +304,7 @@ export default function ReportsCenter({ initial }: { initial: Initial }) {
           {data.rows.length === 0 ? (
             <EmptyState title="Ma'lumot topilmadi" description="Tanlangan davr va filtrlar bo'yicha yozuv yo'q." />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="min-w-full text-sm" data-testid="report-table">
                 <thead>
                   <tr className="text-left text-xs text-muted border-b border-border">
@@ -319,7 +319,7 @@ export default function ReportsCenter({ initial }: { initial: Initial }) {
                   {data.rows.map((r, i) => (
                     <tr key={i} className="border-b border-border/60">
                       {data.columns.map((c) => (
-                        <td key={c.key} className={`py-1.5 pr-4 ${c.type === 'money' || c.type === 'int' || c.type === 'percent' ? 'text-right tabular-nums whitespace-nowrap' : ''}`}>
+                        <td key={c.key} className={`py-1.5 pr-4 ${c.type === 'money' || c.type === 'int' || c.type === 'percent' ? 'text-right tabular-nums whitespace-nowrap' : c.type === 'date' || c.type === 'datetime' ? 'whitespace-nowrap' : ''}`}>
                           {formatCell(c.type, r[c.key])}
                         </td>
                       ))}

@@ -436,7 +436,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             <div className="h-10 rounded-xl skeleton-shimmer" />
           </div>
         ) : tab === 'payments' ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>
@@ -590,7 +590,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
         ) : tab === 'report' ? (
           <FinanceReport month={month} methodLabels={METHOD_LABELS} categoryLabels={CATEGORY_LABELS} />
         ) : tab === 'debtors' ? (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>
@@ -629,7 +629,7 @@ export default function FinanceManager({ canManage }: { canManage: boolean }) {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                 <tr>

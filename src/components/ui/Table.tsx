@@ -20,7 +20,7 @@ export function Table({
 }) {
   return (
     <div className={cn('bg-surface border border-border rounded-2xl shadow-card overflow-hidden', className)}>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm text-left" style={{ minWidth }}>
           {caption && <caption className="sr-only">{caption}</caption>}
           {children}

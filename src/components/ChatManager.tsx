@@ -389,7 +389,7 @@ export default function ChatManager() {
               value={body}
               onChange={(e) => setBody(e.target.value)}
               placeholder="Xabar yozing..."
-              className="flex-1 px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             <button
               type="submit"

@@ -110,7 +110,7 @@ export default function ExamResults({
               />
             </div>
 
-            <div className="rounded-2xl bg-surface border border-border overflow-x-auto">
+            <div className="rounded-2xl bg-surface border border-border relative overflow-x-auto">
               <table className="w-full text-sm min-w-[640px]">
                 <thead className="bg-surface-2 border-b border-border text-xs font-semibold text-muted uppercase tracking-wide">
                   <tr>

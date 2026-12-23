@@ -81,7 +81,7 @@ export default function CentersTab() {
         </Select>
       </FilterBar>
 
-      <Card padded={false} className="overflow-x-auto">
+      <Card padded={false} className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted border-b border-border-subtle">
             <tr>

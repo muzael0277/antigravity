@@ -187,7 +187,7 @@ export default function LeadsManager({ initialLeadId = null }: { initialLeadId?:
           </ul>
         )
       ) : (
-        <div className="grid grid-flow-col auto-cols-[minmax(15rem,1fr)] gap-4 overflow-x-auto pb-2 relative">
+        <div className="grid grid-flow-col auto-cols-[minmax(15rem,1fr)] gap-4 relative overflow-x-auto pb-2 relative">
           {stages.map((stage) => {
             const stageLeads = visible.filter((l) => l.stageId === stage.id);
             return (

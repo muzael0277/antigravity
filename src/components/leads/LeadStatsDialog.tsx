@@ -24,7 +24,7 @@ function Table({ title, rows }: { title: string; rows: Row[] }) {
       {rows.length === 0 ? (
         <p className="text-xs text-muted">Ma&apos;lumot yo&apos;q</p>
       ) : (
-        <div className="overflow-x-auto relative">
+        <div className="relative overflow-x-auto relative">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted">
