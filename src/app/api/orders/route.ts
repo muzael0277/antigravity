@@ -176,6 +176,8 @@ export async function POST(req: NextRequest) {
         body: order.body,
         targetRole: order.targetRole,
         targetUserId: order.targetUserId,
+        attachmentName: order.attachmentName,
+        attachmentPath: order.attachmentPath,
       })
     );
 

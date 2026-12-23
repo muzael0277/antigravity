@@ -1,10 +1,12 @@
 import type { AttendanceStatus, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { readCenterUpload } from '@/lib/uploads';
 import {
   botForCenter,
   escapeHtml as e,
   notifyUsers,
   platformBot,
+  sendFileToUsers,
   sendMessage,
   studentAndParentIds,
 } from '@/lib/telegram';
@@ -77,6 +79,8 @@ export function notifyOrder(o: {
   body: string;
   targetRole: Role | null;
   targetUserId: string | null;
+  attachmentName: string | null;
+  attachmentPath: string | null;
 }) {
   return safe(async () => {
     const STAFF: Role[] = ['ADMIN', 'MANAGER', 'RECEPTION', 'MARKETER', 'ACCOUNTANT', 'TEACHER'];
@@ -90,10 +94,15 @@ export function notifyOrder(o: {
           },
           select: { id: true },
         });
+    const ids = recipients.map((r) => r.id);
     await notifyUsers(
-      recipients.map((r) => r.id),
+      ids,
       `📋 <b>Yangi buyruq:</b> ${e(o.title)}\n\n${e(o.body.slice(0, 800))}${o.body.length > 800 ? '…' : ''}\n\nSaytda tanishganingizni tasdiqlang.`
     );
+    if (o.attachmentPath) {
+      const data = await readCenterUpload(o.centerId, o.attachmentPath);
+      await sendFileToUsers(ids, { name: o.attachmentName || 'buyruq', data });
+    }
   });
 }
 

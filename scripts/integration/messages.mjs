@@ -80,7 +80,10 @@ const mock = http.createServer((req, res) => {
   let b = '';
   req.on('data', (c) => (b += c));
   req.on('end', () => {
-    const body = JSON.parse(b || '{}');
+    let body;
+    if (req.headers['content-type']?.startsWith('multipart/')) {
+      body = { method: req.url.split('/').pop(), chat_id: /name="chat_id"\r\n\r\n([^\r]*)/.exec(b)?.[1] ?? '', raw: b };
+    } else body = JSON.parse(b || '{}');
     tgCalls.push(body);
     res.setHeader('content-type', 'application/json');
     res.end(String(body.chat_id).startsWith('fail') ? '{"ok":false,"description":"Forbidden: bot was blocked by the user"}' : '{"ok":true,"result":true}');
@@ -414,6 +417,22 @@ try {
   await fetch(`${BASE}/api/telegram/webhook/${B.center.id}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': `s_${rand}` }, body: JSON.stringify({ update_id: 1, message: { message_id: 1, chat: { id: 555, type: 'private' }, from: { id: 555 }, text: '/start' } }) });
   const hello = tgCalls.find((c) => c.chat_id === 555)?.text ?? '';
   check('markaz boti salomida markaz nomi chiqadi', hello.includes(B.center.name) && !hello.includes('EXXO'), hello);
+
+  // ---------- Buyruq ilovasi botga ham boradi ----------
+  await prisma.user.update({ where: { id: teacher.id }, data: { telegramId: '7001' } });
+  for (const [fileName, method] of [['rasm.png', 'sendPhoto'], ['hujjat.pdf', 'sendDocument']]) {
+    tgCalls.length = 0;
+    const form = new FormData();
+    form.set('title', `Ilova ${fileName} ${rand}`);
+    form.set('body', 'Matn');
+    form.set('targetUserId', teacher.id);
+    form.set('file', new Blob(['ILOVA-MAZMUNI']), fileName);
+    const token = await new SignJWT({ userId: admin.id, role: admin.role, centerId: admin.centerId, sv: 0 }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('1h').sign(secret);
+    const res = await fetch(`${BASE}/api/orders`, { method: 'POST', headers: { cookie: `crm_token=${token}` }, body: form });
+    await sleep(1500);
+    const sent = tgCalls.find((c) => c.method === method);
+    check(`buyruq ilovasi botga boradi (${method})`, res.status === 201 && sent?.chat_id === '7001' && sent.raw.includes('ILOVA-MAZMUNI') && sent.raw.includes(fileName), JSON.stringify([res.status, tgCalls.map((c) => c.method ?? 'sendMessage')]));
+  }
 
   // ---------- Umumiy qidiruv ----------
   const find = async (who, q) => (await api(who, 'GET', `/api/search?q=${encodeURIComponent(q)}`)).json.items ?? [];
