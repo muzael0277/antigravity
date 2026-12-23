@@ -23,3 +23,12 @@ export function centerBotHint(centerBotUsername: string | null): string {
     `Botni ochib «Start» ni bosing: https://t.me/${username}`
   );
 }
+
+/** Ro'yxatdan o'tmoqchi bo'lgan odamning raqami allaqachon xodim/o'quvchi akkauntida bo'lsa (oddiy matn) */
+export function alreadyMemberText(centerName: string | null): string {
+  const place = centerName ? `«${centerName}» markazida` : 'platformada';
+  return (
+    `Siz ${place} allaqachon ro'yxatdan o'tgansiz, shu raqam bilan yangi markaz ochib bo'lmaydi.\n` +
+    "Yangi markaz ochish uchun boshqa telefon raqamli Telegramdan foydalaning yoki saytda email orqali ro'yxatdan o'ting."
+  );
+}

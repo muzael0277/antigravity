@@ -13,7 +13,7 @@ import { getAccess } from '@/lib/permissions';
 import { clampReply } from '@/lib/social-core';
 import { normalizeUzPhone } from '@/lib/phone';
 import { agentGate, pauseAgentChat } from '@/lib/agent-runtime';
-import { centerBotHint, redirectsToCenterBot } from '@/lib/platform-bot-core';
+import { alreadyMemberText, centerBotHint, redirectsToCenterBot } from '@/lib/platform-bot-core';
 import { groupAddressed, isGroupMode, ownerPauseUntil, stripMention } from '@/lib/agent-gate';
 
 /** EXXO CRM Telegram boti: kirishni tasdiqlash, akkauntni ulash, ma'lumotlarni ko'rish */
@@ -419,6 +419,10 @@ async function confirmLoginRequest(chat: Chat, from: TgUser, token: string) {
   if (chat.bot.centerId && req.purpose === 'login' && !linked) {
     return say(chat, "⚠️ Bu Telegram akkaunt boshqa o'quv markaziga ulangan. Administratorga murojaat qiling.");
   }
+  // Xodim yoki o'quvchi «ro'yxatdan o'tish» ni bossa: nega bo'lmasligini aytamiz
+  if (!chat.bot.centerId && req.purpose === 'register' && linked && linked.role !== 'ADMIN') {
+    return say(chat, `ℹ️ ${e(alreadyMemberText(linked.center?.name ?? null))}`, removeKeyboard);
+  }
   const own = !chat.bot.centerId && req.purpose !== 'link' && linked ? await ownCenterBotFor(linked) : null;
   if (own) {
     return say(
@@ -482,6 +486,16 @@ async function completeRegistration(
       { reply_markup: { remove_keyboard: true } }
     );
     return true;
+  }
+  if (!chat.bot.centerId && req.purpose === 'register') {
+    const member = await prisma.user.findFirst({
+      where: { phone: { in: phoneVariants(phone) }, role: { not: 'ADMIN' } },
+      select: { center: { select: { name: true } } },
+    });
+    if (member) {
+      await say(chat, `ℹ️ ${e(alreadyMemberText(member.center?.name ?? null))}`, removeKeyboard);
+      return true;
+    }
   }
   // Kirish (login) hech qachon yangi akkaunt ochmaydi: raqam bazada bo'lmasa — xabar
   if (req.purpose === 'login') {

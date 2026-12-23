@@ -434,6 +434,34 @@ try {
     check(`buyruq ilovasi botga boradi (${method})`, res.status === 201 && sent?.chat_id === '7001' && sent.raw.includes('ILOVA-MAZMUNI') && sent.raw.includes(fileName), JSON.stringify([res.status, tgCalls.map((c) => c.method ?? 'sendMessage')]));
   }
 
+  // ---------- Platforma boti orqali ro'yxatdan o'tish ----------
+  const platformSecret = createHash('sha256').update(`lxcrm-webhook::${process.env.TELEGRAM_BOT_TOKEN}`).digest('hex');
+  const botSays = async (tgId, message) => {
+    tgCalls.length = 0;
+    await fetch(`${BASE}/api/telegram/webhook`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': platformSecret }, body: JSON.stringify({ update_id: 2, message: { message_id: 2, chat: { id: tgId, type: 'private' }, from: { id: tgId, first_name: 'Sinov' }, ...message } }) });
+    return tgCalls.filter((c) => c.chat_id === tgId).map((c) => c.text).join(' | ');
+  };
+  const startRegister = async () => {
+    const r = await fetch(`${BASE}/api/auth/telegram/start`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ purpose: 'register' }) });
+    const j = await r.json();
+    return { token: new URL(j.url).searchParams.get('start'), cookie: r.headers.get('set-cookie').split(';')[0] };
+  };
+  const newId = 8_000_000 + Math.floor(Math.random() * 900000);
+  const newPhone = phone();
+  const reg3 = await startRegister();
+  await botSays(newId, { text: `/start ${reg3.token}` });
+  await botSays(newId, { contact: { phone_number: newPhone, user_id: newId } });
+  tgCalls.length = 0;
+  const done = await (await fetch(`${BASE}/api/auth/telegram/status`, { headers: { cookie: reg3.cookie } })).json();
+  await sleep(1000);
+  const owner = await prisma.user.findFirst({ where: { phone: newPhone } });
+  check("yangi odam platforma botida ro'yxatdan o'tadi va tasdiq xabari keladi", done.status === 'ok' && owner?.role === 'ADMIN' && tgCalls.some((c) => c.chat_id === String(newId) && /muvaffaqiyatli/.test(c.text)), JSON.stringify([done, tgCalls.map((c) => c.text)]));
+  if (owner) await prisma.user.delete({ where: { id: owner.id } });
+  await prisma.user.update({ where: { id: student.id }, data: { telegramId: String(newId + 1) } });
+  const reg4 = await startRegister();
+  const why = await botSays(newId + 1, { text: `/start ${reg4.token}` });
+  check("o'quvchi ro'yxatdan o'tmoqchi bo'lsa sababi aytiladi", why.includes('allaqachon') && why.includes(A.center.name), why);
+
   // ---------- Umumiy qidiruv ----------
   const find = async (who, q) => (await api(who, 'GET', `/api/search?q=${encodeURIComponent(q)}`)).json.items ?? [];
   const own = await find(admin, student.fullName);

@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { centerBlockedFor } from '@/lib/platform-auth';
 import { BLOCKED_LOGIN_MESSAGE } from '@/lib/platform-core';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { appOrigin, findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
-import { centerLoginPath, ownCenterBotFor } from '@/lib/telegram';
+import { centerLoginPath, ownCenterBotFor, platformBot, sendMessage } from '@/lib/telegram';
+import { alreadyMemberText } from '@/lib/platform-bot-core';
 import { phoneVariants } from '@/lib/telegram-bot';
 import { isPlatformAdminContact } from '@/lib/plans';
 import { SUPERADMIN_COOKIE_NAME, SUPERADMIN_COOKIE_OPTIONS, signSuperadminToken } from '@/lib/session';
@@ -65,7 +66,7 @@ async function registerByPhone(request: {
       error: "Bu raqam bilan o'quvchi yoki xodim topilmadi. O'quv markazingiz administratoriga murojaat qiling.",
     } as const;
   }
-  return prisma.user.create({
+  const owner = await prisma.user.create({
     data: {
       fullName: (request.fullName || request.username || 'Foydalanuvchi').trim().slice(0, 120),
       phone,
@@ -74,6 +75,13 @@ async function registerByPhone(request: {
     },
     select: userSelect,
   });
+  const bot = platformBot();
+  if (bot) {
+    after(() =>
+      sendMessage(bot, telegramId, "✅ Ro'yxatdan muvaffaqiyatli o'tdingiz! Saytda markazingizni yarating. Keyingi safar «Telegram» tugmasi orqali kirasiz.")
+    );
+  }
+  return owner;
 }
 
 /**
@@ -84,12 +92,19 @@ async function registerByPhone(request: {
 async function botMismatch(
   botCenterId: string | null,
   user: { role: string; centerId: string | null },
-  origin: string
+  origin: string,
+  purpose: string
 ): Promise<string | null> {
   if (botCenterId) {
     return user.centerId === botCenterId
       ? null
       : 'Bu Telegram akkaunt boshqa o‘quv markaziga ulangan. Administratorga murojaat qiling.';
+  }
+  if (purpose === 'register' && user.role !== 'ADMIN') {
+    const center = user.centerId
+      ? await prisma.center.findUnique({ where: { id: user.centerId }, select: { name: true } })
+      : null;
+    return alreadyMemberText(center?.name ?? null);
   }
   const own = await ownCenterBotFor(user);
   return own
@@ -176,7 +191,7 @@ export async function GET(req: NextRequest) {
   if (!byTelegram && request.phone) {
     const user = await registerByPhone(request);
     if ('error' in user) return clearCookie(NextResponse.json({ status: 'error', error: user.error }));
-    const mismatch = await botMismatch(request.botCenterId, user, appOrigin(req));
+    const mismatch = await botMismatch(request.botCenterId, user, appOrigin(req), request.purpose);
     if (mismatch) return clearCookie(NextResponse.json({ status: 'error', error: mismatch }));
     if (!user.isActive) {
       return clearCookie(
@@ -200,7 +215,7 @@ export async function GET(req: NextRequest) {
     providerId: request.telegramId,
     fullName: request.fullName || request.username || 'Telegram foydalanuvchi',
   });
-  const mismatch = await botMismatch(request.botCenterId, user, appOrigin(req));
+  const mismatch = await botMismatch(request.botCenterId, user, appOrigin(req), request.purpose);
   if (mismatch) return clearCookie(NextResponse.json({ status: 'error', error: mismatch }));
   if (!user.isActive) {
     return clearCookie(
