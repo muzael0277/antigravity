@@ -349,7 +349,7 @@ export default function SalariesManager({
         items={[
           { value: 'sheet', label: `Vedomost: ${monthLabel(month)}` },
           { value: 'rates', label: 'Stavkalar' },
-          ...(ownOnly ? [] : [{ value: 'tabel' as const, label: 'Tabel' }]),
+          ...(ownOnly ? [] : [{ value: 'tabel' as const, label: "O'rinbosarlar" }]),
         ]}
       />
 
