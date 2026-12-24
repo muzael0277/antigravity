@@ -1204,7 +1204,7 @@ export default function SettingsManager({
 
       {isAdmin && <AccessLinksSection />}
       <MyTelegramSection linked={!!user.telegramId} botUsername={botUsername} isAdmin={isAdmin} />
-      <MyChannelsSection />
+      {user.role !== 'TEACHER' && <MyChannelsSection />}
       {isAdmin && <CenterBotSection />}
       {isAdmin && <SocialChannelsSection />}
       {isAdmin && <BillingSettingsSection />}
