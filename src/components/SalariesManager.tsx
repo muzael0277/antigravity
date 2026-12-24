@@ -300,7 +300,6 @@ export default function SalariesManager({
           note: '',
         };
 
-  const staffName = (id: string) => options?.staff.find((s) => s.id === id)?.fullName ?? '';
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -594,12 +593,11 @@ export default function SalariesManager({
             label: 'Guruh (ixtiyoriy)',
             type: 'select',
             showIf: (v) => v.type !== 'FIXED_MONTHLY',
-            options: [
+            optionsFor: (v) => [
               { value: '', label: 'Barcha guruhlar' },
-              ...(options?.groups ?? []).map((g) => ({
-                value: g.id,
-                label: `${g.name}${staffName(g.teacherId) ? ` (${staffName(g.teacherId)})` : ''}${g.isActive ? '' : ' — arxiv'}`,
-              })),
+              ...(options?.groups ?? [])
+                .filter((g) => g.teacherId === (rateForm?.mode === 'edit' ? rateForm.rate.userId : v.userId))
+                .map((g) => ({ value: g.id, label: `${g.name}${g.isActive ? '' : ' — arxiv'}` })),
             ],
           },
           {

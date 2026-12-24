@@ -26,6 +26,8 @@ export interface FormField {
   required?: boolean;
   placeholder?: string;
   options?: { value: string; label: string }[];
+  /** Boshqa maydon qiymatiga bog'liq variantlar; tanlangan qiymat ro'yxatda qolmasa bo'shatiladi */
+  optionsFor?: (values: FormValues) => { value: string; label: string }[];
   /** Butun qatorni egallash */
   full?: boolean;
   hint?: string;
@@ -93,7 +95,11 @@ function FormBody({
   onClose: () => void;
   onSubmit: (values: FormValues) => Promise<string | void>;
 }) {
-  const [values, setValues] = useState<FormValues>(initial);
+  const [raw, setValues] = useState<FormValues>(initial);
+  const values = { ...raw };
+  for (const f of fields) {
+    if (f.optionsFor && values[f.name] && !f.optionsFor(raw).some((o) => o.value === values[f.name])) values[f.name] = '';
+  }
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -140,7 +146,7 @@ function FormBody({
               </label>
               {f.type === 'select' ? (
                 <select {...common} onChange={(e) => set(e.target.value)} className={inputCls}>
-                  {f.options?.map((o) => (
+                  {(f.optionsFor?.(values) ?? f.options)?.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
                     </option>
