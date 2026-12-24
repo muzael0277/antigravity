@@ -120,10 +120,12 @@ export default function AttendanceManager() {
     setLoading(true);
     setSavedMsg('');
     setErrorMsg('');
-    const result = await fetchAttendancePayload(
+    let result = await fetchAttendancePayload(
       selectedGroupId ?? groupId,
       selectedDate ?? lessonDate
     );
+    // Boshqa sanada tanlangan guruh ko'rinmasligi mumkin (o'rinbosarlik faqat bir kunga)
+    if (!result.ok) result = await fetchAttendancePayload('', selectedDate ?? lessonDate);
     if (result.ok) {
       setGroups(result.data.groups || []);
       if (result.activeGroupId && result.activeGroupId !== groupId) {

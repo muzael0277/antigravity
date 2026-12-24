@@ -260,7 +260,11 @@ export async function exceptionConflicts(
   for (const c of findConflicts(all)) {
     if (!(mine(c.a) || mine(c.b))) continue;
     const other = c.a.groupId === group.id ? c.b : c.a;
-    if (other.groupId === group.id && c.type === 'group') continue;
+    // Guruhning ikkinchi darsi ustma-ust tushsa taqvimda takror karta chiqadi: rad etiladi
+    if (other.groupId === group.id) {
+      messages.push(`Guruhning ${c.date} kuni ${other.start}–${other.end} da darsi bor. O'qituvchini almashtirish uchun shu darsni ochib "O'rinbosar o'qituvchi"ni tanlang`);
+      continue;
+    }
     const what = c.type === 'teacher' ? "O'qituvchi" : c.type === 'room' ? 'Xona' : 'Guruh';
     messages.push(`${what} ${c.date} kuni ${other.start}–${other.end} da "${other.groupName}" bilan band`);
   }

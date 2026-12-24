@@ -7,6 +7,18 @@ import { can } from '@/lib/permissions';
 import { isDateString, localDateString, tashkentNow } from '@/lib/dates';
 import { onAttendanceSaved } from '@/lib/billing-service';
 
+/** O'qituvchi o'z guruhlari va shu kuni o'zi o'rinbosar (yoki dars o'qituvchisi) bo'lgan guruhlar bilan ishlaydi */
+const teacherGroups = (teacherId: string, date: string) => ({
+  OR: [
+    { teacherId },
+    {
+      exceptions: {
+        some: { teacherId, OR: [{ date, type: { in: ['REPLACEMENT', 'EXTRA', 'MAKEUP'] } }, { newDate: date, type: 'RESCHEDULED' }] },
+      },
+    },
+  ],
+});
+
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user || !user.centerId) {
@@ -27,7 +39,7 @@ export async function GET(req: NextRequest) {
   const groups = await prisma.group.findMany({
     where:
       user.role === 'TEACHER'
-        ? { centerId: user.centerId, teacherId: user.id, isActive: true }
+        ? { centerId: user.centerId, isActive: true, ...teacherGroups(user.id, lessonDate) }
         : { centerId: user.centerId, isActive: true },
     orderBy: { name: 'asc' },
     select: {
@@ -48,7 +60,7 @@ export async function GET(req: NextRequest) {
     where: {
       id: groupId,
       centerId: user.centerId,
-      ...(user.role === 'TEACHER' ? { teacherId: user.id } : {}),
+      ...(user.role === 'TEACHER' ? teacherGroups(user.id, lessonDate) : {}),
     },
     include: {
       students: {
@@ -109,7 +121,7 @@ export async function POST(req: NextRequest) {
       where: {
         id: groupId,
         centerId: user.centerId,
-        ...(user.role === 'TEACHER' ? { teacherId: user.id } : {}),
+        ...(user.role === 'TEACHER' ? teacherGroups(user.id, lessonDate) : {}),
       },
       include: {
         students: { select: { studentId: true } },
