@@ -24,13 +24,19 @@ export interface Actor {
 
 export const examWhere = (actor: Actor): Prisma.ScoredExamWhereInput => ({
   centerId: actor.centerId,
-  ...(actor.role === 'TEACHER' ? { group: { teacherId: actor.id } } : {}),
+  ...(actor.role === 'TEACHER' ? { OR: [{ group: { teacherId: actor.id } }, { examinerId: actor.id }] } : {}),
 });
 
 const EXAM_INCLUDE = {
   criteria: { orderBy: { position: 'asc' as const } },
   group: { select: { id: true, name: true, teacherId: true } },
+  examiner: { select: { id: true, fullName: true } },
 } satisfies Prisma.ScoredExamInclude;
+
+/** Markazning faol o'qituvchisimi (nazoratchi sifatida tayinlash uchun) */
+export async function isCenterTeacher(centerId: string, id: string) {
+  return !!(await prisma.user.findFirst({ where: { id, centerId, role: 'TEACHER', isActive: true }, select: { id: true } }));
+}
 
 export async function loadExam(actor: Actor, id: string) {
   return prisma.scoredExam.findFirst({ where: { id, ...examWhere(actor) }, include: EXAM_INCLUDE });

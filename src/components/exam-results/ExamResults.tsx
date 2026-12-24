@@ -12,6 +12,7 @@ import { inputClass } from '@/components/ui/Field';
 import { STATUS_LABELS, type ResultStatus } from '@/lib/score-exam-core';
 
 interface ExamListItem {
+  examiner: string | null;
   id: string;
   title: string;
   examDate: string;
@@ -40,7 +41,7 @@ interface Row {
   entered: number;
 }
 interface Detail {
-  exam: { id: string; title: string; examDate: string; passingPercent: number; notes: string | null; group: { id: string; name: string } | null; criteria: Criterion[] };
+  exam: { examiner: { id: string; fullName: string } | null; id: string; title: string; examDate: string; passingPercent: number; notes: string | null; group: { id: string; name: string } | null; criteria: Criterion[] };
   rows: Row[];
   stats: { students: number; complete: number; incomplete: number; passed: number; failed: number; average: number | null; highest: number | null; lowest: number | null; passRate: number | null; perCriterion: { id: string; average: number | null; entered: number }[] };
 }
@@ -213,6 +214,7 @@ export default function ExamResults({ perms }: { perms: Perms }) {
                     <th className="py-2 pr-4">Imtihon</th>
                     <th className="py-2 pr-4">Sana</th>
                     <th className="py-2 pr-4">Guruh</th>
+                    <th className="py-2 pr-4">Nazoratchi</th>
                     <th className="py-2 pr-4">Mezonlar</th>
                     <th className="py-2 pr-4">Natijalar</th>
                   </tr>
@@ -227,6 +229,7 @@ export default function ExamResults({ perms }: { perms: Perms }) {
                       </td>
                       <td className="py-2 pr-4 whitespace-nowrap">{e.examDate}</td>
                       <td className="py-2 pr-4">{e.group?.name ?? '—'}</td>
+                      <td className="py-2 pr-4 whitespace-nowrap">{e.examiner ?? '—'}</td>
                       <td className="py-2 pr-4 tabular-nums">{e.criteriaCount}</td>
                       <td className="py-2 pr-4 tabular-nums">{e.resultsCount}</td>
                     </tr>
@@ -247,7 +250,7 @@ export default function ExamResults({ perms }: { perms: Perms }) {
               </button>
               <h2 className="text-lg font-bold text-fg">{detail.exam.title}</h2>
               <p className="text-xs text-muted">
-                {detail.exam.examDate} · {detail.exam.group?.name ?? 'Guruhsiz'} · o&apos;tish bali {detail.exam.passingPercent}%
+                {detail.exam.examDate} · {detail.exam.group?.name ?? 'Guruhsiz'} · o&apos;tish bali {detail.exam.passingPercent}%{detail.exam.examiner ? ` · nazoratchi: ${detail.exam.examiner.fullName}` : ''}
               </p>
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
@@ -419,6 +422,8 @@ function ExamFormModal({
   const [criteria, setCriteria] = useState<CritDraft[]>(
     exam ? exam.criteria.map((c) => ({ name: c.name, maxPoints: String(c.maxPoints), weight: String(c.weight) })) : PRESETS.IELTS
   );
+  const [examinerId, setExaminerId] = useState(exam?.examiner?.id ?? '');
+  const [examiners, setExaminers] = useState<{ id: string; fullName: string }[] | null>(null);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [templateName, setTemplateName] = useState('');
   const [note, setNote] = useState('');
@@ -431,6 +436,11 @@ function ExamFormModal({
     });
   }, []);
   useEffect(loadTemplates, [loadTemplates]);
+  useEffect(() => {
+    fetchJson<{ choose?: boolean; teachers?: { id: string; fullName: string }[] }>('/api/scored-exams/examiners').then((r) => {
+      if (r.ok && r.data.choose) setExaminers(r.data.teachers ?? []);
+    });
+  }, []);
 
   async function submit() {
     setBusy(true);
@@ -438,7 +448,7 @@ function ExamFormModal({
     const res = await fetch(exam ? `/api/scored-exams/${exam.id}` : '/api/scored-exams', {
       method: exam ? 'PATCH' : 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title, examDate, groupId: groupId || null, passingPercent: passing, criteria: locked ? undefined : criteria }),
+      body: JSON.stringify({ title, examDate, groupId: groupId || null, examinerId: examiners ? examinerId : undefined, passingPercent: passing, criteria: locked ? undefined : criteria }),
     });
     const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
     setBusy(false);
@@ -495,6 +505,19 @@ function ExamFormModal({
             <input className={inputClass} value={passing} onChange={(e) => setPassing(e.target.value)} inputMode="decimal" aria-label="O'tish bali" />
           </label>
         </div>
+        {examiners && (
+          <label className="text-xs font-semibold text-fg-2 flex flex-col gap-1">
+            Imtihon oluvchi o&apos;qituvchi (nazoratchi)
+            <select className={inputClass} value={examinerId} onChange={(e) => setExaminerId(e.target.value)} aria-label="Nazoratchi o'qituvchi">
+              <option value="">Tanlang</option>
+              {examiners.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.fullName}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {locked ? (
           <p className="text-xs text-muted">Ballar kiritilgan, shuning uchun mezonlarni o&apos;zgartirib bo&apos;lmaydi.</p>
         ) : (

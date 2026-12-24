@@ -121,21 +121,29 @@ try {
   // ---------- Kirish va ruxsat ----------
   check('kirmagan: 401', (await api(null, 'GET', '/api/scored-exams')).status === 401);
   check("o'quvchi: 403", (await api(studentUser, 'GET', '/api/scored-exams')).status === 403);
-  check("noto'g'ri imtihon: nomsiz 400", (await api(admin, 'POST', '/api/scored-exams', { title: '', examDate: today, criteria })).status === 400);
-  check("noto'g'ri sana 400", (await api(admin, 'POST', '/api/scored-exams', { title: 'X', examDate: '2026-02-31', criteria })).status === 400);
-  check('mezonsiz 400', (await api(admin, 'POST', '/api/scored-exams', { title: 'X', examDate: today, criteria: [] })).status === 400);
-  check('maks ball 0 → 400', (await api(admin, 'POST', '/api/scored-exams', { title: 'X', examDate: today, criteria: [{ name: 'A', maxPoints: 0 }] })).status === 400);
-  check('takror mezon nomi 400', (await api(admin, 'POST', '/api/scored-exams', { title: 'X', examDate: today, criteria: [{ name: 'A', maxPoints: 1 }, { name: 'a', maxPoints: 2 }] })).status === 400);
-  check('boshqa markaz guruhi: 404', (await api(admin, 'POST', '/api/scored-exams', { title: 'X', examDate: today, groupId: 'zzzz', criteria })).status === 404);
+  check("noto'g'ri imtihon: nomsiz 400", (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: '', examDate: today, criteria })).status === 400);
+  check("noto'g'ri sana 400", (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'X', examDate: '2026-02-31', criteria })).status === 400);
+  check('mezonsiz 400', (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'X', examDate: today, criteria: [] })).status === 400);
+  check('maks ball 0 → 400', (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'X', examDate: today, criteria: [{ name: 'A', maxPoints: 0 }] })).status === 400);
+  check('takror mezon nomi 400', (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'X', examDate: today, criteria: [{ name: 'A', maxPoints: 1 }, { name: 'a', maxPoints: 2 }] })).status === 400);
+  check('boshqa markaz guruhi: 404', (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'X', examDate: today, groupId: 'zzzz', criteria })).status === 404);
 
-  const c1 = await api(admin, 'POST', '/api/scored-exams', { title: 'IELTS mock', examDate: today, groupId: G1.id, passingPercent: 60, criteria });
+  const c1 = await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'IELTS mock', examDate: today, groupId: G1.id, passingPercent: 60, criteria });
   check('admin imtihon yaratadi (201)', c1.status === 201 && !!c1.json.id, JSON.stringify(c1.json));
   const E1 = c1.json.id;
+  check('admin nazoratchisiz: 400', (await api(admin, 'POST', '/api/scored-exams', { title: 'N', examDate: today, criteria })).status === 400);
+  check("nazoratchi o'qituvchi bo'lmasa 404", (await api(admin, 'POST', '/api/scored-exams', { title: 'N', examDate: today, criteria, examinerId: studentUser.id })).status === 404);
+  const own = await api(teacher2, 'POST', '/api/scored-exams', { title: 'Oz', examDate: today, groupId: G2.id, criteria, examinerId: admin.id });
+  const ownRow = await prisma.scoredExam.findUnique({ where: { id: own.json.id } });
+  check("o'qituvchi yaratsa nazoratchi o'zi", ownRow?.examinerId === teacher2.id);
+  const sup = await api(admin, 'POST', '/api/scored-exams', { title: 'Nazorat', examDate: today, groupId: G1.id, criteria, examinerId: teacher2.id });
+  check("tayinlangan nazoratchi boshqa guruh imtihonini ko'radi", (await api(teacher2, 'GET', `/api/scored-exams/${sup.json.id}`)).status === 200);
+  await prisma.scoredExam.deleteMany({ where: { id: { in: [own.json.id, sup.json.id] } } });
   const tplRes = await api(teacher2, 'POST', '/api/scored-exams/templates', { name: `Shablon ${rand}`, criteria: [{ name: 'Og\'zaki', maxPoints: 5 }] });
   check('shablon saqlandi', tplRes.status === 201, JSON.stringify(tplRes));
   check('shablon: noto\'g\'ri mezon 400', (await api(admin, 'POST', '/api/scored-exams/templates', { name: 'X', criteria: [] })).status === 400);
   check("shablon: o'quvchi 403", (await api(studentUser, 'GET', '/api/scored-exams/templates')).status === 403);
-  const e1 = await api(admin, 'POST', '/api/scored-exams', { title: 'Tahrir', examDate: today, groupId: G1.id, criteria });
+  const e1 = await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'Tahrir', examDate: today, groupId: G1.id, criteria });
   const e1Id = e1.body?.id ?? e1.data?.id ?? e1.json?.id;
   const patched = await api(admin, 'PATCH', `/api/scored-exams/${e1Id}`, { title: 'Tahrirlandi', groupId: G2.id, criteria: [{ name: 'Yangi', maxPoints: 20 }] });
   check('tahrirlash: nom, guruh, mezon', patched.status === 200, JSON.stringify(patched));
@@ -212,7 +220,7 @@ try {
   check('nomni o\'zgartirish', (await api(admin, 'PATCH', `/api/scored-exams/${E1}`, { title: 'IELTS final', passingPercent: 90 })).status === 200 && (await api(admin, 'GET', `/api/scored-exams/${E1}`)).json.rows.find((r) => r.studentId === S1.id).status === 'FAILED');
   check("o'tish bali 101 → 400", (await api(admin, 'PATCH', `/api/scored-exams/${E1}`, { passingPercent: 101 })).status === 400);
   check("bo'sh PATCH → 400", (await api(admin, 'PATCH', `/api/scored-exams/${E1}`, {})).status === 400);
-  const ex2 = (await api(admin, 'POST', '/api/scored-exams', { title: 'Bo\'sh', examDate: today, criteria })).json.id;
+  const ex2 = (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'Bo\'sh', examDate: today, criteria })).json.id;
   check('natijasiz imtihonda mezonlar o\'zgaradi', (await api(admin, 'PATCH', `/api/scored-exams/${ex2}`, { criteria: [{ name: 'Yagona', maxPoints: 100 }] })).status === 200 && (await api(admin, 'GET', `/api/scored-exams/${ex2}`)).json.exam.criteria.length === 1);
 
   // ---------- Excel ----------
@@ -229,7 +237,7 @@ try {
   check('markaz B eksport: 404', (await raw(adminB, 'GET', `/api/scored-exams/${E1}/export`)).status === 404);
 
   // Import: yangi imtihon, shablon asosida
-  const E3 = (await api(admin, 'POST', '/api/scored-exams', { title: 'Import', examDate: today, groupId: G1.id, criteria: [{ name: 'Theory', maxPoints: 40 }, { name: 'Practical', maxPoints: 60 }] })).json.id;
+  const E3 = (await api(admin, 'POST', '/api/scored-exams', { examinerId: teacher1.id, title: 'Import', examDate: today, groupId: G1.id, criteria: [{ name: 'Theory', maxPoints: 40 }, { name: 'Practical', maxPoints: 60 }] })).json.id;
   const tpl = Buffer.from(await (await raw(admin, 'GET', `/api/scored-exams/${E3}/export?template=1`)).arrayBuffer());
   const twb = new ExcelJS.Workbook();
   await twb.xlsx.load(tpl);

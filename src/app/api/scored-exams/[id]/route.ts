@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { audit } from '@/lib/audit';
 import { isYmd } from '@/lib/group-schedule';
 import { parseCriteria, parseNumber } from '@/lib/score-exam-core';
-import { buildSheet } from '@/lib/score-exam-service';
+import { buildSheet, isCenterTeacher } from '@/lib/score-exam-service';
 import { requireExam } from '@/lib/score-exam-http';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,6 +23,7 @@ export async function GET(_req: NextRequest, { params }: Ctx) {
       passingPercent: exam.passingPercent,
       notes: exam.notes,
       group: exam.group ? { id: exam.group.id, name: exam.group.name } : null,
+      examiner: exam.examiner,
       criteria: exam.criteria.map((c) => ({ id: c.id, name: c.name, maxPoints: c.maxPoints, weight: c.weight })),
     },
     rows: sheet.rows,
@@ -67,6 +68,13 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
       }
       data.groupId = groupId;
     }
+  }
+  // Nazoratchini faqat o'qituvchi bo'lmagan xodim almashtiradi
+  if (b.examinerId !== undefined && auth.actor.role !== 'TEACHER' && b.examinerId !== exam.examinerId) {
+    const examinerId = typeof b.examinerId === 'string' ? b.examinerId : '';
+    if (!examinerId) return NextResponse.json({ error: "Imtihon oluvchi o'qituvchini tanlang" }, { status: 400 });
+    if (!(await isCenterTeacher(auth.actor.centerId, examinerId))) return NextResponse.json({ error: "O'qituvchi topilmadi" }, { status: 404 });
+    data.examinerId = examinerId;
   }
   let newCriteria: ReturnType<typeof parseCriteria> | null = null;
   if (b.criteria !== undefined) {

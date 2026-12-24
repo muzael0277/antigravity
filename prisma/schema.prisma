@@ -333,6 +333,7 @@ model User {
   trialResponsible TrialLesson[] @relation("TrialResponsible")
   trialStudents    TrialLesson[] @relation("TrialStudent")
   scoredExamResults ScoredExamResult[]
+  examinedExams     ScoredExam[]       @relation("ExamExaminer")
   assignedTasks     StaffTask[]            @relation("StaffTaskAssignee")
   pointEntries      PointEntry[]           @relation("PointEntryStudent")
   libraryLoans      LibraryLoan[]          @relation("LibraryLoanStudent")
@@ -1930,9 +1931,11 @@ model ScoredExam {
   passingPercent Float    @default(50) @map("passing_percent")
   notes          String?
   createdById    String?  @map("created_by_id")
+  examinerId     String?  @map("examiner_id") // imtihon oluvchi (nazoratchi) o'qituvchi
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
+  examiner User?                 @relation("ExamExaminer", fields: [examinerId], references: [id], onDelete: SetNull)
   center   Center                @relation(fields: [centerId], references: [id], onDelete: Cascade)
   group    Group?                @relation(fields: [groupId], references: [id], onDelete: SetNull)
   criteria ScoredExamCriterion[]
