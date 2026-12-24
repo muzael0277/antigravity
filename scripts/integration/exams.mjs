@@ -131,6 +131,18 @@ try {
   const c1 = await api(admin, 'POST', '/api/scored-exams', { title: 'IELTS mock', examDate: today, groupId: G1.id, passingPercent: 60, criteria });
   check('admin imtihon yaratadi (201)', c1.status === 201 && !!c1.json.id, JSON.stringify(c1.json));
   const E1 = c1.json.id;
+  const tplRes = await api(teacher2, 'POST', '/api/scored-exams/templates', { name: `Shablon ${rand}`, criteria: [{ name: 'Og\'zaki', maxPoints: 5 }] });
+  check('shablon saqlandi', tplRes.status === 201, JSON.stringify(tplRes));
+  check('shablon: noto\'g\'ri mezon 400', (await api(admin, 'POST', '/api/scored-exams/templates', { name: 'X', criteria: [] })).status === 400);
+  check("shablon: o'quvchi 403", (await api(studentUser, 'GET', '/api/scored-exams/templates')).status === 403);
+  const e1 = await api(admin, 'POST', '/api/scored-exams', { title: 'Tahrir', examDate: today, groupId: G1.id, criteria });
+  const e1Id = e1.body?.id ?? e1.data?.id ?? e1.json?.id;
+  const patched = await api(admin, 'PATCH', `/api/scored-exams/${e1Id}`, { title: 'Tahrirlandi', groupId: G2.id, criteria: [{ name: 'Yangi', maxPoints: 20 }] });
+  check('tahrirlash: nom, guruh, mezon', patched.status === 200, JSON.stringify(patched));
+  const row = await prisma.scoredExam.findUnique({ where: { id: e1Id }, include: { criteria: true } });
+  check('tahrirlash bazada', row?.title === 'Tahrirlandi' && row.groupId === G2.id && row.criteria.length === 1 && row.criteria[0].name === 'Yangi');
+  check("o'qituvchi boshqa guruhga ko'chira olmaydi", (await api(teacher2, 'PATCH', `/api/scored-exams/${e1Id}`, { groupId: G1.id })).status === 404);
+  await prisma.scoredExam.delete({ where: { id: e1Id } });
   const c2 = await api(teacher2, 'POST', '/api/scored-exams', { title: 'G2 imtihon', examDate: today, groupId: G2.id, criteria });
   const E2 = c2.json.id;
   check("o'qituvchi o'z guruhi uchun yaratadi", c2.status === 201);

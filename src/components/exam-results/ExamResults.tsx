@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ClipboardList, Download, Plus, Send, Trash2, Upload } from 'lucide-react';
-import { fetchJson } from '@/lib/fetch-json';
+import { ClipboardList, Download, Plus, Send, Pencil, Trash2, Upload } from 'lucide-react';
+import { sendJson, fetchJson } from '@/lib/fetch-json';
 import PageHeader from '@/components/ui/PageHeader';
 import { Card } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
@@ -80,6 +80,7 @@ export default function ExamResults({ perms }: { perms: Perms }) {
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const loadList = useCallback(async () => {
@@ -271,6 +272,11 @@ export default function ExamResults({ perms }: { perms: Perms }) {
                   </Button>
                 </>
               )}
+              {perms.edit && (
+                <Button size="sm" variant="secondary" icon={<Pencil className="w-4 h-4" />} onClick={() => setEditing(true)} data-testid="exam-edit">
+                  Tahrirlash
+                </Button>
+              )}
               {perms.archive && (
                 <Button size="sm" variant="danger" icon={<Trash2 className="w-4 h-4" />} onClick={remove} aria-label="Imtihonni o'chirish">
                   O&apos;chirish
@@ -353,48 +359,116 @@ export default function ExamResults({ perms }: { perms: Perms }) {
         </Card>
       )}
 
-      <CreateModal
-        open={creating}
-        groups={groups}
-        onClose={() => setCreating(false)}
-        onCreated={(id) => {
-          setCreating(false);
-          void loadList();
-          openExam(id);
-        }}
-      />
+      {creating && (
+        <ExamFormModal
+          groups={groups}
+          canSaveTemplate={perms.create}
+          onClose={() => setCreating(false)}
+          onSaved={(id) => {
+            setCreating(false);
+            void loadList();
+            openExam(id);
+          }}
+        />
+      )}
+      {editing && detail && (
+        <ExamFormModal
+          groups={groups}
+          canSaveTemplate={perms.create}
+          exam={detail.exam}
+          locked={detail.rows.some((r) => Object.keys(r.scores).length > 0)}
+          onClose={() => setEditing(false)}
+          onSaved={(id) => {
+            setEditing(false);
+            void loadList();
+            openExam(id);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function CreateModal({ open, groups, onClose, onCreated }: { open: boolean; groups: { id: string; name: string }[]; onClose: () => void; onCreated: (id: string) => void }) {
-  const [title, setTitle] = useState('');
-  const [examDate, setExamDate] = useState('');
-  const [groupId, setGroupId] = useState('');
-  const [passing, setPassing] = useState('50');
-  const [criteria, setCriteria] = useState<CritDraft[]>(PRESETS.IELTS);
+interface Template {
+  id: string;
+  name: string;
+  criteria: { name: string; maxPoints: number; weight: number }[];
+  canDelete: boolean;
+}
+
+function ExamFormModal({
+  groups,
+  canSaveTemplate,
+  exam,
+  locked = false,
+  onClose,
+  onSaved,
+}: {
+  groups: { id: string; name: string }[];
+  canSaveTemplate: boolean;
+  exam?: Detail['exam'];
+  /** Ball kiritilgan: mezonlar o'zgarmaydi */
+  locked?: boolean;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
+  const [title, setTitle] = useState(exam?.title ?? '');
+  const [examDate, setExamDate] = useState(exam?.examDate ?? '');
+  const [groupId, setGroupId] = useState(exam?.group?.id ?? '');
+  const [passing, setPassing] = useState(String(exam?.passingPercent ?? 50));
+  const [criteria, setCriteria] = useState<CritDraft[]>(
+    exam ? exam.criteria.map((c) => ({ name: c.name, maxPoints: String(c.maxPoints), weight: String(c.weight) })) : PRESETS.IELTS
+  );
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [templateName, setTemplateName] = useState('');
+  const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const loadTemplates = useCallback(() => {
+    fetchJson<{ templates?: Template[] }>('/api/scored-exams/templates').then((r) => {
+      if (r.ok) setTemplates(r.data.templates ?? []);
+    });
+  }, []);
+  useEffect(loadTemplates, [loadTemplates]);
 
   async function submit() {
     setBusy(true);
     setError('');
-    const res = await fetch('/api/scored-exams', {
-      method: 'POST',
+    const res = await fetch(exam ? `/api/scored-exams/${exam.id}` : '/api/scored-exams', {
+      method: exam ? 'PATCH' : 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ title, examDate, groupId: groupId || null, passingPercent: passing, criteria }),
+      body: JSON.stringify({ title, examDate, groupId: groupId || null, passingPercent: passing, criteria: locked ? undefined : criteria }),
     });
     const j = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
     setBusy(false);
-    if (!res.ok || !j.id) return setError(j.error ?? 'Yaratib bo\'lmadi');
-    setTitle('');
-    onCreated(j.id);
+    const id = exam?.id ?? j.id;
+    if (!res.ok || !id) return setError(j.error ?? "Saqlab bo'lmadi");
+    onSaved(id);
+  }
+
+  async function saveTemplate() {
+    setError('');
+    setNote('');
+    const res = await sendJson('/api/scored-exams/templates', 'POST', { name: templateName, criteria });
+    if (!res.ok) return setError(res.error || "Shablonni saqlab bo'lmadi");
+    setNote(`«${templateName.trim()}» shabloni saqlandi`);
+    setTemplateName('');
+    loadTemplates();
+  }
+
+  async function removeTemplate(t: Template) {
+    if (!window.confirm(`«${t.name}» shabloni o'chirilsinmi?`)) return;
+    const res = await sendJson(`/api/scored-exams/templates/${t.id}`, 'DELETE');
+    if (!res.ok) return setError(res.error || "O'chirib bo'lmadi");
+    loadTemplates();
   }
 
   const upd = (i: number, k: keyof CritDraft, v: string) => setCriteria((c) => c.map((x, idx) => (idx === i ? { ...x, [k]: v } : x)));
+  const chip = 'px-2 py-1 rounded-lg border border-border hover:bg-surface-2';
 
   return (
-    <Modal open={open} title="Yangi imtihon" onClose={onClose} size="lg">
+    <Modal open title={exam ? 'Imtihonni tahrirlash' : 'Yangi imtihon'} onClose={onClose} size="lg">
       <div className="space-y-3">
         <label className="text-xs font-semibold text-fg-2 flex flex-col gap-1">
           Nomi
@@ -421,31 +495,64 @@ function CreateModal({ open, groups, onClose, onCreated }: { open: boolean; grou
             <input className={inputClass} value={passing} onChange={(e) => setPassing(e.target.value)} inputMode="decimal" aria-label="O'tish bali" />
           </label>
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold text-fg-2">Mezonlar:</span>
-          {Object.keys(PRESETS).map((k) => (
-            <button key={k} type="button" className="px-2 py-1 rounded-lg border border-border hover:bg-surface-2" onClick={() => setCriteria(PRESETS[k])}>
-              {k}
-            </button>
-          ))}
-        </div>
+        {locked ? (
+          <p className="text-xs text-muted">Ballar kiritilgan, shuning uchun mezonlarni o&apos;zgartirib bo&apos;lmaydi.</p>
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-fg-2">Mezonlar:</span>
+            {Object.keys(PRESETS).map((k) => (
+              <button key={k} type="button" className={chip} onClick={() => setCriteria(PRESETS[k])}>
+                {k}
+              </button>
+            ))}
+            {templates.map((t) => (
+              <span key={t.id} className="inline-flex items-center rounded-lg border border-border">
+                <button
+                  type="button"
+                  className="px-2 py-1 hover:bg-surface-2 rounded-l-lg"
+                  onClick={() => setCriteria(t.criteria.map((c) => ({ name: c.name, maxPoints: String(c.maxPoints), weight: String(c.weight) })))}
+                >
+                  {t.name}
+                </button>
+                {t.canDelete && canSaveTemplate && (
+                  <button type="button" className="px-1.5 py-1 text-muted hover:text-danger" aria-label={`${t.name} shablonini o'chirish`} onClick={() => removeTemplate(t)}>
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
         {criteria.map((c, i) => (
           <div key={i} className="grid grid-cols-[1fr_5rem_5rem_2rem] gap-2 items-center">
-            <input className={inputClass} value={c.name} onChange={(e) => upd(i, 'name', e.target.value)} placeholder="Mezon nomi" aria-label={`Mezon ${i + 1} nomi`} />
-            <input className={inputClass} value={c.maxPoints} onChange={(e) => upd(i, 'maxPoints', e.target.value)} placeholder="Maks" inputMode="decimal" aria-label={`Mezon ${i + 1} maksimal ball`} />
-            <input className={inputClass} value={c.weight} onChange={(e) => upd(i, 'weight', e.target.value)} placeholder="Vazn" inputMode="decimal" aria-label={`Mezon ${i + 1} vazni`} />
-            <button type="button" aria-label="Mezonni olib tashlash" className="text-muted hover:text-danger" onClick={() => setCriteria((x) => x.filter((_, idx) => idx !== i))}>
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <input className={`${inputClass} min-w-0`} value={c.name} disabled={locked} onChange={(e) => upd(i, 'name', e.target.value)} placeholder="Mezon nomi" aria-label={`Mezon ${i + 1} nomi`} />
+            <input className={`${inputClass} min-w-0`} value={c.maxPoints} disabled={locked} onChange={(e) => upd(i, 'maxPoints', e.target.value)} placeholder="Maks" inputMode="decimal" aria-label={`Mezon ${i + 1} maksimal ball`} />
+            <input className={`${inputClass} min-w-0`} value={c.weight} disabled={locked} onChange={(e) => upd(i, 'weight', e.target.value)} placeholder="Vazn" inputMode="decimal" aria-label={`Mezon ${i + 1} vazni`} />
+            {!locked && (
+              <button type="button" aria-label="Mezonni olib tashlash" className="text-muted hover:text-danger" onClick={() => setCriteria((x) => x.filter((_, idx) => idx !== i))}>
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         ))}
-        <Button size="sm" variant="secondary" onClick={() => setCriteria((x) => [...x, { name: '', maxPoints: '10', weight: '1' }])} disabled={criteria.length >= 12}>
-          + Mezon qo&apos;shish
-        </Button>
+        {!locked && (
+          <Button size="sm" variant="secondary" onClick={() => setCriteria((x) => [...x, { name: '', maxPoints: '10', weight: '1' }])} disabled={criteria.length >= 12}>
+            + Mezon qo&apos;shish
+          </Button>
+        )}
+        {!locked && canSaveTemplate && (
+          <div className="flex flex-wrap items-center gap-2">
+            <input className={`${inputClass} flex-1 min-w-0`} value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="Shablon nomi" aria-label="Shablon nomi" maxLength={40} />
+            <Button size="sm" variant="secondary" onClick={saveTemplate} disabled={!templateName.trim()} data-testid="template-save">
+              Shablon qilib saqlash
+            </Button>
+          </div>
+        )}
+        {note && <p role="status" className="text-xs text-success-ink">{note}</p>}
         {error && <p role="alert" className="text-sm text-danger-ink">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Bekor qilish</Button>
-          <Button onClick={submit} loading={busy} disabled={busy} data-testid="exam-create">Yaratish</Button>
+          <Button onClick={submit} loading={busy} disabled={busy} data-testid="exam-create">{exam ? 'Saqlash' : 'Yaratish'}</Button>
         </div>
       </div>
     </Modal>

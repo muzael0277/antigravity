@@ -53,6 +53,21 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
     data.passingPercent = p.data;
   }
   if (b.notes !== undefined) data.notes = typeof b.notes === 'string' && b.notes.trim() ? b.notes.trim().slice(0, 1000) : null;
+  if (b.groupId !== undefined) {
+    const groupId = typeof b.groupId === 'string' && b.groupId ? b.groupId : null;
+    if (groupId !== exam.groupId) {
+      const teacher = auth.actor.role === 'TEACHER';
+      if (!groupId && teacher) return NextResponse.json({ error: "O'qituvchi imtihoni o'z guruhiga tegishli bo'lishi kerak" }, { status: 400 });
+      if (groupId) {
+        const group = await prisma.group.findFirst({
+          where: { id: groupId, centerId: auth.actor.centerId, ...(teacher ? { teacherId: auth.actor.id } : {}) },
+          select: { id: true },
+        });
+        if (!group) return NextResponse.json({ error: 'Guruh topilmadi' }, { status: 404 });
+      }
+      data.groupId = groupId;
+    }
+  }
   let newCriteria: ReturnType<typeof parseCriteria> | null = null;
   if (b.criteria !== undefined) {
     const used = await prisma.scoredExamResult.count({ where: { examId: exam.id } });

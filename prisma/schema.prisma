@@ -192,6 +192,7 @@ model Center {
   leadForms             LeadForm[]
   trialLessons          TrialLesson[]
   scoredExams           ScoredExam[]
+  examTemplates         ExamTemplate[]
   staffTasks            StaffTask[]
   pointEntries          PointEntry[]
   libraryCategories     LibraryCategory[]
@@ -1940,6 +1941,21 @@ model ScoredExam {
   @@index([centerId, examDate])
   @@index([centerId, groupId])
   @@map("scored_exams")
+}
+
+/// Markaz saqlagan mezonlar to'plami (yangi imtihonda qayta ishlatiladi)
+model ExamTemplate {
+  id          String   @id @default(cuid())
+  centerId    String   @map("center_id")
+  name        String
+  criteria    Json // [{ name, maxPoints, weight }]
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
+
+  @@unique([centerId, name])
+  @@map("exam_templates")
 }
 
 model ScoredExamCriterion {
