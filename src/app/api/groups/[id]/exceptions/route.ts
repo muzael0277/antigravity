@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
+import { escapeHtml, notifyUsers } from '@/lib/telegram';
 import { audit } from '@/lib/audit';
 import { displayDate, onScheduleChanged, onScheduleChangeRemoved } from '@/lib/messages';
 import { roomInCenter, userInCenter } from '@/lib/tenant';
@@ -44,6 +45,19 @@ export async function GET(req: NextRequest, context: { params: Promise<{ id: str
     orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
   });
   return NextResponse.json({ exceptions: rows });
+}
+
+/** Menejer va adminlarga: kim kelmadi, o'rniga kim */
+async function notifyAbsence(centerId: string, groupName: string, date: string, absentId: string, substituteId: string) {
+  const users = await prisma.user.findMany({
+    where: { centerId, OR: [{ role: { in: ['ADMIN', 'MANAGER'] } }, { id: { in: [absentId, substituteId] } }] },
+    select: { id: true, role: true, fullName: true },
+  });
+  const name = (id: string) => users.find((u) => u.id === id)?.fullName ?? '—';
+  await notifyUsers(
+    users.filter((u) => u.role === 'ADMIN' || u.role === 'MANAGER').map((u) => u.id),
+    escapeHtml(`${displayDate(date)}, ${groupName}: o'qituvchi ${name(absentId)} kelmadi, o'rniga ${name(substituteId)} tayinlandi. Tabelda belgilang.`)
+  );
 }
 
 export async function POST(req: NextRequest, context: { params: Promise<{ id: string }> }) {
@@ -126,6 +140,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
         teacherId: input.teacherId,
         reason: input.reason,
         createdById: user.id,
+        absentTeacherId: input.type === 'REPLACEMENT' && input.teacherId !== group.teacherId ? group.teacherId : null,
       },
     });
     audit(user, {
@@ -137,6 +152,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ id: st
       after: { groupId: id, ...input },
     });
     const centerId = user.centerId;
+    if (created.absentTeacherId) after(() => notifyAbsence(centerId, row.name, created.date, created.absentTeacherId!, created.teacherId!));
     const when = `${displayDate(input.date)}${input.newDate ? ` → ${displayDate(input.newDate)}` : ''}${input.start ? ` ${input.start}` : ''}`;
     after(() => onScheduleChanged({ centerId, groupId: id, groupName: row.name, changeId: created.id, summary: `${EXCEPTION_LABELS[input.type]} (${when})` }));
     return NextResponse.json({ exception: created }, { status: 201 });

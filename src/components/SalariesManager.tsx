@@ -19,6 +19,7 @@ import type { Role } from '@prisma/client';
 import { PageTitle } from '@/components/ui/PageHeader';
 import EmptyState from '@/components/ui/EmptyState';
 import Tabs from '@/components/ui/Tabs';
+import AbsenceTab from '@/components/AbsenceTab';
 import StatCard from '@/components/ui/StatCard';
 
 interface GroupLine {
@@ -55,6 +56,7 @@ interface PayrollRow {
   paid: number;
   remainder: number;
   payments: PaymentLine[];
+  adjustments: { id: string; date: string; groupName: string; kind: 'ABSENCE' | 'SUBSTITUTE'; excused: boolean; amount: number }[];
 }
 
 interface Sheet {
@@ -118,7 +120,7 @@ export default function SalariesManager({
   selfId: string;
 }) {
   const [month, setMonth] = useState(() => localMonthString());
-  const [tab, setTab] = useState<'sheet' | 'rates'>('sheet');
+  const [tab, setTab] = useState<'sheet' | 'rates' | 'tabel'>('sheet');
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -347,6 +349,7 @@ export default function SalariesManager({
         items={[
           { value: 'sheet', label: `Vedomost: ${monthLabel(month)}` },
           { value: 'rates', label: 'Stavkalar' },
+          ...(ownOnly ? [] : [{ value: 'tabel' as const, label: 'Tabel' }]),
         ]}
       />
 
@@ -355,6 +358,8 @@ export default function SalariesManager({
           {error}
         </div>
       )}
+
+      {tab === 'tabel' && <AbsenceTab month={month} onChanged={loadSheet} />}
 
       {tab === 'sheet' && (
         <>
@@ -941,6 +946,22 @@ function DetailBody({
               </table>
             </div>
           )}
+        </section>
+      )}
+
+      {row.adjustments.length > 0 && (
+        <section>
+          <h3 className="text-sm font-bold text-fg mb-2">Tabel va o&apos;rinbosarlik</h3>
+          <ul className="space-y-1 text-sm">
+            {row.adjustments.map((a) => (
+              <li key={`${a.id}-${a.kind}`} className="flex justify-between gap-3">
+                <span className="text-fg-2 min-w-0">
+                  {a.date} · {a.groupName} · {a.kind === 'SUBSTITUTE' ? "o'rinbosarlik" : a.excused ? 'kelmadi (S)' : 'kelmadi (-)'}
+                </span>
+                <span className="font-semibold whitespace-nowrap">{money(a.amount)}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

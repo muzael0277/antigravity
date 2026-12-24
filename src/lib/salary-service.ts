@@ -14,6 +14,9 @@
  * To'langan: SALARY xarajatlari (Expense) — `salaryMonth` shu oy; eski yozuvlarda (salaryMonth bo'sh)
  * `spentAt` oyi olinadi.
  */
+import { expandGroup, isActiveOccurrence } from './group-schedule';
+import { GROUP_SCHEDULE_SELECT, toExceptionLike, toScheduleGroup } from './group-schedule-service';
+import { lessonPay, substitutePay } from './substitution';
 import { prisma } from '@/lib/prisma';
 import { localMonthString, monthRangeUtc, tashkentNow } from '@/lib/dates';
 import { tashkentDayStart, tashkentYmd } from '@/lib/billing';
@@ -103,8 +106,7 @@ interface PayrollOptions {
   userId?: string;
 }
 
-/** Oylik vedomost: har bir o'qituvchi va qat'iy oylikli xodim uchun hisoblangan, to'langan, qoldiq */
-export async function getPayroll(centerId: string, month: string, opts: PayrollOptions = {}) {
+async function basePayroll(centerId: string, month: string, opts: PayrollOptions = {}) {
   const { start, end } = monthRangeUtc(month);
   const firstDay = `${month}-01`;
   const lastDay = S.lastDayOfMonth(month);
@@ -249,7 +251,7 @@ export async function getPayroll(centerId: string, month: string, opts: PayrollO
         isActive: u.isActive,
         groups: calc.groups.map((g) => ({
           ...g,
-          rate: g.rate ? { id: g.rate.id, type: g.rate.type, summary: S.rateSummary(g.rate), range: S.rangeSummary(g.rate) } : null,
+          rate: g.rate ? { id: g.rate.id, type: g.rate.type, amount: g.rate.amount, summary: S.rateSummary(g.rate), range: S.rangeSummary(g.rate) } : null,
         })),
         fixed: calc.fixedRate
           ? { id: calc.fixedRate.id, amount: calc.fixedSum, summary: S.rateSummary(calc.fixedRate) }
@@ -271,6 +273,117 @@ export async function getPayroll(centerId: string, month: string, opts: PayrollO
     remainder: all.reduce((s, r) => s + r.remainder, 0),
   };
   return { month, monthLabel: S.monthLabel(month), teachers, others, totals };
+}
+
+export interface Adjustment {
+  id: string;
+  date: string;
+  groupName: string;
+  kind: 'ABSENCE' | 'SUBSTITUTE';
+  excused: boolean;
+  amount: number;
+}
+
+/** Tabel: oydagi o'rinbosarliklar va har biri bo'yicha pul hisobi */
+export async function getAbsences(centerId: string, month: string, userId?: string) {
+  const rows = await prisma.lessonException.findMany({
+    where: {
+      centerId,
+      type: 'REPLACEMENT',
+      absentTeacherId: { not: null },
+      date: { gte: `${month}-01`, lte: S.lastDayOfMonth(month) },
+      ...(userId ? { OR: [{ absentTeacherId: userId }, { teacherId: userId }] } : {}),
+    },
+    include: { group: { select: { name: true } } },
+    orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+  });
+  if (!rows.length) return [];
+
+  const absentIds = [...new Set(rows.map((r) => r.absentTeacherId!))];
+  const [sheets, groupRows, exceptions, holidays, users, sessions] = await Promise.all([
+    Promise.all(absentIds.map((id) => basePayroll(centerId, month, { userId: id }))),
+    prisma.group.findMany({ where: { centerId, teacherId: { in: absentIds } }, select: GROUP_SCHEDULE_SELECT }),
+    prisma.lessonException.findMany({ where: { centerId } }),
+    prisma.holiday.findMany({ where: { centerId } }),
+    prisma.user.findMany({
+      where: { centerId, id: { in: [...absentIds, ...rows.map((r) => r.teacherId!)] } },
+      select: { id: true, fullName: true },
+    }),
+    prisma.lessonSession.findMany({
+      where: { centerId, OR: rows.map((r) => ({ groupId: r.groupId, lessonDate: r.date })) },
+      select: {
+        groupId: true,
+        lessonDate: true,
+        _count: { select: { attendances: { where: { status: { in: ['PRESENT', 'LATE'] } } } } },
+      },
+    }),
+  ]);
+  const names = new Map(users.map((u) => [u.id, u.fullName]));
+  const exLike = exceptions.map(toExceptionLike);
+  const hol = holidays.map((h) => ({ date: h.date, name: h.name, branchId: h.branchId }));
+  const lessonsOf = new Map(
+    groupRows.map((g) => [
+      g.id,
+      expandGroup(toScheduleGroup(g), `${month}-01`, S.lastDayOfMonth(month), exLike, hol).filter(isActiveOccurrence).length,
+    ])
+  );
+  const marks = new Map(sessions.map((s) => [`${s.groupId}|${s.lessonDate}`, s._count.attendances]));
+
+  return rows.map((r) => {
+    const absentId = r.absentTeacherId!;
+    const sheet = sheets[absentIds.indexOf(absentId)];
+    const row = [...sheet.teachers, ...sheet.others].find((x) => x.userId === absentId);
+    const line = row?.groups.find((g) => g.id === r.groupId);
+    const rate = line?.rate ? { type: line.rate.type, amount: line.rate.amount } : null;
+    const pay = lessonPay({
+      rate,
+      groupSum: line?.sum ?? 0,
+      marks: marks.get(`${r.groupId}|${r.date}`) ?? 0,
+      groupLessons: lessonsOf.get(r.groupId) ?? 0,
+      fixedSum: row?.fixed?.amount ?? 0,
+      teacherLessons: groupRows.filter((g) => g.teacherId === absentId).reduce((n, g) => n + (lessonsOf.get(g.id) ?? 0), 0),
+    });
+    return {
+      id: r.id,
+      date: r.date,
+      groupName: r.group.name,
+      absentId,
+      absentName: names.get(absentId) ?? '—',
+      substituteId: r.teacherId!,
+      substituteName: names.get(r.teacherId!) ?? '—',
+      excused: r.absenceStatus === 'S',
+      note: r.absenceNote,
+      excusedAmount: r.excusedAmount,
+      lessonPay: pay,
+      substitutePay: substitutePay(pay),
+    };
+  });
+}
+
+/** Oylik vedomost: har bir o'qituvchi va qat'iy oylikli xodim uchun hisoblangan, to'langan, qoldiq (tabel bilan) */
+export async function getPayroll(centerId: string, month: string, opts: PayrollOptions = {}) {
+  const [sheet, absences] = await Promise.all([basePayroll(centerId, month, opts), getAbsences(centerId, month, opts.userId)]);
+  const apply = (row: (typeof sheet.teachers)[number]) => {
+    const adjustments: Adjustment[] = [];
+    for (const a of absences) {
+      const item = { id: a.id, date: a.date, groupName: a.groupName, excused: a.excused };
+      if (a.absentId === row.userId) {
+        adjustments.push({ ...item, kind: 'ABSENCE', amount: (a.excused ? (a.excusedAmount ?? 0) : 0) - a.lessonPay });
+      }
+      if (a.substituteId === row.userId) adjustments.push({ ...item, kind: 'SUBSTITUTE', amount: a.substitutePay });
+    }
+    const accrued = row.accrued + adjustments.reduce((s, x) => s + x.amount, 0);
+    return { ...row, adjustments, accrued, remainder: S.remainderOf(accrued, row.paid) };
+  };
+  const teachers = sheet.teachers.map(apply);
+  const others = sheet.others.map(apply);
+  const all = [...teachers, ...others];
+  const totals = {
+    accrued: all.reduce((s, r) => s + r.accrued, 0),
+    paid: all.reduce((s, r) => s + r.paid, 0),
+    remainder: all.reduce((s, r) => s + r.remainder, 0),
+  };
+  return { ...sheet, teachers, others, totals };
 }
 
 export type PayrollRow = Awaited<ReturnType<typeof getPayroll>>['teachers'][number];
@@ -302,6 +415,7 @@ export async function getPayrollDetail(centerId: string, userId: string, month: 
       paid: 0,
       remainder: 0,
       payments: [],
+      adjustments: [],
     },
     rates,
   };

@@ -1847,6 +1847,12 @@ model LessonException {
   createdById String?  @map("created_by_id")
   createdAt   DateTime @default(now())
 
+  // Tabel: o'rinbosar qo'yilganda kelmagan o'qituvchi qayd etiladi. Holat: null = sababsiz ("-"), "S" = sababli
+  absentTeacherId String? @map("absent_teacher_id")
+  absenceStatus   String? @map("absence_status")
+  absenceNote     String? @map("absence_note")
+  excusedAmount   Int?    @map("excused_amount") // sababli kun uchun buxgalter yozgan summa
+
   center Center @relation(fields: [centerId], references: [id], onDelete: Cascade)
   group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
