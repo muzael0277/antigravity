@@ -6,7 +6,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { appOrigin, findOrCreateSocialUser, landingPath, setSessionCookie } from '@/lib/social-auth';
 import { centerLoginPath, ownCenterBotFor, platformBot, sendMessage } from '@/lib/telegram';
 import { alreadyMemberText } from '@/lib/platform-bot-core';
-import { phoneVariants } from '@/lib/telegram-bot';
+import { phoneVariants } from '@/lib/phone';
 import { isPlatformAdminContact } from '@/lib/plans';
 import { SUPERADMIN_COOKIE_NAME, SUPERADMIN_COOKIE_OPTIONS, signSuperadminToken } from '@/lib/session';
 import { logPlatform } from '@/lib/platform-service';

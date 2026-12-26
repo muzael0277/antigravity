@@ -5,7 +5,11 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 import { isDateString, localDateString, tashkentNow } from '@/lib/dates';
-import { onAttendanceSaved } from '@/lib/billing-service';
+import { onAttendanceSaved, todayYmd } from '@/lib/billing-service';
+import { addDays } from '@/lib/billing';
+
+/** O'qituvchi davomatni necha kun orqaga o'zgartira oladi (darsbay narxda bu hisobga ta'sir qiladi) */
+const TEACHER_BACKDATE_DAYS = 14;
 
 /** O'qituvchi o'z guruhlari va shu kuni o'zi o'rinbosar (yoki dars o'qituvchisi) bo'lgan guruhlar bilan ishlaydi */
 const teacherGroups = (teacherId: string, date: string) => ({
@@ -114,6 +118,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Guruh va dars sanasini (YYYY-MM-DD) to'g'ri kiriting" },
         { status: 400 }
+      );
+    }
+
+    const today = todayYmd();
+    if (lessonDate > today) {
+      return NextResponse.json({ error: "Kelajakdagi sanaga davomat qo'yib bo'lmaydi" }, { status: 400 });
+    }
+    if (user.role === 'TEACHER' && lessonDate < addDays(today, -TEACHER_BACKDATE_DAYS)) {
+      return NextResponse.json(
+        { error: `O'qituvchi ${TEACHER_BACKDATE_DAYS} kundan eski davomatni o'zgartira olmaydi. Administratorga murojaat qiling` },
+        { status: 403 }
       );
     }
 

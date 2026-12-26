@@ -40,3 +40,19 @@ export function normalizeOptionalUzPhone(input: unknown): { ok: true; value: str
   const r = normalizeUzPhone(input);
   return r.ok ? { ok: true, value: r.value } : r;
 }
+
+/**
+ * Telegram kontakti to'liq xalqaro raqam beradi ("+" bilan yoki siz). Unga kod qo'shilmaydi:
+ * aks holda chet el raqami o'zbek raqamiga aylanib, begona akkauntga mos tushishi mumkin.
+ */
+export function telegramContactPhone(raw: string): string {
+  return `+${raw.replace(/\D/g, '')}`;
+}
+
+/** Bazada uchrashi mumkin bo'lgan ko'rinishlar. Qisqa (998 siz) shakl faqat O'zbekiston raqami uchun. */
+export function phoneVariants(raw: string): string[] {
+  const digits = raw.replace(/\D/g, '');
+  const variants = [`+${digits}`, digits];
+  if (digits.length === 12 && digits.startsWith('998')) variants.push(digits.slice(3));
+  return variants;
+}

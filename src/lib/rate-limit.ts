@@ -35,44 +35,34 @@ export async function checkRateLimit(
   }
 
   try {
-    return await prisma.$transaction(async (tx) => {
-      const existing = await tx.rateLimitBucket.findUnique({ where: { key } });
-
-      if (!existing || existing.resetAt <= now) {
-        await tx.rateLimitBucket.upsert({
-          where: { key },
-          update: { count: 1, resetAt: nextReset },
-          create: { key, count: 1, resetAt: nextReset },
-        });
-        return {
-          allowed: true,
-          remaining: Math.max(0, limit - 1),
-          retryAfterSec: Math.ceil(windowMs / 1000),
-        };
-      }
-
-      if (existing.count >= limit) {
-        const retryAfterSec = Math.max(
-          1,
-          Math.ceil((existing.resetAt.getTime() - now.getTime()) / 1000)
-        );
-        return { allowed: false, remaining: 0, retryAfterSec };
-      }
-
-      const updated = await tx.rateLimitBucket.update({
-        where: { key },
+    // Har bir shart bitta UPDATE ichida: parallel so'rovlar chegaradan o'tib keta olmaydi
+    for (let attempt = 0; ; attempt++) {
+      const counted = await prisma.rateLimitBucket.updateMany({
+        where: { key, resetAt: { gt: now }, count: { lt: limit } },
         data: { count: { increment: 1 } },
       });
-
-      return {
-        allowed: true,
-        remaining: Math.max(0, limit - updated.count),
-        retryAfterSec: Math.max(
-          1,
-          Math.ceil((updated.resetAt.getTime() - now.getTime()) / 1000)
-        ),
-      };
-    });
+      const fresh = counted.count
+        ? 0
+        : (await prisma.rateLimitBucket.updateMany({
+            where: { key, resetAt: { lte: now } },
+            data: { count: 1, resetAt: nextReset },
+          })).count;
+      const row = await prisma.rateLimitBucket.findUnique({ where: { key } });
+      if (row) {
+        const retryAfterSec = Math.max(1, Math.ceil((row.resetAt.getTime() - now.getTime()) / 1000));
+        if (counted.count > 0 || fresh > 0) return { allowed: true, remaining: Math.max(0, limit - row.count), retryAfterSec };
+        // Chegara to'lgan bo'lsa rad. Aks holda qatorni boshqa so'rov hozirgina yaratgan: qayta sanaymiz
+        if ((row.resetAt > now && row.count >= limit) || attempt >= 3) return { allowed: false, remaining: 0, retryAfterSec };
+        continue;
+      }
+      try {
+        await prisma.rateLimitBucket.create({ data: { key, count: 1, resetAt: nextReset } });
+        return { allowed: true, remaining: Math.max(0, limit - 1), retryAfterSec: Math.ceil(windowMs / 1000) };
+      } catch (error) {
+        // Boshqa so'rov shu kalitni hozirgina yaratdi: qayta sanaymiz
+        if (attempt >= 2) throw error;
+      }
+    }
   } catch {
     // Baza vaqtincha band bo'lsa, xotiradagi zaxira cheklov ishlaydi
     const nowMs = now.getTime();

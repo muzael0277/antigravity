@@ -28,8 +28,19 @@ if (!hasDb && isPreview) {
       "Preview uchun alohida DATABASE_URL (production'dan boshqa) va JWT_SECRET kiriting."
   );
   buildEnv = { ...process.env, DATABASE_URL: 'postgresql://preview:preview@127.0.0.1:5432/preview_build_only' };
+} else if (isPreview && process.env.PREVIEW_DB_PUSH !== '1') {
+  // Preview'ga production DATABASE_URL berilgan bo'lsa, sinov branchi production sxemasini o'zgartirmasin
+  console.warn("[vercel-build] Preview: `prisma db push` o'tkazib yuborildi. Alohida test bazasi bo'lsa, PREVIEW_DB_PUSH=1 qo'ying.");
 } else {
   run('npx prisma db push');
+}
+
+if (process.env.VERCEL_ENV === 'production') {
+  for (const name of ['JWT_SECRET', 'ENCRYPTION_KEY']) {
+    if ((process.env[name]?.length ?? 0) < 32) {
+      console.warn(`[vercel-build] DIQQAT: ${name} yo'q yoki 32 belgidan qisqa. Zaxira kalit DATABASE_URL dan olinadi.`);
+    }
+  }
 }
 
 run('npx next build', buildEnv);

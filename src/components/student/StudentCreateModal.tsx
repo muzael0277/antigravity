@@ -1,5 +1,6 @@
 'use client';
 
+import { MIN_PASSWORD_LEN, PASSWORD_HINT } from '@/lib/password-policy';
 /**
  * Yangi o'quvchi qo'shish: asosiy ma'lumotlar, ixtiyoriy profil maydonlari, birinchi ota-ona kontakti va
  * markaz qo'shimcha maydonlari. Parolni tizim o'zi yaratishi mumkin: u faqat yaratilgandan keyin bir marta
@@ -394,9 +395,9 @@ function CreateBody({
           <span>Parolni o&apos;zim kiritaman</span>
         </label>
         {!form.autoPassword && (
-          <Field label="Parol" required hint="Kamida 6 ta belgi">
+          <Field label="Parol" required hint={PASSWORD_HINT}>
             {(id) => (
-              <Input id={id} type="password" autoComplete="new-password" minLength={6} required value={form.password} onChange={(e) => set('password', e.target.value)} />
+              <Input id={id} type="password" autoComplete="new-password" minLength={MIN_PASSWORD_LEN} required value={form.password} onChange={(e) => set('password', e.target.value)} />
             )}
           </Field>
         )}

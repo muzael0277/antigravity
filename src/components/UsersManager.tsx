@@ -1,5 +1,6 @@
 'use client';
 
+import { MIN_PASSWORD_LEN, PASSWORD_HINT } from '@/lib/password-policy';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { Role } from '@prisma/client';
@@ -352,10 +353,10 @@ export default function UsersManager({
               <input aria-label="Parol"
                 type="password"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LEN}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Kamida 6 ta belgi"
+                placeholder={PASSWORD_HINT}
                 className="w-full px-3.5 py-2 rounded-xl border border-border text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
             </div>
@@ -597,7 +598,7 @@ export default function UsersManager({
             label: 'Yangi parol',
             type: 'password',
             placeholder: "O'zgartirmaslik uchun bo'sh qoldiring",
-            hint: 'Kamida 6 ta belgi. Foydalanuvchi parolni unutganda shu yerdan tiklanadi.',
+            hint: `${PASSWORD_HINT}. Foydalanuvchi parolni unutganda shu yerdan tiklanadi.`,
             full: true,
           },
         ]}

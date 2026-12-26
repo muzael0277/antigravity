@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { platformBot } from '@/lib/telegram';
+import { MIN_PASSWORD_LEN, PASSWORD_TOO_SHORT } from '@/lib/password-policy';
 import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, hashPassword, signToken } from '@/lib/auth';
 import { normalizeOptionalUzPhone } from '@/lib/phone';
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rate-limit';
@@ -24,6 +26,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Raqam egaligi bu yerda tasdiqlanmaydi: birov o'zganing raqamiga akkaunt ochib qo'yishi mumkin.
+    // Platforma boti ulangan bo'lsa, raqam bilan ro'yxatdan o'tish faqat Telegram kontakti orqali.
+    if (rawPhone && platformBot()) {
+      return NextResponse.json(
+        { error: "Telefon raqam bilan ro'yxatdan o'tish uchun «Telegram» tugmasini bosing yoki email kiriting" },
+        { status: 400 }
+      );
+    }
+
     if (!rawPhone && !rawEmail) {
       return NextResponse.json(
         { error: 'Telefon raqam yoki email kiritish majburiy' },
@@ -31,9 +42,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (password.length < 6) {
+    if (password.length < MIN_PASSWORD_LEN) {
       return NextResponse.json(
-        { error: "Parol kamida 6 ta belgidan iborat bo'lishi kerak" },
+        { error: PASSWORD_TOO_SHORT },
         { status: 400 }
       );
     }
