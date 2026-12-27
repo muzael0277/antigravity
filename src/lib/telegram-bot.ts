@@ -11,7 +11,7 @@ import { generateAgentReply, storeInbound, storeOutbound } from '@/lib/social-ag
 import type { Identity } from '@/lib/social-tools';
 import { getAccess } from '@/lib/permissions';
 import { clampReply } from '@/lib/social-core';
-import { normalizeUzPhone } from '@/lib/phone';
+import { phoneVariants, telegramContactPhone } from '@/lib/phone';
 import { agentGate, pauseAgentChat } from '@/lib/agent-runtime';
 import { alreadyMemberText, centerBotHint, redirectsToCenterBot } from '@/lib/platform-bot-core';
 import { groupAddressed, isGroupMode, ownerPauseUntil, stripMention } from '@/lib/agent-gate';
@@ -469,9 +469,7 @@ async function completeRegistration(
     await say(chat, "Iltimos, pastdagi tugma orqali o'z raqamingizni yuboring.", askPhone);
     return true;
   }
-  const uz9 = normalizeUzPhone(contact.phone_number);
-  const digits = contact.phone_number.replace(/\D/g, '');
-  const phone = uz9.ok ? uz9.value : `+${digits}`;
+  const phone = telegramContactPhone(contact.phone_number);
   await prisma.telegramLoginRequest.update({
     where: { id: req.id },
     data: { phone, confirmedAt: new Date() },
@@ -535,12 +533,6 @@ async function completeRegistration(
     reply_markup: { remove_keyboard: true },
   });
   return true;
-}
-
-export function phoneVariants(raw: string): string[] {
-  const digits = raw.replace(/\D/g, '');
-  const local = digits.slice(-9);
-  return [...new Set([`+${digits}`, digits, `+998${local}`, `998${local}`, local])];
 }
 
 async function linkByContact(

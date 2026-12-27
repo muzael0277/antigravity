@@ -91,7 +91,14 @@ test('extendPlan: amaldagi muddatdan uzaytiradi, oy oxirini to‘g‘ri hisoblay
   assert.equal(switched.toISOString(), '2027-03-15T12:00:00.000Z');
 });
 
-test('isPlatformAdminContact: telefon (oxirgi 9 raqam) yoki email', () => {
+test("isPlatformAdminContact: chet el raqami oxirgi 9 xonasi bir xil bo'lsa ham admin emas", () => {
+  const env = { PLATFORM_ADMINS: '990000001' };
+  assert.equal(isPlatformAdminContact({ phone: '+998990000001', email: null }, env), true);
+  assert.equal(isPlatformAdminContact({ phone: '+1990000001', email: null }, env), false);
+  assert.equal(isPlatformAdminContact({ phone: '+7998990000001', email: null }, env), false);
+});
+
+test('isPlatformAdminContact: telefon yoki email', () => {
   const env = { PLATFORM_ADMINS: '+998 99 000 00 01, Owner@Example.com' };
   assert.equal(isPlatformAdminContact({ phone: '+998990000001', email: null }, env), true);
   assert.equal(isPlatformAdminContact({ phone: null, email: 'owner@example.com' }, env), true);

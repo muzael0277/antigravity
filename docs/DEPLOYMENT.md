@@ -5,7 +5,9 @@
 ## Oldin tekshiring
 
 - `DATABASE_URL`, `JWT_SECRET` (32+ belgi), `CRON_SECRET`, `APP_URL` o'rnatilgan.
-- Preview muhitiga alohida baza berilgan (production bazasi emas).
+- Preview muhitiga alohida baza berilgan (production bazasi emas). Sxema u yerda faqat `PREVIEW_DB_PUSH=1` bilan yangilanadi.
+- `ENCRYPTION_KEY` (32+ belgi) o'rnatilgan.
+- Eski `123456` parollar tekshirilgan: `node scripts/reset-default-passwords.mjs` (avval `--apply` siz).
 
 ## Orqaga qaytarish
 

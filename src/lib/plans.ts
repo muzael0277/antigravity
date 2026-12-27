@@ -214,6 +214,9 @@ export function limitErrorMessage(planName: string, limit: LimitKey, max: number
   return `${planName} tarifida ${LIMIT_LABELS[limit].toLowerCase()} soni ${max} tadan oshmaydi. Sozlamalar → Tarif bo'limida tarifni oshiring.`;
 }
 
+/** Sozlamada 9 xonali (mahalliy) raqam yozilgan bo'lsa, 998 qo'shiladi. Foydalanuvchi raqami o'zgartirilmaydi. */
+const fullUzNumber = (d: string) => (d.length === 9 ? `998${d}` : d);
+
 /** Platforma egasi: PLATFORM_ADMINS da telefon yoki email (vergul bilan) */
 export function isPlatformAdminContact(
   contact: { phone: string | null; email: string | null },
@@ -228,6 +231,6 @@ export function isPlatformAdminContact(
   const phone = contact.phone ? digits(contact.phone) : '';
   const email = contact.email?.trim().toLowerCase() || '';
   return list.some((entry) =>
-    entry.includes('@') ? !!email && entry === email : !!phone && digits(entry).length >= 9 && phone.endsWith(digits(entry).slice(-9))
+    entry.includes('@') ? !!email && entry === email : !!phone && phone === fullUzNumber(digits(entry))
   );
 }

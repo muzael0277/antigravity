@@ -11,7 +11,7 @@ const LOWER = 'abcdefghjkmnpqrstuvwxyz';
 const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const DIGITS = '23456789';
 
-export const MIN_PASSWORD_LEN = 6; // tizimdagi mavjud qoida bilan bir xil (users route)
+export const MIN_PASSWORD_LEN = 8; // password-policy.ts bilan bir xil (login-card.test.ts tekshiradi)
 export const CARD_PASSWORD_LEN = 8;
 
 export function generatePassword(

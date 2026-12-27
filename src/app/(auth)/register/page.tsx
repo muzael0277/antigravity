@@ -3,15 +3,15 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, Loader2, Lock, Mail, Phone, User } from 'lucide-react';
+import { GraduationCap, Loader2, Lock, Mail, User } from 'lucide-react';
 import { uz } from '@/i18n/uz';
+import { MIN_PASSWORD_LEN, PASSWORD_HINT } from '@/lib/password-policy';
 import SocialButtons, { SocialErrorBanner } from '@/components/SocialButtons';
 import ThemeToggle from '@/components/ui/ThemeToggle';
 
 export default function RegisterPage() {
   const router = useRouter();
   const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -28,8 +28,7 @@ export default function RegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName,
-          phone: phone || null,
-          email: email || null,
+          email,
           password,
         }),
       });
@@ -77,7 +76,7 @@ export default function RegisterPage() {
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px bg-surface-4 flex-1" />
-          <span className="text-xs text-muted">yoki telefon raqam bilan</span>
+          <span className="text-xs text-muted">yoki email bilan</span>
           <div className="h-px bg-surface-4 flex-1" />
         </div>
 
@@ -100,22 +99,6 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label htmlFor="reg-2" className="block text-sm font-medium text-fg-2 mb-1.5">
-              {uz.auth.phoneLabel}
-            </label>
-            <div className="relative">
-              <Phone className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input id="reg-2"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+998901234567"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm transition"
-              />
-            </div>
-          </div>
-
-          <div>
             <label htmlFor="reg-3" className="block text-sm font-medium text-fg-2 mb-1.5">
               {uz.auth.emailLabel}
             </label>
@@ -123,6 +106,7 @@ export default function RegisterPage() {
               <Mail className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input id="reg-3"
                 type="email"
+                required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="admin@markaz.uz"
@@ -140,10 +124,10 @@ export default function RegisterPage() {
               <input id="reg-4"
                 type="password"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LEN}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Kamida 6 ta belgi"
+                placeholder={PASSWORD_HINT}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-border focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none text-sm transition"
               />
             </div>

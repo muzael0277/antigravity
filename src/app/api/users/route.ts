@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { MIN_PASSWORD_LEN, PASSWORD_TOO_SHORT } from '@/lib/password-policy';
 import { getCurrentUser, hashPassword } from '@/lib/auth';
 import { getAccess, rolesUserCanManage } from '@/lib/permissions';
 import { canHaveCustomRole, userSection } from '@/lib/access-core';
@@ -140,9 +141,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (password.length < 6) {
+    if (password.length < MIN_PASSWORD_LEN) {
       return NextResponse.json(
-        { error: "Parol kamida 6 ta belgidan iborat bo'lishi kerak" },
+        { error: PASSWORD_TOO_SHORT },
         { status: 400 }
       );
     }
@@ -494,9 +495,9 @@ export async function PATCH(req: NextRequest) {
 
     if (body.password) {
       const password = String(body.password);
-      if (password.length < 6) {
+      if (password.length < MIN_PASSWORD_LEN) {
         return NextResponse.json(
-          { error: "Parol kamida 6 ta belgidan iborat bo'lishi kerak" },
+          { error: PASSWORD_TOO_SHORT },
           { status: 400 }
         );
       }
@@ -513,6 +514,15 @@ export async function PATCH(req: NextRequest) {
           { status: 400 }
         );
       }
+    }
+
+    // Qayta faollashtirish yoki rol turini almashtirish ham tarif chegarasiga kiradi
+    const slot = (r: Role) => (r === 'STUDENT' ? 'students' : r === 'PARENT' ? null : 'staff');
+    const nextSlot = slot(data.role ?? target.role);
+    const nextActive = data.isActive ?? target.isActive;
+    if (nextSlot && nextActive && (!target.isActive || slot(target.role) !== nextSlot)) {
+      const blocked = await limitBlock(currentUser.centerId, nextSlot);
+      if (blocked) return NextResponse.json({ error: blocked, planLimit: true }, { status: 402 });
     }
 
     let updated = await prisma.user.update({

@@ -383,7 +383,8 @@ export default function AiChatManager() {
                   {post.status === 'FAILED' && post.error && <p className="text-xs text-danger-ink">Xato: {post.error}</p>}
                   {post.status === 'SCHEDULED' && post.scheduledAt && (
                     <p className="text-xs text-warning-ink">
-                      Joylanish vaqti: {tkDate(post.scheduledAt)} {tkTime(post.scheduledAt)} (Toshkent)
+                      Joylanish vaqti: {tkDate(post.scheduledAt)} {tkTime(post.scheduledAt)} (Toshkent). Avtomatik joylash
+                      kuniga bir marta, 09:00 da ishlaydi: post shu vaqtdan keyingi birinchi ishga tushishda chiqadi.
                     </p>
                   )}
                   {post.status === 'PUBLISHED' && post.publishedAt && (

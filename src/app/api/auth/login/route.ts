@@ -1,4 +1,6 @@
+import { createHash } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { normalizeUzPhone } from '@/lib/phone';
 import { centerBlockedFor } from '@/lib/platform-auth';
 import { BLOCKED_LOGIN_MESSAGE } from '@/lib/platform-core';
 import { prisma } from '@/lib/prisma';
@@ -6,13 +8,15 @@ import { AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS, signToken, verifyPassword } from
 import { checkRateLimit, clientIp, rateLimitResponse } from '@/lib/rate-limit';
 import { audit } from '@/lib/audit';
 
-function normalizePhone(value: string) {
-  return value.replace(/[\s()-]/g, '').trim();
+/** Kiritilgan ko'rinish va +998 li standart shakl: "901234567" ham topiladi */
+function loginPhones(value: string) {
+  const uz = normalizeUzPhone(value);
+  return [value.replace(/[\s()-]/g, ''), ...(uz.ok ? [uz.value] : [])];
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const rl = await checkRateLimit(`login:ip:${clientIp(req)}`, 10, 15 * 60 * 1000);
+    const rl = await checkRateLimit(`login:ip:${clientIp(req)}`, 50, 15 * 60 * 1000);
     if (!rl.allowed) return rateLimitResponse(rl.retryAfterSec);
 
     const body = await req.json();
@@ -27,10 +31,15 @@ export async function POST(req: NextRequest) {
     }
 
     const isEmail = identifier.includes('@');
+    // Akkaunt bo'yicha cheklov: ko'p IP dan bitta parolni sinashga qarshi. Muvaffaqiyatli kirishda tozalanadi.
+    const phones = isEmail ? [] : loginPhones(identifier);
+    const account = isEmail ? identifier.toLowerCase() : phones[phones.length - 1];
+    const accountKey = `login:acct:${createHash('sha256').update(account).digest('hex').slice(0, 32)}`;
+    const accountLimit = await checkRateLimit(accountKey, 10, 15 * 60 * 1000);
+    if (!accountLimit.allowed) return rateLimitResponse(accountLimit.retryAfterSec);
+
     const user = await prisma.user.findFirst({
-      where: isEmail
-        ? { email: identifier.toLowerCase() }
-        : { phone: normalizePhone(identifier) },
+      where: isEmail ? { email: account } : { phone: { in: phones } },
     });
 
     if (!user || !user.passwordHash) {
@@ -54,6 +63,8 @@ export async function POST(req: NextRequest) {
         { status: 403 }
       );
     }
+
+    await prisma.rateLimitBucket.deleteMany({ where: { key: accountKey } });
 
     if (await centerBlockedFor(user)) {
       return NextResponse.json({ error: BLOCKED_LOGIN_MESSAGE }, { status: 403 });

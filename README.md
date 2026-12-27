@@ -71,7 +71,8 @@ Brauzerda http://localhost:3000 ni oching, ro'yxatdan o'ting va markazingizni ya
 | `PLAN_PRICE_STANDARD`, `PLAN_PRICE_PREMIUM`, `TRIAL_DAYS` | yo'q | Tarif narxlari (so'm/oy) va yangi markaz sinov muddati |
 | `PLATFORM_ADMINS` | yo'q | Platforma egasi telefon/email (vergul bilan): `/dashboard/platform` da to'lovlarni tasdiqlaydi |
 | `PLATFORM_SUPPORT_TELEGRAM` | yo'q | Tarif sahifasida to'lov uchun aloqa |
-| `ENCRYPTION_KEY` | yo'q | Markaz bot tokenlarini shifrlash kaliti (bo'lmasa `DATABASE_URL` dan hosil qilinadi) |
+| `ENCRYPTION_KEY` | tavsiya (production) | Markaz bot tokenlarini shifrlash kaliti, 32+ belgi (bo'lmasa `DATABASE_URL` dan hosil qilinadi; keyin qo'shilsa, eski qiymatlar ham ochiladi) |
+| `PREVIEW_DB_PUSH` | yo'q | `1` bo'lsa Vercel Preview build ham `prisma db push` qiladi. Faqat alohida test bazasi bilan |
 | `CRON_SECRET` | ha (cron uchun) | `/api/cron/charges` (har kuni 00:30 Toshkent, avtomatik hisoblash), `/api/cron/messages` (har kuni 10:00 Toshkent, qarz eslatmasi va tug'ilgan kun SMS) va `/api/cron/content-publish` himoyasi. Bo'lmasa cron so'rovlari rad etiladi |
 | `SMS_DRY_RUN` | yo'q | `1` bo'lsa SMS provayderga yuborilmaydi, faqat tarixga "Sinov" holatida yoziladi (pul sarflanmaydi). Eskiz kaliti umuman bo'lmasa ham shu rejim ishlaydi |
 | `ESKIZ_EMAIL`, `ESKIZ_PASSWORD`, `ESKIZ_FROM` | yo'q | Zaxira Eskiz.uz hisobi: markaz Sozlamalar sahifasida o'z kalitini kiritmagan bo'lsa ishlatiladi (SMS puli shu hisobdan yechiladi) |
@@ -152,4 +153,5 @@ shuning uchun Vercel kabi serverless muhitda ham yo'qolmaydi. Bitta fayl — 5 M
 ## Deploy (Vercel)
 
 `npm run build` avval `prisma db push` bilan baza sxemasini yangilaydi, keyin ilovani
-yig'adi. Vercel loyiha sozlamalarida `DATABASE_URL` va `JWT_SECRET` ni kiriting.
+yig'adi. Vercel loyiha sozlamalarida `DATABASE_URL`, `JWT_SECRET` va `ENCRYPTION_KEY` ni kiriting.
+Preview muhitida sxema yangilanmaydi (`PREVIEW_DB_PUSH=1` bo'lmasa).

@@ -32,11 +32,26 @@ export default function ExcelTools({
     imported: number;
     skipped: number;
     errors: string[];
+    credentials?: { fullName: string; login: string; password: string }[];
   } | null>(null);
   const [error, setError] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const activeImport = imports.find((i) => i.value === target) || imports[0];
+
+  function downloadCredentials(rows: { fullName: string; login: string; password: string }[]) {
+    // Formula in'ektsiyasidan himoya va CSV qo'shtirnoqlari
+    const cell = (v: string) => `"${(/^[=@\t\r]|^[+-](?!\d)/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
+    const csv = [['Ism-familiya', 'Login', 'Parol'], ...rows.map((r) => [r.fullName, r.login, r.password])]
+      .map((line) => line.map(cell).join(';'))
+      .join('\r\n');
+    const url = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kirish_parollari.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
@@ -171,7 +186,7 @@ export default function ExcelTools({
           </form>
 
           <p className="text-xs text-muted">
-            Eslatma: Excel&apos;da <strong>Ism</strong> va <strong>Familiya</strong> alohida ustunlarda bo&apos;lishi kerak. Namuna uchun &quot;Shablon (.xlsx)&quot; tugmasini bosing.
+            Eslatma: Excel&apos;da <strong>Ism</strong> va <strong>Familiya</strong> alohida ustunlarda bo&apos;lishi kerak. Namuna uchun &quot;Shablon (.xlsx)&quot; tugmasini bosing. <strong>Parol</strong> ustuni bo&apos;sh bo&apos;lsa, tizim har kimga alohida parol yaratadi.
           </p>
 
           {error && (
@@ -185,6 +200,22 @@ export default function ExcelTools({
               <p className="font-semibold">
                 Yuklandi: {result.imported} ta &bull; O&apos;tkazib yuborildi: {result.skipped} ta
               </p>
+              {!!result.credentials?.length && (
+                <div className="pt-1 space-y-1">
+                  <p>
+                    {result.credentials.length} ta parol tizim tomonidan yaratildi. Ular faqat hozir ko&apos;rinadi,
+                    hoziroq yuklab oling.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => downloadCredentials(result.credentials!)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-success-line bg-surface font-semibold"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Login va parollar (.csv)
+                  </button>
+                </div>
+              )}
               {result.errors.length > 0 && (
                 <ul className="list-disc list-inside text-danger-ink space-y-0.5 mt-1">
                   {result.errors.map((err, idx) => (

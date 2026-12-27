@@ -48,7 +48,8 @@ export async function GET(req: NextRequest) {
             ],
           }
         : { centerId, recipientId: null },
-      orderBy: { createdAt: 'asc' },
+      // Oxirgi 100 ta xabar (pastda eskidan yangiga tartiblanadi)
+      orderBy: { createdAt: 'desc' },
       take: 100,
       include: {
         sender: { select: { id: true, fullName: true, role: true } },
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     currentUserId: user.id,
     staff,
-    messages,
+    messages: messages.reverse(),
   });
 }
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeUzPhone, normalizeOptionalUzPhone } from './phone.ts';
+import { normalizeUzPhone, normalizeOptionalUzPhone, phoneVariants, telegramContactPhone } from './phone.ts';
 
 test('to\'g\'ri +998 raqami qabul qilinadi', () => {
   assert.deepEqual(normalizeUzPhone('+998901234567'), { ok: true, value: '+998901234567' });
@@ -44,4 +44,10 @@ test('ixtiyoriy telefon: bo\'sh bo\'lsa null, noto\'g\'ri bo\'lsa xato', () => {
   assert.deepEqual(normalizeOptionalUzPhone(''), { ok: true, value: null });
   assert.deepEqual(normalizeOptionalUzPhone(undefined), { ok: true, value: null });
   assert.equal(normalizeOptionalUzPhone('12').ok, false);
+});
+
+test("phoneVariants: chet el raqami o'zbek raqamiga aylanmaydi", () => {
+  assert.deepEqual(phoneVariants('+998901234567'), ['+998901234567', '998901234567', '901234567']);
+  assert.deepEqual(phoneVariants('+1 (990) 123-4567'), ['+19901234567', '19901234567']);
+  assert.equal(telegramContactPhone('298123456'), '+298123456');
 });
