@@ -228,102 +228,109 @@ export async function POST(req: NextRequest) {
       }
       const password = givenPassword || generatePassword();
       const passwordHash = await hashPassword(password);
-      const created = await prisma.user.create({
-        data: {
-          centerId,
-          branchId,
-          fullName,
-          age,
-          phone,
-          email,
-          passwordHash,
-          role: targetRole,
-        },
-      });
+      // Bitta qatordagi xato butun so'rovni yiqitmasin: aks holda yaratilgan parollar yo'qoladi
+      const created = await prisma.user
+        .create({
+          data: { centerId, branchId, fullName, age, phone, email, passwordHash, role: targetRole },
+        })
+        .catch((error) => {
+          console.error('Excel import row error:', error);
+          return null;
+        });
+      if (!created) {
+        skipped++;
+        errors.push(`${i + 2}-qator (${fullName}): saqlab bo'lmadi`);
+        continue;
+      }
+      imported++;
       if (!givenPassword) credentials.push({ fullName, login: phone || email || '', password });
 
-      // O'quvchi bo'lsa: guruhga biriktirish va ota-onasini bog'lash
-      if (targetRole === 'STUDENT') {
-        const groupName = pickCol(row, ['guruh', 'group', 'guruh nomi']).toLowerCase();
-        const matchedGroupId = groupByName.get(groupName);
-        if (matchedGroupId) {
-          // Qo'lda qo'shishdagi qoidalar: sig'im, jadval to'qnashuvi va hisob yozish
-          const guard = await enrollGuard(centerId, matchedGroupId, created.id);
-          if (guard.ok) {
-            await enrollStudent({ centerId, groupId: matchedGroupId, studentId: created.id, startDate: todayYmd(), actorId: user.id });
-          } else {
-            errors.push(`${i + 2}-qator (${fullName}): o'quvchi qo'shildi, lekin guruhga emas. ${guard.error}`);
-          }
-        }
+      try {
 
-        const parentPhoneRes = normalizeOptionalUzPhone(
-          pickCol(row, ['ota-ona telefoni', 'ota onasi telefoni', 'parent_phone'])
-        );
-        if (!parentPhoneRes.ok) errors.push(`${i + 2}-qator: ota-ona telefoni: ${parentPhoneRes.error}`);
-        const parentPhone = parentPhoneRes.ok ? parentPhoneRes.value : null;
-        if (parentPhone) {
-          let parent = await prisma.user.findFirst({
-            where: { centerId, phone: parentPhone, role: 'PARENT' },
-            select: { id: true },
-          });
-          if (!parent) {
-            const pTaken = await prisma.user.findUnique({
-              where: { phone: parentPhone },
-              select: { id: true },
-            });
-            if (!pTaken) {
-              const pName =
-                joinName(
-                  pickCol(row, ['ota-ona ismi', 'parent_first_name']),
-                  pickCol(row, ['ota-ona familiyasi', 'parent_last_name']),
-                  pickCol(row, ['ota-ona', 'parent_name'])
-                ) || `${fullName} (Ota-ona)`;
-              const parentPassword = generatePassword();
-              parent = await prisma.user.create({
-                data: {
-                  centerId,
-                  branchId,
-                  fullName: pName,
-                  phone: parentPhone,
-                  passwordHash: await hashPassword(parentPassword),
-                  role: 'PARENT',
-                },
-                select: { id: true },
-              });
-              credentials.push({ fullName: pName, login: parentPhone, password: parentPassword });
+        // O'quvchi bo'lsa: guruhga biriktirish va ota-onasini bog'lash
+        if (targetRole === 'STUDENT') {
+          const groupName = pickCol(row, ['guruh', 'group', 'guruh nomi']).toLowerCase();
+          const matchedGroupId = groupByName.get(groupName);
+          if (matchedGroupId) {
+            // Qo'lda qo'shishdagi qoidalar: sig'im, jadval to'qnashuvi va hisob yozish
+            const guard = await enrollGuard(centerId, matchedGroupId, created.id);
+            if (guard.ok) {
+              await enrollStudent({ centerId, groupId: matchedGroupId, studentId: created.id, startDate: todayYmd(), actorId: user.id });
+            } else {
+              errors.push(`${i + 2}-qator (${fullName}): o'quvchi qo'shildi, lekin guruhga emas. ${guard.error}`);
             }
           }
-          if (parent) {
-            await prisma.parentStudent.createMany({
-              data: [{ centerId, parentId: parent.id, studentId: created.id }],
-              skipDuplicates: true,
+
+          const parentPhoneRes = normalizeOptionalUzPhone(
+            pickCol(row, ['ota-ona telefoni', 'ota onasi telefoni', 'parent_phone'])
+          );
+          if (!parentPhoneRes.ok) errors.push(`${i + 2}-qator: ota-ona telefoni: ${parentPhoneRes.error}`);
+          const parentPhone = parentPhoneRes.ok ? parentPhoneRes.value : null;
+          if (parentPhone) {
+            let parent = await prisma.user.findFirst({
+              where: { centerId, phone: parentPhone, role: 'PARENT' },
+              select: { id: true },
             });
+            if (!parent) {
+              const pTaken = await prisma.user.findUnique({
+                where: { phone: parentPhone },
+                select: { id: true },
+              });
+              if (!pTaken) {
+                const pName =
+                  joinName(
+                    pickCol(row, ['ota-ona ismi', 'parent_first_name']),
+                    pickCol(row, ['ota-ona familiyasi', 'parent_last_name']),
+                    pickCol(row, ['ota-ona', 'parent_name'])
+                  ) || `${fullName} (Ota-ona)`;
+                const parentPassword = generatePassword();
+                parent = await prisma.user.create({
+                  data: {
+                    centerId,
+                    branchId,
+                    fullName: pName,
+                    phone: parentPhone,
+                    passwordHash: await hashPassword(parentPassword),
+                    role: 'PARENT',
+                  },
+                  select: { id: true },
+                });
+                credentials.push({ fullName: pName, login: parentPhone, password: parentPassword });
+              }
+            }
+            if (parent) {
+              await prisma.parentStudent.createMany({
+                data: [{ centerId, parentId: parent.id, studentId: created.id }],
+                skipDuplicates: true,
+              });
+            }
           }
         }
-      }
 
-      // Ota-ona bo'lsa: farzandi telefoni bo'yicha bog'lash
-      if (targetRole === 'PARENT') {
-        const childPhoneRes = normalizeOptionalUzPhone(
-          pickCol(row, ['farzandi telefoni', 'oquvchi telefoni', 'student_phone'])
-        );
-        if (!childPhoneRes.ok) errors.push(`${i + 2}-qator: farzand telefoni: ${childPhoneRes.error}`);
-        const childPhone = childPhoneRes.ok ? childPhoneRes.value : null;
-        if (childPhone) {
-          const child = await prisma.user.findFirst({
-            where: { centerId, phone: childPhone, role: 'STUDENT' },
-            select: { id: true },
-          });
-          if (child) {
-            await prisma.parentStudent.createMany({
-              data: [{ centerId, parentId: created.id, studentId: child.id }],
-              skipDuplicates: true,
+        // Ota-ona bo'lsa: farzandi telefoni bo'yicha bog'lash
+        if (targetRole === 'PARENT') {
+          const childPhoneRes = normalizeOptionalUzPhone(
+            pickCol(row, ['farzandi telefoni', 'oquvchi telefoni', 'student_phone'])
+          );
+          if (!childPhoneRes.ok) errors.push(`${i + 2}-qator: farzand telefoni: ${childPhoneRes.error}`);
+          const childPhone = childPhoneRes.ok ? childPhoneRes.value : null;
+          if (childPhone) {
+            const child = await prisma.user.findFirst({
+              where: { centerId, phone: childPhone, role: 'STUDENT' },
+              select: { id: true },
             });
+            if (child) {
+              await prisma.parentStudent.createMany({
+                data: [{ centerId, parentId: created.id, studentId: child.id }],
+                skipDuplicates: true,
+              });
+            }
           }
         }
+      } catch (error) {
+        console.error('Excel import link error:', error);
+        errors.push(`${i + 2}-qator (${fullName}): qo'shildi, lekin guruh yoki ota-ona bog'lanmadi`);
       }
-
-      imported++;
     }
 
     if (targetRole === 'STUDENT' && imported) await ensureStudentCodesSafe(centerId);
